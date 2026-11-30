@@ -3,10 +3,10 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth";
+import { getCurrentUserContext, requireAdmin } from "@/lib/auth";
 import { createSupabaseUserClient } from "@/lib/supabase-user";
 import type { Database } from "@/database.types";
-import { assertEventStatus, editableEventSelect, eventPublicationTimestamp, formBoolean, formString, type EditableEvent, type EventStatus } from "@/lib/event-editor";
+import { assertEventStatus, editableEventSelect, eventPublicationTimestamp, eventStatuses, formBoolean, formString, type EditableEvent, type EventStatus } from "@/lib/event-editor";
 import { EventValidationError, eventValidationState, eventTextLimits, type EventEditorState } from "@/lib/event-editor-validation";
 import { buildEventWritePayload, deleteEventRelations, eventPreparationFailure, saveEventSource } from "@/lib/event-editor-server";
 import { completeEventWrite, eventWriteFailure } from "@/lib/event-save-feedback";
@@ -312,6 +312,20 @@ export async function adminDeleteEventAction(eventId: string) {
   if (error) throw new Error(`Nie udalo sie usunac wydarzenia: ${error.message}`);
 
   revalidateAdminPaths();
+}
+
+/** Event counts per moderation status for the admin dashboard and status tabs. */
+export async function countAdminEventsByStatus(): Promise<Record<EventStatus, number>> {
+  await requireAdmin();
+  const counts = await Promise.all(eventStatuses.map((status) => countEventsByStatus(status)));
+  return Object.fromEntries(eventStatuses.map((status, index) => [status, counts[index]])) as Record<EventStatus, number>;
+}
+
+/** Pending queue size for the admin sidebar badge; null for anyone who is not an admin. */
+export async function countPendingReviewEvents(): Promise<number | null> {
+  const context = await getCurrentUserContext();
+  if (context?.profile?.role !== "admin") return null;
+  return countEventsByStatus("pending_review");
 }
 
 async function countEventsByStatus(status: EventStatus) {

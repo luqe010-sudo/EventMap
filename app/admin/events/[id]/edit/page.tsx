@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import AdminSectionNav from "@/components/AdminSectionNav";
 import EventEditorForm from "@/components/EventEditorForm";
 import {
   adminUpdateEventAction,
@@ -31,7 +30,6 @@ export default async function AdminEditEventPage({ params }: { params: Promise<P
         <Link href="/admin/events" className="secondaryButton">Wróć do listy</Link>
       </div>
 
-      <AdminSectionNav active="events" />
 
       <section className="managementPanel">
         <EventEditorForm

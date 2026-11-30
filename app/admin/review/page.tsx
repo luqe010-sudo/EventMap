@@ -1,20 +1,30 @@
 import Link from "next/link";
-import { formatEventStatus } from "@/lib/event-editor";
-import { requireAdmin } from "@/lib/auth";
-import AdminSectionNav from "@/components/AdminSectionNav";
-import AdminTableFilters from "@/components/AdminTableFilters";
-import AdminEventPagination from "@/components/AdminEventPagination";
 import { unstable_rethrow } from "next/navigation";
-import { AdminEventFilterError, adminEventSortOptions, buildAdminEventListUrl, parseAdminEventListFilters, type AdminEventListPage } from "@/lib/admin-event-list";
+import { requireAdmin } from "@/lib/auth";
+import AdminTable, { ColumnHeader, type AdminColumn } from "@/components/admin/AdminTable";
+import AdminPageHeader from "@/components/admin/AdminPageHeader";
+import AdminPagination from "@/components/admin/AdminPagination";
+import EventRowActions from "@/components/admin/EventRowActions";
+import { DateCell, EmptyRow, TextCell } from "@/components/admin/AdminCells";
+import { AdminEventFilterError, buildAdminEventListUrl, parseAdminEventListFilters, type AdminEventListPage } from "@/lib/admin-event-list";
 import {
   adminSetEventStatusAction,
   listAdminReviewEvents
 } from "@/lib/admin-events";
-import { formatPolishDate } from "@/lib/date-format";
 
 export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
+
+const columns: AdminColumn[] = [
+  { key: "title", label: "Tytuł", locked: true },
+  { key: "start", label: "Termin wydarzenia" },
+  { key: "city", label: "Miasto" },
+  { key: "category", label: "Kategoria" },
+  { key: "organizer", label: "Organizator" },
+  { key: "created", label: "Dodano" },
+  { key: "actions", label: "Decyzja", locked: true }
+];
 
 export default async function AdminReviewPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireAdmin("/admin/review");
@@ -30,96 +40,85 @@ export default async function AdminReviewPage({ searchParams }: { searchParams: 
   const events = result?.events ?? [];
 
   return (
-    <main className="appShell managementShell">
-      <div className="managementHeader">
-        <div>
-          <p className="eyebrow">Panel admina</p>
-          <h1>Do zatwierdzenia</h1>
-        </div>
-      </div>
-
-      <AdminSectionNav active="review" />
-
-      <AdminTableFilters
-        action="/admin/review"
-        values={filters}
-        resultCount={result?.totalCount ?? null}
-        fields={[
-          { name: "q", label: "Szukaj", placeholder: "Tytuł, miasto, organizator..." },
-          { name: "category", label: "Kategoria" },
-          { name: "city", label: "Miasto" },
-          { name: "organizer", label: "Organizator" },
-          { name: "eventFrom", label: "Data wydarzenia od", type: "date" },
-          { name: "eventTo", label: "Data wydarzenia do", type: "date" },
-          { name: "createdFrom", label: "Dodano od", type: "date" },
-          { name: "createdTo", label: "Dodano do", type: "date" }
-        ]}
-        sortOptions={adminEventSortOptions.filter(option => option.value !== "published_at")}
+    <main className="appShell managementShell admListPage">
+      <AdminPageHeader
+        title="Do zatwierdzenia"
+        description="Kolejka wydarzeń zgłoszonych przez organizatorów i Event Engine. Opublikuj albo odrzuć z powodem."
       />
-
-      {loadError ? <div role="alert" className="formError"><p>{loadError}</p><Link className="secondaryButton" href={buildAdminEventListUrl("/admin/review", filters, Number(filters.page))}>Spróbuj ponownie</Link></div> : null}
-      {result ? <AdminEventPagination action="/admin/review" filters={filters} result={result} /> : null}
-
-      <section className="managementPanel">
-        <div className="managementTableWrap" tabIndex={0} role="region" aria-label="Wydarzenia do zatwierdzenia — tabela przewijana poziomo">
-          <table className="managementTable">
-            <thead>
-              <tr>
-                <th>Tytuł</th>
-                <th>Dodano</th>
-                <th>Data wydarzenia</th>
-                <th>Miasto</th>
-                <th>Kategoria</th>
-                <th>Organizator</th>
-                <th>Status</th>
-                <th>Akcje</th>
-              </tr>
-            </thead>
-            <tbody>
-              {events.map((event) => (
-                <tr key={event.id}>
-                  <td><strong>{event.title}</strong></td>
-                  <td>{event.created_at ? formatDate(event.created_at) : "-"}</td>
-                  <td>{formatDate(event.start_at)}</td>
-                  <td>{event.location?.city?.name ?? "-"}</td>
-                  <td>{event.category?.name ?? "-"}</td>
-                  <td>{event.organizer?.name ?? "-"}</td>
-                  <td><span className="statusPill">{formatEventStatus(event.status)}</span></td>
-                  <td>
-                    <div className="tableActions">
-                      <Link href={`/admin/events/${event.id}/edit`}>Sprawdz</Link>
-                      <form action={adminSetEventStatusAction.bind(null, event.id, "published")}>
-                        <button type="submit">Opublikuj</button>
-                      </form>
-                      <form action={adminSetEventStatusAction.bind(null, event.id, "rejected")}>
-                        <input
-                          name="review_note"
-                          placeholder="Powód odrzucenia"
-                          defaultValue={event.review_note ?? ""}
-                          className="tableActionInput"
-                        />
-                        <button type="submit">Odrzuć</button>
-                      </form>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {events.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="emptyTableCell">
-                    {loadError ? "Wyniki niedostępne." : "Brak wydarzeń oczekujących na zatwierdzenie dla wybranych filtrów."}
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
+      {loadError ? (
+        <div role="alert" className="admAlert">
+          <p>{loadError}</p>
+          <Link className="admGhostButton" href={buildAdminEventListUrl("/admin/review", filters, Number(filters.page))}>Spróbuj ponownie</Link>
         </div>
-      </section>
-      {result && result.pageCount > 1 ? <AdminEventPagination action="/admin/review" filters={filters} result={result} /> : null}
+      ) : null}
+
+      <AdminTable
+        id="review"
+        basePath="/admin/review"
+        values={filters}
+        defaultSort="created_at"
+        defaultDir="desc"
+        columns={columns}
+        resultCount={result?.totalCount ?? null}
+        filterLabels={{
+          q: "Szukaj", category: "Kategoria", city: "Miasto", organizer: "Organizator",
+          eventFrom: "Wydarzenie od", eventTo: "Wydarzenie do", createdFrom: "Dodano od", createdTo: "Dodano do"
+        }}
+        footer={result ? (
+          <AdminPagination
+            page={result.page}
+            pageCount={result.pageCount}
+            pageSize={result.pageSize}
+            totalCount={result.totalCount}
+            shown={events.length}
+            hrefFor={(page) => buildAdminEventListUrl("/admin/review", filters, page)}
+          />
+        ) : null}
+      >
+        <table className="admTable">
+          <thead>
+            <tr>
+              <ColumnHeader label="Tytuł" col="title" sortKey="title" sticky filter={{ type: "text", name: "q", placeholder: "Tytuł, notatka, cokolwiek…" }} />
+              <ColumnHeader label="Termin" col="start" sortKey="start_at" firstDir="asc" filter={{ type: "dateRange", from: "eventFrom", to: "eventTo", presets: "future" }} />
+              <ColumnHeader label="Miasto" col="city" sortKey="city" filter={{ type: "text", name: "city", placeholder: "np. Wrocław" }} />
+              <ColumnHeader label="Kategoria" col="category" sortKey="category" filter={{ type: "text", name: "category", placeholder: "np. Koncert" }} />
+              <ColumnHeader label="Organizator" col="organizer" sortKey="organizer" filter={{ type: "text", name: "organizer", placeholder: "Nazwa" }} />
+              <ColumnHeader label="Dodano" col="created" sortKey="created_at" firstDir="desc" filter={{ type: "dateRange", from: "createdFrom", to: "createdTo" }} />
+              <ColumnHeader label="Decyzja" col="actions" align="end" />
+            </tr>
+          </thead>
+          <tbody>
+            {events.map((event) => (
+              <tr key={event.id}>
+                <td data-col="title" data-sticky="true">
+                  <Link href={`/admin/events/${event.id}/edit`} className="admTitleLink" title={event.title}>{event.title}</Link>
+                  {event.review_note ? <span className="admRowNote" title={event.review_note}>Notatka: {event.review_note}</span> : null}
+                </td>
+                <td data-col="start"><DateCell value={event.start_at} /></td>
+                <td data-col="city"><TextCell value={event.location?.city?.name} /></td>
+                <td data-col="category"><TextCell value={event.category?.name} /></td>
+                <td data-col="organizer"><TextCell value={event.organizer?.name} /></td>
+                <td data-col="created"><DateCell value={event.created_at} /></td>
+                <td data-col="actions" data-align="end">
+                  <EventRowActions
+                    variant="review"
+                    editHref={`/admin/events/${event.id}/edit`}
+                    title={event.title}
+                    reviewNote={event.review_note}
+                    publishAction={adminSetEventStatusAction.bind(null, event.id, "published")}
+                    rejectAction={adminSetEventStatusAction.bind(null, event.id, "rejected")}
+                  />
+                </td>
+              </tr>
+            ))}
+            {events.length === 0 ? (
+              <EmptyRow colSpan={columns.length}>
+                {loadError ? "Wyniki niedostępne." : "Kolejka jest pusta — brak wydarzeń oczekujących na zatwierdzenie dla wybranych filtrów."}
+              </EmptyRow>
+            ) : null}
+          </tbody>
+        </table>
+      </AdminTable>
     </main>
   );
-}
-
-function formatDate(value: string) {
-  return formatPolishDate(value, { dateStyle: "medium", timeStyle: "short" });
 }

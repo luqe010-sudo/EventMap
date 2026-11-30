@@ -1,13 +1,30 @@
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
-import AdminSectionNav from "@/components/AdminSectionNav";
-import AdminTableFilters from "@/components/AdminTableFilters";
+import AdminTable, { ColumnHeader, type AdminColumn } from "@/components/admin/AdminTable";
+import AdminPageHeader from "@/components/admin/AdminPageHeader";
+import { Badge, DateCell, EditLink, EmptyRow, TextCell } from "@/components/admin/AdminCells";
 import { type AdminOrganizerFilters, listAdminOrganizers } from "@/lib/admin-organizers";
-import { formatPolishDate } from "@/lib/date-format";
 
 export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
+
+const columns: AdminColumn[] = [
+  { key: "name", label: "Nazwa", locked: true },
+  { key: "type", label: "Typ" },
+  { key: "contact", label: "Kontakt" },
+  { key: "owner", label: "Właściciel konta", defaultHidden: true },
+  { key: "verified", label: "Weryfikacja" },
+  { key: "created", label: "Dodano" },
+  { key: "updated", label: "Edytowano", defaultHidden: true },
+  { key: "actions", label: "Akcje", locked: true }
+];
+
+const verifiedOptions = [
+  { label: "Zweryfikowani", value: "yes" },
+  { label: "Bez weryfikacji", value: "no" }
+];
 
 export default async function AdminOrganizersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireAdmin("/admin/organizers");
@@ -15,95 +32,66 @@ export default async function AdminOrganizersPage({ searchParams }: { searchPara
   const organizers = await listAdminOrganizers(filters);
 
   return (
-    <main className="appShell managementShell">
-      <div className="managementHeader">
-        <div>
-          <p className="eyebrow">Panel admina</p>
-          <h1>Organizatorzy</h1>
-        </div>
-        <Link href="/admin/organizers/new" className="primaryButton">Dodaj organizatora</Link>
-      </div>
-
-      <AdminSectionNav active="organizers" />
-
-      <AdminTableFilters
-        action="/admin/organizers"
-        values={filters}
-        resultCount={organizers.length}
-        fields={[
-          { name: "q", label: "Szukaj", placeholder: "Nazwa, slug, kontakt, owner..." },
-          { name: "type", label: "Typ", placeholder: "np. firma" },
-          { name: "verified", label: "Weryfikacja", type: "select", options: verifiedOptions }
-        ]}
-        sortOptions={organizerSortOptions}
+    <main className="appShell managementShell admListPage">
+      <AdminPageHeader
+        title="Organizatorzy"
+        description="Konta i profile organizatorów wydarzeń."
+        actions={<Link href="/admin/organizers/new" className="admSolidButton"><Plus size={16} aria-hidden="true" /> Dodaj organizatora</Link>}
       />
 
-      <section className="managementPanel">
-        <div className="managementTableWrap">
-          <table className="managementTable">
-            <thead>
-              <tr>
-                <th>Nazwa</th>
-                <th>Typ</th>
-                <th>Kontakt</th>
-                <th>Owner</th>
-                <th>Status</th>
-                <th>Dodano</th>
-                <th>Edytowano</th>
-                <th>Akcje</th>
-              </tr>
-            </thead>
-            <tbody>
-              {organizers.map((organizer) => {
-                const owner = organizer.organizer_users.find((item) => item.role === "owner") ?? organizer.organizer_users[0];
-                return (
-                  <tr key={organizer.id}>
-                    <td>{organizer.name}</td>
-                    <td>{organizer.type ?? "-"}</td>
-                    <td>
-                      {organizer.email ?? organizer.phone ?? organizer.website ?? "-"}
-                    </td>
-                    <td>{owner?.user_id ?? "-"}</td>
-                    <td>
-                      <span className="statusPill">{organizer.is_verified ? "verified" : "new"}</span>
-                    </td>
-                    <td>{organizer.created_at ? formatDate(organizer.created_at) : "-"}</td>
-                    <td>{organizer.updated_at ? formatDate(organizer.updated_at) : "-"}</td>
-                    <td>
-                      <div className="tableActions">
-                        <Link href={`/admin/organizers/${organizer.id}/edit`}>Edytuj</Link>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-              {organizers.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="emptyTableCell">
-                    Brak organizatorow dla wybranych filtrow.
+      <AdminTable
+        id="organizers"
+        basePath="/admin/organizers"
+        values={filters}
+        defaultSort="name"
+        defaultDir="asc"
+        columns={columns}
+        resultCount={organizers.length}
+        filterLabels={{ q: "Szukaj", type: "Typ", verified: "Weryfikacja" }}
+        valueLabels={{ verified: Object.fromEntries(verifiedOptions.map((option) => [option.value, option.label])) }}
+      >
+        <table className="admTable">
+          <thead>
+            <tr>
+              <ColumnHeader label="Nazwa" col="name" sortKey="name" sticky filter={{ type: "text", name: "q", placeholder: "Nazwa, slug, kontakt…" }} />
+              <ColumnHeader label="Typ" col="type" sortKey="type" filter={{ type: "text", name: "type", placeholder: "np. firma" }} />
+              <ColumnHeader label="Kontakt" col="contact" />
+              <ColumnHeader label="Właściciel" col="owner" />
+              <ColumnHeader label="Weryfikacja" col="verified" sortKey="verified" filter={{ type: "select", name: "verified", options: verifiedOptions }} />
+              <ColumnHeader label="Dodano" col="created" sortKey="created_at" firstDir="desc" />
+              <ColumnHeader label="Edytowano" col="updated" sortKey="updated_at" firstDir="desc" />
+              <ColumnHeader label="Akcje" col="actions" align="end" />
+            </tr>
+          </thead>
+          <tbody>
+            {organizers.map((organizer) => {
+              const owner = organizer.organizer_users.find((item) => item.role === "owner") ?? organizer.organizer_users[0];
+              return (
+                <tr key={organizer.id}>
+                  <td data-col="name" data-sticky="true">
+                    <Link href={`/admin/organizers/${organizer.id}/edit`} className="admTitleLink" title={organizer.name}>{organizer.name}</Link>
+                  </td>
+                  <td data-col="type"><TextCell value={organizer.type} /></td>
+                  <td data-col="contact"><TextCell value={organizer.email ?? organizer.phone ?? organizer.website} /></td>
+                  <td data-col="owner">{owner?.user_id ? <code className="admCode" title={owner.user_id}>{owner.user_id.slice(0, 8)}…</code> : <span className="admMuted">—</span>}</td>
+                  <td data-col="verified">
+                    {organizer.is_verified ? <Badge tone="ok">Zweryfikowany</Badge> : <Badge tone="neutral">Nowy</Badge>}
+                  </td>
+                  <td data-col="created"><DateCell value={organizer.created_at} /></td>
+                  <td data-col="updated"><DateCell value={organizer.updated_at} /></td>
+                  <td data-col="actions" data-align="end">
+                    <div className="admRowActions"><EditLink href={`/admin/organizers/${organizer.id}/edit`} /></div>
                   </td>
                 </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              );
+            })}
+            {organizers.length === 0 ? <EmptyRow colSpan={columns.length}>Brak organizatorów dla wybranych filtrów.</EmptyRow> : null}
+          </tbody>
+        </table>
+      </AdminTable>
     </main>
   );
 }
-
-const verifiedOptions = [
-  { label: "Zweryfikowani", value: "yes" },
-  { label: "Nowi / bez weryfikacji", value: "no" }
-];
-
-const organizerSortOptions = [
-  { label: "Nazwa", value: "name" },
-  { label: "Dodano", value: "created_at" },
-  { label: "Edytowano", value: "updated_at" },
-  { label: "Typ", value: "type" },
-  { label: "Weryfikacja", value: "verified" }
-];
 
 function parseOrganizerFilters(params: SearchParams): AdminOrganizerFilters {
   return {
@@ -118,8 +106,4 @@ function parseOrganizerFilters(params: SearchParams): AdminOrganizerFilters {
 function readParam(value: string | string[] | undefined) {
   const item = Array.isArray(value) ? value[0] : value;
   return item?.trim() || undefined;
-}
-
-function formatDate(value: string) {
-  return formatPolishDate(value, { dateStyle: "medium", timeStyle: "short" });
 }

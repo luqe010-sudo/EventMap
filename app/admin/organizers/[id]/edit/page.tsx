@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import AdminSectionNav from "@/components/AdminSectionNav";
 import OrganizerEditorForm from "@/components/OrganizerEditorForm";
 import {
   adminUpdateOrganizerAction,
@@ -26,7 +25,6 @@ export default async function AdminEditOrganizerPage({ params }: { params: Promi
         <Link href="/admin/organizers" className="secondaryButton">Wróć do listy</Link>
       </div>
 
-      <AdminSectionNav active="organizers" />
 
       <section className="managementPanel">
         <OrganizerEditorForm

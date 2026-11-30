@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import AdminSectionNav from "@/components/AdminSectionNav";
 import EngineLivePanel from "@/components/EngineLivePanel";
 import EngineTabs, { type EngineTab } from "@/components/EngineTabs";
 import { requireAdmin } from "@/lib/auth";
@@ -60,7 +59,6 @@ export default async function AdminEnginePage({ searchParams }: PageProps) {
         </div>
         {overview ? <KillSwitch kill={overview.status.kill} /> : null}
       </div>
-      <AdminSectionNav active="engine" />
 
       {params.notice ? <p className="engineNotice" role="status">{params.notice}</p> : null}
       {params.error ? <p className="formError" role="alert">{params.error}</p> : null}

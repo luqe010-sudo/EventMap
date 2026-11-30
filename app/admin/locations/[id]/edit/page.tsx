@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import AdminSectionNav from "@/components/AdminSectionNav";
 import LocationEditorForm from "@/components/LocationEditorForm";
 import {
   adminUpdateLocationAction,
@@ -26,7 +25,6 @@ export default async function AdminEditLocationPage({ params }: { params: Promis
         <Link href="/admin/locations" className="secondaryButton">Wróć do listy</Link>
       </div>
 
-      <AdminSectionNav active="locations" />
 
       <section className="managementPanel">
         <LocationEditorForm

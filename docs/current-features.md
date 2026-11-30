@@ -429,17 +429,27 @@ Gdy użytkownik wywoła adres URL z miastem, które nie istnieje w bazie danych 
 
 ## Panel admina
 
+Układ wspólny dla wszystkich podstron `/admin/**` (od 2026-11-30):
+
+- boczne menu z grupami Przegląd / Wydarzenia / Słowniki / System, licznikiem kolejki „Do zatwierdzenia” i przyciskiem zwijania do paska ikon (wybór zapamiętany w przeglądarce; bez zapisanego wyboru ekrany 781–1535 px startują zwinięte); na telefonie menu jest poziomym, przewijanym paskiem;
+- na stronach admina cała karta strony (navbar + treść) jest szersza, do 1680 px;
+- listy (`/admin/events`, `/admin/review`, `/admin/organizers`, `/admin/locations`, `/admin/categories`, `/admin/cities`) wypełniają wysokość okna, a przewija się tylko tabela; nagłówek tabeli i pierwsza kolumna są przyklejone, paginacja jest stale widoczna w stopce tabeli;
+- filtry są w nagłówkach kolumn: pola tekstowe (zastosowanie po 450 ms lub Enter, Esc czyści), listy wyboru, zakresy dat w okienku z presetami (Dziś, 7/30 dni, Ten miesiąc / Minione); klik w nazwę kolumny sortuje, kolejny klik odwraca kierunek; filtry i sortowanie są w adresie URL, a zmiana filtra wraca na pierwszą stronę;
+- aktywne filtry widać jako chipy z usuwaniem pojedynczo lub „Wyczyść wszystko”; skrót `/` przenosi do pierwszego filtra;
+- przycisk „Kolumny” ukrywa i pokazuje kolumny (zapamiętane w przeglądarce); domyślnie ukryte są rzadziej używane kolumny, np. „Edytowano”, „Opublikowano”, „Promowanie”;
+- statusy wydarzeń mają kolorowe plakietki (szkic, do sprawdzenia, opublikowane, odrzucone, zarchiwizowane).
+
 `/admin`:
 
-- liczniki `pending_review`, `published`, `rejected`;
-- ostatnio dodane wydarzenia;
-- wspólny pasek nawigacji admina z przejściem do `Wydarzenia`, `Organizatorzy` i `Kategorie`;
-- linki do wydarzeń, organizatorów i kategorii.
+- pasek z liczbą wydarzeń czekających na decyzję (link do kolejki);
+- kafelki z liczbą wydarzeń w każdym statusie, prowadzące do przefiltrowanej listy;
+- ostatnio dodane wydarzenia i szybkie akcje (dodaj wydarzenie / lokalizację / organizatora, kolejka moderacji, Event Engine).
 
 `/admin/events`:
 
-- tabela wydarzeń;
-- akcje: edytuj, opublikuj, odrzuć, archiwizuj, usuń.
+- zakładki statusów z licznikami nad tabelą;
+- filtry w nagłówkach: tytuł/szukaj, termin, miasto, kategoria, organizator, status, promowanie, daty dodania i publikacji;
+- akcje w wierszu: edytuj (ikona), opublikuj (ikona, gdy nieopublikowane) oraz menu „⋯” z odrzuceniem z powodem, archiwizacją i trwałym usunięciem (z potwierdzeniem).
 
 `/admin/events/new` i `/admin/events/[id]/edit`:
 
@@ -474,7 +484,7 @@ Gdy użytkownik wywoła adres URL z miastem, które nie istnieje w bazie danych 
 `/admin/review`:
 
 - kolejka wydarzen ze statusem `draft` albo `pending_review`;
-- akcje: sprawdz, opublikuj, odrzuc.
+- akcje: sprawdz, opublikuj, odrzuc (okienko z polem powodu, który zobaczy organizator).
 
 `/admin/locations`:
 
