@@ -67,11 +67,13 @@ export type LegalObservation = {
   pageText: string;
   isPublicSector: boolean;
   ownerDecision: "approved" | "rejected" | null;
+  /** Who made that decision: the owner, or the AI decide task (owner consent 2026-11-30). */
+  decisionBy?: "owner" | "ai";
 };
 
 export type LegalVerdict = {
   outcome: "approved" | "blocked" | "needs_owner";
-  rule: LegalRuleId | "L0_blocklist" | "L1_owner" | "L2_robots" | "L3_terms" | "none";
+  rule: LegalRuleId | "L0_blocklist" | "L1_owner" | "L1_ai" | "L2_robots" | "L3_terms" | "none";
   /** The rule that would accept the source once approved by the owner. */
   wouldApproveBy: LegalRuleId | null;
   basis: string;
@@ -98,15 +100,27 @@ export function findProhibitions(texts: string[]): string[] {
 
 export function evaluateSource(observation: LegalObservation, approvedRules: ReadonlySet<string>): LegalVerdict {
   const base = { license: null as string | null, evidence: [] as string[], wouldApproveBy: null as LegalRuleId | null };
-  if (observation.ownerDecision === "approved") return { ...base, outcome: "approved", rule: "L1_owner", basis: "Decyzja właściciela." };
-  if (observation.ownerDecision === "rejected") return { ...base, outcome: "blocked", rule: "L1_owner", basis: "Odrzucone przez właściciela." };
-  if (isBlockedDomain(observation.domain) || observation.kind === "aggregator") {
+  const blocklisted = isBlockedDomain(observation.domain) || observation.kind === "aggregator";
+  if (observation.decisionBy === "ai") {
+    // An AI verdict never overrides the blocklist, robots.txt or a TDM reservation.
+    if (observation.ownerDecision === "approved" && !blocklisted && observation.robotsAllowsHome && observation.robotsAllowsFeed !== false && !observation.tdmReserved) {
+      return { ...base, outcome: "approved", rule: "L1_ai", basis: "Decyzja AI." };
+    }
+    if (observation.ownerDecision === "rejected") return { ...base, outcome: "blocked", rule: "L1_ai", basis: "Odrzucone przez AI." };
+  } else {
+    if (observation.ownerDecision === "approved") return { ...base, outcome: "approved", rule: "L1_owner", basis: "Decyzja właściciela." };
+    if (observation.ownerDecision === "rejected") return { ...base, outcome: "blocked", rule: "L1_owner", basis: "Odrzucone przez właściciela." };
+  }
+  if (blocklisted) {
     return { ...base, outcome: "blocked", rule: "L0_blocklist", basis: "Serwis biletowy, agregator lub sieć społecznościowa — nie pobieramy hurtowo cudzych baz." };
   }
   if (!observation.robotsAllowsHome || observation.robotsAllowsFeed === false) {
     return { ...base, outcome: "blocked", rule: "L2_robots", basis: "robots.txt nie pozwala na pobieranie." };
   }
   const prohibitions = findProhibitions(observation.termsTexts);
+  if (observation.decisionBy === "ai" && observation.tdmReserved) {
+    return { ...base, outcome: "blocked", rule: "L3_terms", basis: "Strona zastrzega eksplorację tekstu i danych (TDM) — decyzja AI tego nie zmienia." };
+  }
   if (observation.tdmReserved || prohibitions.length) {
     return {
       ...base, outcome: "needs_owner", rule: "L3_terms",

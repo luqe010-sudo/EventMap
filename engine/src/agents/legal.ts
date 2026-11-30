@@ -2,6 +2,7 @@
 // rule set in legal/policy.ts. Default is blocked; approval only by an
 // owner-approved rule or an explicit owner decision.
 
+import { isAiResolver } from "../decisions.ts";
 import { cleanText } from "../facts.ts";
 import { evaluateSource, isPublicSectorDomain, LEGAL_RULES, LEGAL_RULES_VERSION } from "../legal/policy.ts";
 import { FetchRefused } from "../net/fetcher.ts";
@@ -59,7 +60,8 @@ export const legalAgent: AgentDefinition = {
       const verdict = evaluateSource({
         domain: source.domain, kind: source.kind, integration, robotsAllowsHome, robotsAllowsFeed, tdmReserved, termsTexts,
         pageText: probe.homeExcerpt, isPublicSector: isPublicSectorDomain(source.domain, source.kind),
-        ownerDecision: owner ? (owner.status === "approved" ? "approved" : "rejected") : null
+        ownerDecision: owner ? (owner.status === "approved" ? "approved" : "rejected") : null,
+        decisionBy: owner && isAiResolver(owner.resolved_by) ? "ai" : "owner"
       }, approvedLegalRules(ctx.db));
       const evidence = JSON.stringify({ evidence: verdict.evidence, license: verdict.license, robotsAllowsHome, robotsAllowsFeed, tdmReserved, termsPages: probe.termsPages, rulesVersion: LEGAL_RULES_VERSION });
       const common = {

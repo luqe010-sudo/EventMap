@@ -150,22 +150,12 @@ function discoveryMapPaint(layer: maplibregl.LayerSpecification): Record<string,
   return {};
 }
 
-function observeDiscoveryTheme(map: maplibregl.Map) {
-  const originalPaint = new Map<string, unknown>();
-  const applyTheme = () => {
-    const dark = document.documentElement.dataset.theme === "dark";
-    for (const layer of map.getStyle().layers ?? []) {
-      for (const [property, value] of Object.entries(discoveryMapPaint(layer))) {
-        const key = layer.id + ":" + property;
-        if (!originalPaint.has(key)) originalPaint.set(key, map.getPaintProperty(layer.id, property) ?? null);
-        map.setPaintProperty(layer.id, property, dark ? value : originalPaint.get(key));
-      }
+function applyDiscoveryMapPaint(map: maplibregl.Map) {
+  for (const layer of map.getStyle().layers ?? []) {
+    for (const [property, value] of Object.entries(discoveryMapPaint(layer))) {
+      map.setPaintProperty(layer.id, property, value);
     }
-  };
-  applyTheme();
-  const observer = new MutationObserver(applyTheme);
-  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  return observer;
+  }
 }
 
 function addPolandDiscoveryLayers(map: maplibregl.Map) {
@@ -264,7 +254,6 @@ export default function MapLibreMap({
     mapRef.current = map;
     const categoryLayers = categoryLayersRef.current;
 
-    let themeObserver: MutationObserver | undefined;
     let styleReady = false;
     const fallbackTimer = discoveryTheme ? window.setTimeout(() => {
       if (styleReady) return;
@@ -285,7 +274,7 @@ export default function MapLibreMap({
       addHouseNumberLayer(map);
       if (discoveryTheme) {
         addPolandDiscoveryLayers(map);
-        themeObserver = observeDiscoveryTheme(map);
+        applyDiscoveryMapPaint(map);
       }
       spiderRef.current = bindEventLayerInteractions(
         map, categoryLayers, onSelectEventRef, showEventPopupRef, selectedEventIdRef, setSpiderPage
@@ -300,7 +289,6 @@ export default function MapLibreMap({
 
     return () => {
       window.clearTimeout(fallbackTimer);
-      themeObserver?.disconnect();
       locationMarkerRef.current?.remove();
       locationMarkerRef.current = null;
       categoryLayers.clear();

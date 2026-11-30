@@ -5,7 +5,7 @@ Stan na 2026-11-26. Szczegóły bieżące: STATE.md.
 | Etap | Zakres | Status | Kryterium wyjścia |
 |---|---|---|---|
 | 1. Audyt i infrastruktura | audyt repo/bazy, projekt VPS, Docker Compose, środowiska dev/staging/prod | **kod gotowy**, VPS nie istnieje | VPS uruchomiony, `update.sh` zielony, panel połączony |
-| 2. Agenci, kolejka, pamięć, rejestr | 13 agentów, trwała kolejka, pamięć SQLite, budżet, audyt, API, panel | **gotowe, przetestowane lokalnie** | — |
+| 2. Agenci, kolejka, pamięć, rejestr | 14 agentów (z modułem AI), trwała kolejka, pamięć SQLite, budżet, audyt, API, panel | **gotowe, przetestowane lokalnie** | — |
 | 3. Pierwsze legalne integracje | ICS, schema.org, RSS (linki), WordPress Tribe API; Wikidata, seed 183 źródeł | **gotowe**; zweryfikowane na żywo na wybranych źródłach | właściciel zatwierdza reguły L4–L6 |
 | 4. Test bez autopublikacji | `pending_review` na ograniczonej liczbie źródeł, moderacja w `/admin/review` | czeka na VPS + reguły | ≥14 dni, ≥95% poprawnych dat/miejsc w próbce 100 moderowanych, <2% duplikatów |
 | 5. Kontrolowana publikacja | `ENGINE_PUBLISH_MODE=publish`, autopublikacja per źródło, limit 100/dzień | czeka | decyzja właściciela o kryteriach jakości; brak zgłoszeń błędów przez 7 dni |

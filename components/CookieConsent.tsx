@@ -5,6 +5,7 @@ import Script from "next/script";
 import { createPortal } from "react-dom";
 import { useEffect, useState } from "react";
 import { clearAnalyticsSession, readAnalyticsConsent, saveAnalyticsConsent, subscribeAnalyticsConsent, type AnalyticsConsentValue } from "@/lib/analytics-consent";
+import { GOOGLE_ANALYTICS_READY } from "@/lib/discovery-analytics";
 
 const GA_MEASUREMENT_ID = "G-60019N4V87";
 
@@ -55,6 +56,7 @@ export default function CookieConsent() {
               function gtag(){dataLayer.push(arguments);}
               gtag('js', new Date());
               gtag('config', '${GA_MEASUREMENT_ID}', { anonymize_ip: true });
+              window.dispatchEvent(new Event('${GOOGLE_ANALYTICS_READY}'));
             `}
           </Script>
         </>

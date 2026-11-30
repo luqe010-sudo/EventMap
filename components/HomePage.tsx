@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Map as MapIcon, Compass, Search, RotateCcw, ArrowRight, UserRound, CalendarDays, ArrowDownUp, BookOpenText, CalendarRange, ChevronDown, House, Layers, MapPin } from "lucide-react";
+import { Map as MapIcon, Compass, Search, RotateCcw, ArrowRight, UserRound, CalendarDays, ArrowDownUp, BookOpenText, CalendarRange, ChevronDown, House, Layers, MapPin, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PUBLIC_EVENTS_MAX_RESULTS, PUBLIC_EVENTS_PAGE_SIZE, type CategoryCityRoute, type CategoryOption, type EventCategory, type EventItem, type EventMapMarker, type KnownLocation, type PublicEventSearchResult, getDefaultLocation, knownLocations } from "@/lib/events";
 import {
@@ -43,6 +43,7 @@ type HomePageProps = {
   initialFilters?: PublicFilterParams;
   activeCityLocations?: KnownLocation[];
   availableCategoryCityRoutes?: CategoryCityRoute[];
+  discoveryLinks?: { href: string; label: string }[];
 };
 
 const EMPTY_MAP_MARKERS: EventMapMarker[] = [];
@@ -75,7 +76,8 @@ export default function HomePage({
   initialCategory,
   initialDateFilter,
   initialFilters,
-  activeCityLocations = []
+  activeCityLocations = [],
+  discoveryLinks = []
 }: HomePageProps) {
   const [viewMode, setViewMode] = useState<MobileView>("list");
   const [listDestination, setListDestination] = useState<"discover" | "results">("discover");
@@ -1257,6 +1259,7 @@ export default function HomePage({
   return (
     <main
       ref={homePageRef}
+      data-event-workspace
       className={`homePage ${isListingPage ? "homePageListing" : ""} ${eventsError || (!filteredEvents.length && !featuredEvents.length) ? "discoveryNeedsResults" : ""} ${viewMode === "map" ? "mobileMapMode" : viewMode === "event" ? "mobileEventMode" : listDestination === "results" ? "mobileListMode mobileResultsMode" : "mobileListMode mobileDiscoverMode"}`}
       onPointerDownCapture={handlePointerStart}
       onPointerMoveCapture={handlePointerMove}
@@ -1363,6 +1366,18 @@ export default function HomePage({
         <div className="mainColumn">
 
           <div className="discoveryShelves">
+            {!initialCategory && !initialDateFilter && !initialFilters?.dateFilter ? (
+              <nav className="homeIdeas" aria-label="Pomysły na wyjście">
+                <Link
+                  className="homeIdeasWizard"
+                  href={initialLocation?.slug ? { pathname: "/co-dzis-robimy", query: { miasto: initialLocation.slug } } : "/co-dzis-robimy"}
+                  prefetch={false}
+                >
+                  <Sparkles size={16} aria-hidden="true" /> Co dziś robimy?
+                </Link>
+                {discoveryLinks.map(({ href, label }) => <Link key={href} href={href} prefetch={false}>{label}</Link>)}
+              </nav>
+            ) : null}
             <FeaturedEvents events={featuredEvents} onOpenEvent={openMobileEvent} onSeeAll={showResults} />
 
             {eventsPending && featuredEvents.length === 0 ? (
@@ -1411,7 +1426,7 @@ export default function HomePage({
                     key={group.key}
                     venue={group.venue}
                     events={group.events}
-                    listing={isListingPage}
+                    listing
                     onOpenEvent={openMobileEvent}
                     onShowOnMap={showMobileMap}
                   />
@@ -1420,7 +1435,7 @@ export default function HomePage({
                     key={event.id}
                     event={event}
                     distanceKm={isAllPoland ? Number.POSITIVE_INFINITY : distanceKm}
-                    listing={isListingPage}
+                    listing
                     onShowOnMap={showMobileMap}
                     onOpenEvent={openMobileEvent}
                   />

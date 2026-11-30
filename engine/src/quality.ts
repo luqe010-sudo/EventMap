@@ -18,7 +18,7 @@ const NOT_EVENT = /^(specjalne\s+ceny|zmiana\s+godzin|nieczynn|og[lł]oszenie|na
 const FOREIGN_VENUE = /\((de|cz|sk|lt|ua|by|ru)\)|\b(niemcy|germany|deutschland|czechy|czech republic|cesko|slowacja|slovakia|litwa|lithuania|ukraina|bialorus)\b/;
 
 /** How sure the fallback category is: "strong" = the source's history is ≥85% that category. */
-export type QualityContext = { now?: Date; cityId: string | null; categorySlug: string | null; categoryFromFallback?: boolean | "strong" | "weak" };
+export type QualityContext = { now?: Date; cityId: string | null; categorySlug: string | null; categoryFromFallback?: boolean | "strong" | "weak"; categoryFromAi?: boolean };
 
 /** Categories where a start time matters: a date without time is not publishable automatically. */
 const TIMED_CATEGORIES = new Set(["koncerty", "stand-up", "kabaret", "mecze", "imprezy"]);
@@ -60,6 +60,7 @@ export function assessQuality(facts: EventFacts, context: QualityContext): { sco
   if (!inPoland(facts.latitude, facts.longitude)) add("coords_missing", true, "Brak wiarygodnych współrzędnych w Polsce.");
   if (!context.categorySlug) add("category_unresolved", true, "Nie przypisano kategorii.");
   else if (context.categorySlug === "inne") add("category_generic", false, "Kategoria ogólna „inne” — wymaga przeglądu przed publikacją.");
+  else if (context.categoryFromAi) add("category_ai", false, "Kategoria przypisana przez AI na podstawie samego tytułu.");
   else if (context.categoryFromFallback === "strong") add("category_default", false, "Kategoria domyślna źródła (≥85% historii), nie z treści wydarzenia.");
   else if (context.categoryFromFallback) add("category_default_weak", false, "Kategoria domyślna źródła o niepewnym profilu — wymaga przeglądu.");
   if (facts.isAllDay && context.categorySlug && TIMED_CATEGORIES.has(context.categorySlug)) {
@@ -68,10 +69,11 @@ export function assessQuality(facts: EventFacts, context: QualityContext): { sco
   if (facts.priceType === "paid" && facts.priceMin === null && facts.priceMax === null) add("price_inconsistent", true, "Cena paid bez kwoty.");
   if (facts.priceMin !== null && facts.priceMax !== null && facts.priceMin > facts.priceMax) add("price_inverted", true, "Odwrócony zakres ceny.");
   if ((facts.priceMax ?? 0) > 3000) add("price_implausible", false, "Cena powyżej 3000 zł — prawdopodobnie błąd odczytu.");
+  if (facts.method === "ai_html") add("ai_extracted", false, "Fakty odczytane przez AI z tekstu strony (zweryfikowane w tekście) — zawsze moderacja.");
   try { const url = new URL(facts.url); if (!/^https?:$/.test(url.protocol)) add("url_scheme", true, "Nieprawidłowy URL źródła."); }
   catch { add("url_invalid", true, "Nieprawidłowy URL źródła."); }
 
-  const weights: Record<string, number> = { title_caps: 0.05, midnight_start: 0.25, very_long: 0.1, no_address: 0.15, category_generic: 0.2, category_default: 0.1, category_default_weak: 0.2, time_unknown: 0.2, class_like: 0.2, price_implausible: 0.3 };
+  const weights: Record<string, number> = { title_caps: 0.05, midnight_start: 0.25, very_long: 0.1, no_address: 0.15, category_generic: 0.2, category_default: 0.1, category_default_weak: 0.2, category_ai: 0.1, ai_extracted: 0.15, time_unknown: 0.2, class_like: 0.2, price_implausible: 0.3 };
   let score = 1;
   for (const issue of issues) score -= issue.blocking ? 1 : (weights[issue.code] ?? 0.1);
   // Structured data (ICS, schema.org) carries no penalty; looser channels do.

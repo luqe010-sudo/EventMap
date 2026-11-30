@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { trackDiscoveryEvent, type DiscoverySurface } from "@/lib/discovery-analytics";
 import { toggleSavedEventAction } from "@/lib/user-account-actions";
 
 type SavedEventsSnapshot = {
@@ -18,13 +19,15 @@ type EventCardSaveButtonProps = {
   returnTo: string;
   className?: string;
   iconSize?: number;
+  discovery?: DiscoverySurface;
 };
 
 export default function EventCardSaveButton({
   eventId,
   returnTo,
   className = "eventCardHFav",
-  iconSize = 18
+  iconSize = 18,
+  discovery
 }: EventCardSaveButtonProps) {
   const [saved, setSaved] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
@@ -77,6 +80,7 @@ export default function EventCardSaveButton({
         return;
       }
       if (result.error) { setError(result.error); return; }
+      if (discovery && result.saved) trackDiscoveryEvent("discovery_event_save", { ...discovery, event_id: eventId });
       updateCachedSnapshot(eventId, result.saved);
       window.dispatchEvent(new CustomEvent("eventmap:saved-event", {
         detail: { eventId, saved: result.saved }

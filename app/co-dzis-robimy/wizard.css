@@ -1,0 +1,168 @@
+.recommendationPage {
+  max-width: 1080px;
+}
+
+.recommendationForm {
+  padding: clamp(16px, 4vw, 32px);
+  border-radius: 20px;
+  background: var(--subpage-surface, var(--bg-card));
+}
+
+.recommendationFields,
+.recommendationChoiceGroup {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.recommendationFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.recommendationLocation,
+.recommendation-mood {
+  grid-column: 1 / -1;
+}
+
+.recommendationLocation h2,
+.recommendationChoiceGroup legend {
+  margin: 0 0 10px;
+  padding: 0;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 750;
+}
+
+.recommendationPlaceRow,
+.recommendationSubmit,
+.recommendationSuggestionActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.recommendationPlaceRow .autocompleteContainer {
+  flex: 1 1 260px;
+  max-width: 490px;
+}
+
+.recommendationRadius,
+.recommendationDate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-top: 10px;
+  color: var(--ink-secondary);
+  font-size: .9rem;
+}
+
+.recommendationRadius select,
+.recommendationDate input {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--subpage-control, var(--bg-soft));
+  color: var(--ink);
+  font: inherit;
+}
+
+.recommendationChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.recommendationOption span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 13px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--subpage-control, var(--bg-soft));
+  color: var(--ink);
+  cursor: pointer;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.recommendationOption:hover span,
+.recommendationOption input:checked + span {
+  border-color: var(--brand);
+}
+
+.recommendationOption input:checked + span {
+  background: var(--brand-light);
+  color: var(--brand-dark);
+}
+
+.recommendationOption input:focus-visible + span {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.recommendationSubmit {
+  margin-top: 24px;
+}
+
+.recommendationPage :is(.primaryButton, .secondaryButton) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 7px;
+}
+
+.recommendationPage button:disabled {
+  opacity: .65;
+  cursor: default;
+}
+
+.recommendationError,
+.recommendationNote {
+  margin: 8px 0;
+  color: var(--ink-secondary);
+  font-size: .9rem;
+}
+
+.recommendationError {
+  font-weight: 700;
+}
+
+.recommendationResults h2 {
+  scroll-margin-top: 90px;
+}
+
+.recommendationEmpty p {
+  margin: 0 0 12px;
+}
+
+.recommendationSurprise {
+  padding: clamp(10px, 3vw, 22px);
+  margin-bottom: 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--brand) 12%, var(--subpage-surface, var(--bg-card)));
+}
+
+.recommendationSurprise > p {
+  margin: 0 0 10px;
+}
+
+@media (max-width: 760px) {
+  .recommendationFields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 19px;
+  }
+
+  .recommendationSubmit > button {
+    width: 100%;
+  }
+}

@@ -43,6 +43,26 @@ export async function loadCatalog(client: Client): Promise<Catalog> {
   return { categories: new Map(categories.map(row => [row.slug, row.id])), cities: cities as City[], loadedAt: Date.now() };
 }
 
+/**
+ * Adds a city verified by the engine (owner decision 2026-11-28). Re-uses an existing row with the
+ * same name and voivodeship; picks a free slug otherwise. Returns the city and whether it was created.
+ */
+export async function insertCity(client: Client, input: { name: string; voivodeship: string; county: string | null; latitude: number; longitude: number; slugFor: (taken: ReadonlySet<string>) => string }): Promise<{ city: City; created: boolean }> {
+  const { data: sameName, error } = await client.from("cities").select("id,name,slug,voivodeship,county,latitude,longitude,is_active").ilike("name", input.name);
+  if (error) throw new Error(`Odczyt miast: ${error.message}`);
+  const existing = (sameName ?? []).find(row => normalizeText(row.name) === normalizeText(input.name) && (!row.voivodeship || normalizeText(row.voivodeship) === normalizeText(input.voivodeship)));
+  if (existing) return { city: existing as City, created: false };
+  const base = normalizeText(input.name).replaceAll(" ", "-");
+  const { data: slugs, error: slugError } = await client.from("cities").select("slug").like("slug", `${base}%`);
+  if (slugError) throw new Error(`Odczyt slugów miast: ${slugError.message}`);
+  const slug = input.slugFor(new Set((slugs ?? []).map(row => row.slug)));
+  const inserted = await client.from("cities").insert({
+    name: input.name, slug, voivodeship: input.voivodeship, county: input.county, latitude: input.latitude, longitude: input.longitude, is_active: true
+  }).select("id,name,slug,voivodeship,county,latitude,longitude").single();
+  if (inserted.error || !inserted.data) throw new Error(`Zapis miasta: ${inserted.error?.message ?? "brak ID"}`);
+  return { city: inserted.data as City, created: true };
+}
+
 /** Exact, unambiguous city match; optional voivodeship narrows homonyms (e.g. several "Nowa Wieś"). */
 export function matchCity(catalog: Catalog, cityName: string | null, voivodeship?: string | null): City | null {
   if (!cityName) return null;
@@ -94,7 +114,7 @@ export async function ensureLocation(client: Client, cityId: string, facts: Even
 
 export type PublishInput = {
   sourceId: number; sourceName: string; facts: EventFacts; cityId: string; cityName: string; categoryId: string;
-  shortDescription: string; description: string; publish: boolean; checkedAt: string;
+  shortDescription: string; description: string; publish: boolean; checkedAt: string; confidenceScore: number | null;
 };
 
 export type PublishResult = { eventId: string; status: "published" | "pending_review"; updatedAt: string | null; slug: string };
@@ -114,6 +134,7 @@ export async function insertEvent(client: Client, input: PublishInput): Promise<
     start_at: input.facts.startAt, end_at: input.facts.endAt, timezone: "Europe/Warsaw", is_all_day: input.facts.isAllDay,
     short_description: input.shortDescription, description: input.description,
     price_type: input.facts.priceType, price_min: input.facts.priceMin, price_max: input.facts.priceMax, currency: input.facts.currency,
+    confidence_score: input.confidenceScore,
     organizer_id: null, submitted_by_organizer_id: null, status: "pending_review", visibility: "public",
     is_cancelled: false, is_featured: false, is_verified: false, published_at: null, main_image_url: null, review_note: marker
   }).select("id,updated_at").single();
@@ -148,6 +169,20 @@ export async function updateOwnedEvent(client: Client, eventId: string, expected
   const { data, error } = await query.select("id,updated_at").maybeSingle();
   if (error) throw new Error(`Aktualizacja wydarzenia: ${error.message}`);
   return { applied: Boolean(data), updatedAt: data?.updated_at ?? null };
+}
+
+/**
+ * Publishes an engine record that is still waiting in moderation. Only our own,
+ * untouched records qualify: status pending_review, engine marker, no organiser,
+ * and updated_at unchanged since our last write (an admin edit or decision wins).
+ */
+export async function promoteOwnedEvent(client: Client, eventId: string, expectedUpdatedAt: string | null): Promise<{ applied: boolean; updatedAt: string | null }> {
+  let query = client.from("events").update({ status: "published", published_at: new Date().toISOString() })
+    .eq("id", eventId).eq("status", "pending_review").like("review_note", `${ENGINE_MARKER_PREFIX}%`).is("submitted_by_organizer_id", null);
+  query = expectedUpdatedAt ? query.eq("updated_at", expectedUpdatedAt) : query.is("updated_at", null);
+  const { data, error } = await query.select("id,status,updated_at").maybeSingle();
+  if (error) throw new Error(`Publikacja wydarzenia z moderacji: ${error.message}`);
+  return { applied: data?.status === "published", updatedAt: data?.updated_at ?? null };
 }
 
 /** Retraction (per source): archive, never delete — reversible by the admin. */

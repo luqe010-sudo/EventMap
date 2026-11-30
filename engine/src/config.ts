@@ -4,6 +4,7 @@
 export type EngineEnv = "development" | "staging" | "production";
 export type EngineRole = "all" | "worker" | "publisher" | "control";
 export type PublishMode = "off" | "dry_run" | "pending_review" | "publish";
+export type AiProviderName = "off" | "codex";
 
 export type EngineConfig = {
   env: EngineEnv;
@@ -39,6 +40,19 @@ export type EngineConfig = {
   notifyWebhookKind: "generic" | "ntfy" | "discord" | "slack";
   killFile: string;
   siteUrl: string;
+  /** AI module backend. "codex" = the owner's local Codex CLI (ChatGPT login), no API key. */
+  aiProvider: AiProviderName;
+  aiCodexBin: string | null;
+  aiModel: string;
+  aiRepairModel: string;
+  /** Server ceilings for the owner's AI quotas set in the panel. */
+  aiMaxDailyCalls: number;
+  aiMaxDailyTokens: number;
+  aiTimeoutMs: number;
+  /** Git checkout used for sandboxed parser repairs (Etap 7); null = repairs unavailable. */
+  aiRepairRepo: string | null;
+  /** Marginal PLN cost per million tokens (0 for a subscription such as Codex with ChatGPT). */
+  aiPlnPerMTokens: number;
 };
 
 function num(value: string | undefined, fallback: number, min: number, max: number): number {
@@ -103,7 +117,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     notifyWebhookUrl: env.ENGINE_NOTIFY_WEBHOOK_URL || null,
     notifyWebhookKind: oneOf(env.ENGINE_NOTIFY_WEBHOOK_KIND, ["generic", "ntfy", "discord", "slack"] as const, "generic", "ENGINE_NOTIFY_WEBHOOK_KIND"),
     killFile: env.ENGINE_KILL_FILE ?? `${dataDir}/KILL`,
-    siteUrl: env.NEXT_PUBLIC_SITE_URL ?? "https://mapaimprez.pl"
+    siteUrl: env.NEXT_PUBLIC_SITE_URL ?? "https://mapaimprez.pl",
+    aiProvider: oneOf(env.ENGINE_AI_PROVIDER, ["off", "codex"] as const, "off", "ENGINE_AI_PROVIDER"),
+    aiCodexBin: env.ENGINE_AI_CODEX_BIN || null,
+    aiModel: env.ENGINE_AI_MODEL || "gpt-reserve",
+    aiRepairModel: env.ENGINE_AI_REPAIR_MODEL || "gpt-6.2-sol",
+    aiMaxDailyCalls: num(env.ENGINE_AI_MAX_DAILY_CALLS, 80, 0, 2000),
+    aiMaxDailyTokens: num(env.ENGINE_AI_MAX_DAILY_TOKENS, 2_000_000, 0, 100_000_000),
+    aiTimeoutMs: num(env.ENGINE_AI_TIMEOUT_MS, 180_000, 10_000, 1_800_000),
+    aiRepairRepo: env.ENGINE_AI_REPAIR_REPO || null,
+    aiPlnPerMTokens: num(env.ENGINE_AI_PLN_PER_MTOK, 0, 0, 1000)
   };
   return config;
 }
@@ -123,6 +146,7 @@ export function describeConfig(config: EngineConfig): Record<string, unknown> {
     controlApi: Boolean(config.controlToken),
     notify: Boolean(config.notifyWebhookUrl),
     geocoder: config.nominatimUrl ? new URL(config.nominatimUrl).host : null,
-    budgetCeilingMonthlyPln: config.budgetCeilingMonthlyPln
+    budgetCeilingMonthlyPln: config.budgetCeilingMonthlyPln,
+    ai: config.aiProvider
   };
 }

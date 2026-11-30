@@ -79,7 +79,7 @@
   .eventVisualFooter .eventVisualCity { display: none; }
 }
 @media (max-width: 760px) {
-  html[data-theme] .mobileEventView .edShellEmbedded .eventVisual img.eventVisualImage { height: 100%; object-fit: contain; }
+  html:root .mobileEventView .edShellEmbedded .eventVisual img.eventVisualImage { height: 100%; object-fit: contain; }
   .mobileEventView .edShellEmbedded .edHeroImageWrap > .eventVisual--detail { height: 100%; max-height: none; min-height: 0; aspect-ratio: auto; }
   .mobileEventView .edShellEmbedded .eventVisual--detail .eventVisualCover { padding: 20px; gap: 10px; }
   .mobileEventView .edShellEmbedded .eventVisual--detail .eventVisualHeadline { font-size: clamp(23px, 7.4cqw, 34px); -webkit-line-clamp: 3; }

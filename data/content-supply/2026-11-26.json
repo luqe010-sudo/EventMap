@@ -1,0 +1,416 @@
+{
+  "checked_at": "2026-11-26T15:27:19Z",
+  "timezone": "Europe/Warsaw",
+  "scope": "Kujawsko-pomorskie, pomorskie i lubuskie: Bydgoszcz, Chojnice i Gorzów Wielkopolski. Katalogi z małą ofertą, koncerty charytatywne, kultura, rodziny, aktywność seniorek i zabawa seniorów.",
+  "events": [
+    {
+      "title": "MIASTO — wernisaż artystów związanych z Bydgoszczą",
+      "category_slug": "kultura",
+      "start_at": "2026-12-10T18:00:00+01:00",
+      "end_at": null,
+      "short_description": "Bezpłatny wernisaż wystawy o mieście. Początek w Galerii Sztuki Nowoczesnej przy Mennicy 8.",
+      "description": "Wystawa zbiorowa pokaże spojrzenia bydgoskich artystów na miejską przestrzeń, historię i tożsamość. Wernisaż rozpocznie się 10 grudnia o 18:00 w Galerii Sztuki Nowoczesnej przy Mennicy 8. Ekspozycja będzie prezentowana także w Galerii Wspólnej przy Batorego 1/3. Wstęp na otwarcie wolny.",
+      "location": {
+        "name": "Galeria Sztuki Nowoczesnej — Muzeum Okręgowe w Bydgoszczy",
+        "address": "Mennica 8",
+        "city": "Bydgoszcz",
+        "city_slug": "bydgoszcz",
+        "latitude": 53.12240090996337,
+        "longitude": 17.997192035617903,
+        "coordinate_source": "https://muzeum.bydgoszcz.pl/budynki/galeria-sztuki-nowoczesnej/",
+        "coordinate_checked_at": "2026-11-26T15:23:11Z",
+        "coordinate_note": "Własny marker mapy muzeum: m052b_locations, tytuł Galeria Sztuki Nowoczesnej, opis ul. Mennica 8. Wernisaż rozpoczyna się tutaj, mimo ogólnej etykiety Galeria Wspólna na karcie MCK."
+      },
+      "source_name": "Miejskie Centrum Kultury w Bydgoszczy",
+      "source_url": "https://mck-bydgoszcz.pl/program/miasto-wystawa-artystow-zwiazanych-z-bydgoszcza-wernisaz/",
+      "evidence_urls": [
+        "https://mck-bydgoszcz.pl/program/miasto-wystawa-artystow-zwiazanych-z-bydgoszcza-wernisaz/",
+        "https://muzeum.bydgoszcz.pl/budynki/galeria-sztuki-nowoczesnej/"
+      ],
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono licencji na publikację oficjalnych materiałów w EventMap. main_image_url puste; istniejący EventVisual. Bez kopiowania obrazów i bez generowania AI.",
+      "checked_at": "2026-11-26T15:20:43Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-26T15:20:43Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Pinezka wskazuje jawnie podane miejsce rozpoczęcia przy Mennicy 8; nie ogólną etykietę Galeria Wspólna. Dodano otwarcie, nie cały czas trwania wystawy."
+    },
+    {
+      "title": "IX Koncert Charytatywny Na Przekór w Bydgoszczy",
+      "category_slug": "charytatywne",
+      "start_at": "2026-12-18T18:00:00+01:00",
+      "end_at": null,
+      "short_description": "Świąteczny koncert i aukcja na wsparcie dzieci z niepełnosprawnościami. Wstęp wolny, dobrowolne datki.",
+      "description": "Stowarzyszenie Na Przekór zaprasza na świąteczne piosenki i aukcję wspierającą dzieci z niepełnosprawnościami. Zebrane środki pomagają finansować rehabilitację oraz zajęcia terapeutyczne podopiecznych. Koncert odbędzie się 18 grudnia o 18:00 w sali MCK przy Marcinkowskiego 12-14. Wstęp bezpłatny, datki są dobrowolne.",
+      "location": {
+        "name": "Miejskie Centrum Kultury w Bydgoszczy",
+        "address": "Marcinkowskiego 12-14",
+        "city": "Bydgoszcz",
+        "latitude": 53.127361,
+        "longitude": 17.997806,
+        "coordinate_source": "https://pl.wikipedia.org/wiki/Miejskie_Centrum_Kultury_w_Bydgoszczy",
+        "city_slug": "bydgoszcz",
+        "coordinate_note": "Zachowany udokumentowany punkt istniejącego obiektu. Ten sam obiekt i adres potwierdzono w aktualnej zapowiedzi; nie zmieniano lokalizacji."
+      },
+      "source_name": "Miejskie Centrum Kultury w Bydgoszczy",
+      "source_url": "https://mck-bydgoszcz.pl/program/ix-koncert-charytatywny-stowarzyszenia-na-przekor/",
+      "evidence_urls": [
+        "https://mck-bydgoszcz.pl/program/ix-koncert-charytatywny-stowarzyszenia-na-przekor/",
+        "https://pl.wikipedia.org/wiki/Miejskie_Centrum_Kultury_w_Bydgoszczy"
+      ],
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono licencji na publikację oficjalnych materiałów w EventMap. main_image_url puste; istniejący EventVisual. Bez kopiowania obrazów i bez generowania AI.",
+      "checked_at": "2026-11-26T15:20:45Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-26T15:20:45Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Bezpłatność dotyczy wejścia; datki i udział w aukcji są dobrowolne. Nie obiecywano konkretnej kwoty zbiórki."
+    },
+    {
+      "title": "Zakrzewska plays Cage — fortepian preparowany w Bydgoszczy",
+      "category_slug": "koncerty",
+      "start_at": "2026-11-29T19:00:00+01:00",
+      "end_at": null,
+      "short_description": "Martyna Zakrzewska zagra muzykę Johna Cage’a na fortepianie preparowanym w sali MCK.",
+      "description": "Martyna Zakrzewska wykona cykl Sonat i interludiów Johna Cage’a na fortepian preparowany. Koncert w ramach festiwalu Muzyka w Willi Blumwego odbędzie się 29 listopada o 19:00 w sali MCK przy Marcinkowskiego 12-14. Bilet kosztuje 30 zł.",
+      "location": {
+        "name": "Miejskie Centrum Kultury w Bydgoszczy",
+        "address": "Marcinkowskiego 12-14",
+        "city": "Bydgoszcz",
+        "latitude": 53.127361,
+        "longitude": 17.997806,
+        "coordinate_source": "https://pl.wikipedia.org/wiki/Miejskie_Centrum_Kultury_w_Bydgoszczy",
+        "city_slug": "bydgoszcz",
+        "coordinate_note": "Zachowany udokumentowany punkt istniejącego obiektu. Ten sam obiekt i adres potwierdzono w aktualnej zapowiedzi; nie zmieniano lokalizacji."
+      },
+      "source_name": "Miejskie Centrum Kultury w Bydgoszczy",
+      "source_url": "https://mck-bydgoszcz.pl/program/zakrzewska-plays-cage/",
+      "evidence_urls": [
+        "https://mck-bydgoszcz.pl/program/zakrzewska-plays-cage/",
+        "https://pl.wikipedia.org/wiki/Miejskie_Centrum_Kultury_w_Bydgoszczy"
+      ],
+      "price_type": "paid",
+      "price_min": 30,
+      "price_max": 30,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono licencji na publikację oficjalnych materiałów w EventMap. main_image_url puste; istniejący EventVisual. Bez kopiowania obrazów i bez generowania AI.",
+      "checked_at": "2026-11-26T15:22:01Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-26T15:22:01Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Konkretny koncert w MCK, nie w Willi Blumwego; nazwa festiwalu nie określa miejsca tego występu."
+    },
+    {
+      "title": "Kot w butach — mikołajkowy spektakl w Chojnicach",
+      "category_slug": "rodzinne",
+      "start_at": "2026-12-03T17:00:00+01:00",
+      "end_at": null,
+      "short_description": "Familijny spektakl Bałtyckiego Teatru Dramatycznego dla widzów od 5 lat.",
+      "description": "Bałtycki Teatr Dramatyczny z Koszalina pokaże baśń o sprytnym kocie z piosenkami i udziałem dziecięcej widowni. Spektakl odbędzie się 3 grudnia o 17:00 w Chojnickim Centrum Kultury przy Swarożyca 1. Przeznaczony jest dla widzów od 5 lat i trwa około 100 minut z przerwą. Bilety: ulgowy 40 zł, normalny 50 zł, w kasie ChCK i online.",
+      "location": {
+        "name": "Chojnickie Centrum Kultury",
+        "address": "Swarożyca 1",
+        "city": "Chojnice",
+        "city_slug": "chojnice",
+        "latitude": 53.6942,
+        "longitude": 17.56731,
+        "coordinate_source": "https://www.openstreetmap.org/way/66338498",
+        "coordinate_note": "Pinezka istniejącego obiektu o adresie zgodnym ze źródłem wydarzenia. Ten sam obiekt i adres potwierdzono w aktualnej zapowiedzi; nie zmieniano lokalizacji."
+      },
+      "source_name": "Chojnickie Centrum Kultury",
+      "source_url": "https://www.ckchojnice.pl/aktualnosc/kot-w-butach-spektakl-dla-calej-rodziny-z-okazji-mikolajek",
+      "evidence_urls": [
+        "https://www.ckchojnice.pl/aktualnosc/kot-w-butach-spektakl-dla-calej-rodziny-z-okazji-mikolajek",
+        "https://www.openstreetmap.org/way/66338498"
+      ],
+      "price_type": "paid",
+      "price_min": 40,
+      "price_max": 50,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono licencji na publikację oficjalnych materiałów w EventMap. main_image_url puste; istniejący EventVisual. Bez kopiowania obrazów i bez generowania AI.",
+      "checked_at": "2026-11-26T15:20:51Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-26T15:20:51Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Oficjalna karta potwierdza rok, start, ceny ulgowe/normalne i orientacyjny czas 100 minut z przerwą. Koniec pozostawiono pusty, bo czas jest przybliżony."
+    },
+    {
+      "title": "Głosy dla Aniołowa — koncert charytatywny w Chojnicach",
+      "category_slug": "charytatywne",
+      "start_at": "2026-12-10T18:00:00+01:00",
+      "end_at": null,
+      "short_description": "Świąteczna muzyka na rzecz Hospicjum Aniołowo. Zaproszenia z kasy ChCK, cegiełka minimum 20 zł.",
+      "description": "Koncert wesprze Hospicjum Aniołowo w Chojnicach. Wystąpią zespół Z głębi serca, Weronika Sajnaj i grupa Wene; w holu zaplanowano mały kiermasz świąteczny. Początek 10 grudnia o 18:00 w ChCK przy Swarożyca 1. Bezpłatne zaproszenia trzeba odebrać w kasie. Przed wejściem zbierana jest cegiełka na Towarzystwo Przyjaciół Hospicjum — minimum 20 zł.",
+      "location": {
+        "name": "Chojnickie Centrum Kultury",
+        "address": "Swarożyca 1",
+        "city": "Chojnice",
+        "city_slug": "chojnice",
+        "latitude": 53.6942,
+        "longitude": 17.56731,
+        "coordinate_source": "https://www.openstreetmap.org/way/66338498",
+        "coordinate_note": "Pinezka istniejącego obiektu o adresie zgodnym ze źródłem wydarzenia. Ten sam obiekt i adres potwierdzono w aktualnej zapowiedzi; nie zmieniano lokalizacji."
+      },
+      "source_name": "Chojnickie Centrum Kultury",
+      "source_url": "https://www.ckchojnice.pl/aktualnosc/koncert-swiateczny-glosy-dla-aniolowa",
+      "evidence_urls": [
+        "https://www.ckchojnice.pl/aktualnosc/koncert-swiateczny-glosy-dla-aniolowa",
+        "https://www.openstreetmap.org/way/66338498"
+      ],
+      "price_type": "paid",
+      "price_min": 20,
+      "price_max": null,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono licencji na publikację oficjalnych materiałów w EventMap. main_image_url puste; istniejący EventVisual. Bez kopiowania obrazów i bez generowania AI.",
+      "checked_at": "2026-11-26T15:21:01Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-26T15:21:01Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Nie oznaczono jako free: choć zaproszenia są bezpłatne, organizator podaje minimalną cegiełkę 20 zł przed wejściem. Cena od 20 zł; brak ustalonego maksimum."
+    },
+    {
+      "title": "Maleserce i goście — koncert w Chojnicach",
+      "category_slug": "koncerty",
+      "start_at": "2027-01-07T18:00:00+01:00",
+      "end_at": null,
+      "short_description": "Maleserce, zaproszeni goście i support Eamonn na scenie Chojnickiego Centrum Kultury.",
+      "description": "Maleserce zaprezentuje autorskie utwory i zaprosi gości związanych z lokalną sceną muzyczną. Jako support wystąpi Eamonn. Koncert odbędzie się 7 stycznia 2027 o 18:00 w Chojnickim Centrum Kultury przy Swarożyca 1. Bilet kosztuje 69 zł; sprzedaż w kasie ChCK i online.",
+      "location": {
+        "name": "Chojnickie Centrum Kultury",
+        "address": "Swarożyca 1",
+        "city": "Chojnice",
+        "city_slug": "chojnice",
+        "latitude": 53.6942,
+        "longitude": 17.56731,
+        "coordinate_source": "https://www.openstreetmap.org/way/66338498",
+        "coordinate_note": "Pinezka istniejącego obiektu o adresie zgodnym ze źródłem wydarzenia. Ten sam obiekt i adres potwierdzono w aktualnej zapowiedzi; nie zmieniano lokalizacji."
+      },
+      "source_name": "Chojnickie Centrum Kultury",
+      "source_url": "https://www.ckchojnice.pl/aktualnosc/jedyny-koncert-maleserce-i-goscie",
+      "evidence_urls": [
+        "https://www.ckchojnice.pl/aktualnosc/jedyny-koncert-maleserce-i-goscie",
+        "https://www.openstreetmap.org/way/66338498"
+      ],
+      "price_type": "paid",
+      "price_min": 69,
+      "price_max": 69,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono licencji na publikację oficjalnych materiałów w EventMap. main_image_url puste; istniejący EventVisual. Bez kopiowania obrazów i bez generowania AI.",
+      "checked_at": "2026-11-26T15:21:11Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-26T15:21:11Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Rok 2027 jawnie potwierdzony w treści i stopce wydarzenia; termin mieści się w 60 dniach."
+    },
+    {
+      "title": "Przestrzenie Kalejdoskopu — wernisaż w Gorzowie",
+      "category_slug": "kultura",
+      "start_at": "2026-12-03T18:00:00+01:00",
+      "end_at": null,
+      "short_description": "Fotografie Marty Wróblewskiej-Jeruzal i muzyka Sonaty podczas bezpłatnego wernisażu w Jedynce.",
+      "description": "Marta Wróblewska-Jeruzal pokaże fotografie i opowieści o Szczecinie oraz miejskich wędrówkach, także po Gorzowie. Otwarciu towarzyszyć będzie muzyka zespołu kameralnego Sonata. Wernisaż odbędzie się 3 grudnia o 18:00 w Klubie Kultury MCK Jedynka przy Chrobrego 9. Wstęp wolny.",
+      "location": {
+        "name": "Klub Kultury MCK Jedynka",
+        "address": "Bolesława Chrobrego 9",
+        "city": "Gorzów Wielkopolski",
+        "latitude": 52.7349991,
+        "longitude": 15.2352258,
+        "coordinate_source": "https://kartamiejska.um.gorzow.pl/wydarzenia/5085-literackie-zaduchy-spotkanie-z-joanna-chachula",
+        "coordinate_note": "Jawne współrzędne q= na osadzonej mapie miejsca wydarzenia w miejskiej karcie. Nazwa i adres potwierdzone przez MCK. Ten sam obiekt i adres potwierdzono w aktualnej zapowiedzi; nie zmieniano lokalizacji.",
+        "city_slug": "gorzow-wielkopolski"
+      },
+      "source_name": "Miejskie Centrum Kultury w Gorzowie Wielkopolskim",
+      "source_url": "https://mckgorzow.pl/wystawa-przestrzenie-kalejdoskopu/",
+      "evidence_urls": [
+        "https://mckgorzow.pl/wystawa-przestrzenie-kalejdoskopu/",
+        "https://kartamiejska.um.gorzow.pl/wydarzenia/5085-literackie-zaduchy-spotkanie-z-joanna-chachula"
+      ],
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono licencji na publikację oficjalnych materiałów w EventMap. main_image_url puste; istniejący EventVisual. Bez kopiowania obrazów i bez generowania AI.",
+      "checked_at": "2026-11-26T15:20:44Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-26T15:20:44Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Dodano jedynie konkretny wernisaż 3.12 o 18:00. Nie dopowiadano końca wystawy."
+    },
+    {
+      "title": "Artyści z sąsiedztwa — spotkanie z Justyną Streichsbier",
+      "category_slug": "kultura",
+      "start_at": "2026-11-27T18:00:00+01:00",
+      "end_at": null,
+      "short_description": "Bezpłatna rozmowa z artystką wizualną i fotografką w Inkluzywnej Pracowni Edukacji Artystycznej MCK.",
+      "description": "Justyna Streichsbier opowie o swojej pracy z fotografią performatywną, teatrem i edukacją wizualną. Spotkanie ma formę swobodnej rozmowy o sztuce i procesie twórczym. Początek 27 listopada o 18:00 w Inkluzywnej Pracowni Edukacji Artystycznej MCK przy Chrobrego 13 w Gorzowie Wielkopolskim. Wstęp wolny.",
+      "location": {
+        "name": "Inkluzywna Pracownia Edukacji Artystycznej MCK",
+        "address": "Bolesława Chrobrego 13",
+        "city": "Gorzów Wielkopolski",
+        "city_slug": "gorzow-wielkopolski",
+        "latitude": 52.7367974,
+        "longitude": 15.233950999999934,
+        "coordinate_source": "https://mckgorzow.pl/kontakt/",
+        "coordinate_checked_at": "2026-11-26T15:23:13Z",
+        "coordinate_note": "Własny marker data-lat/data-lng w kaflu kontaktowym IPEA; bezpośrednio przy nim nazwa placówki i Chrobrego 13. Nie użyto sąsiednich markerów Jedynki ani Małej Galerii GTF."
+      },
+      "source_name": "Miejskie Centrum Kultury w Gorzowie Wielkopolskim",
+      "source_url": "https://mckgorzow.pl/artysci-z-sasiedztwa-justyna-streichsbier-fotografia-performatywna/",
+      "evidence_urls": [
+        "https://mckgorzow.pl/artysci-z-sasiedztwa-justyna-streichsbier-fotografia-performatywna/",
+        "https://mckgorzow.pl/kontakt/"
+      ],
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono licencji na publikację oficjalnych materiałów w EventMap. main_image_url puste; istniejący EventVisual. Bez kopiowania obrazów i bez generowania AI.",
+      "checked_at": "2026-11-26T15:20:46Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-26T15:20:46Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Aktualna zapowiedź potwierdza wejście wolne i pełny termin; adres dodatkowo potwierdza strona IPEA i mapa kontaktowa MCK."
+    },
+    {
+      "title": "W rytmie świątecznych melodii — Gorzowska Orkiestra Dęta",
+      "category_slug": "koncerty",
+      "start_at": "2026-12-29T19:00:00+01:00",
+      "end_at": null,
+      "short_description": "Kolędy i świąteczne przeboje Gorzowskiej Orkiestry Dętej z gościnnymi wokalistami.",
+      "description": "Gorzowska Orkiestra Dęta zagra kolędy, pastorałki i świąteczne przeboje z udziałem zaproszonych wokalistów. Koncert rozpocznie się 29 grudnia o 19:00 w sali widowiskowej MCK przy Hawelańskiej 6a. Bilet normalny kosztuje 80 zł, ulgowy 60 zł. Ulga obejmuje uczniów, studentów, seniorów i posiadaczy Karty Dużej Rodziny. Sprzedaż w MCK i przez Abilet.",
+      "location": {
+        "name": "Miejskie Centrum Kultury w Gorzowie Wielkopolskim",
+        "address": "Hawelańska 6a",
+        "city": "Gorzów Wielkopolski",
+        "city_slug": "gorzow-wielkopolski",
+        "latitude": 52.7323245,
+        "longitude": 15.2380435,
+        "coordinate_source": "https://services.gugik.gov.pl/uug/?request=GetAddress&srid=4326&address=Gorz%C3%B3w%20Wielkopolski%2C%20Hawela%C5%84ska%206a",
+        "coordinate_note": "Dokładny punkt adresowy GUGiK (zgodna miejscowość, pełna nazwa ulicy i numer). Obiekt i adres potwierdza organizator. Ten sam obiekt i adres potwierdzono w aktualnej zapowiedzi; nie zmieniano lokalizacji."
+      },
+      "source_name": "Miejskie Centrum Kultury w Gorzowie Wielkopolskim",
+      "source_url": "https://mckgorzow.pl/w-rytmie-swiatecznych-melodii-koncert-koled-gorzowskiej-orkiestry-detej/",
+      "evidence_urls": [
+        "https://mckgorzow.pl/w-rytmie-swiatecznych-melodii-koncert-koled-gorzowskiej-orkiestry-detej/",
+        "https://services.gugik.gov.pl/uug/?request=GetAddress&srid=4326&address=Gorz%C3%B3w%20Wielkopolski%2C%20Hawela%C5%84ska%206a"
+      ],
+      "price_type": "paid",
+      "price_min": 60,
+      "price_max": 80,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono licencji na publikację oficjalnych materiałów w EventMap. main_image_url puste; istniejący EventVisual. Bez kopiowania obrazów i bez generowania AI.",
+      "checked_at": "2026-11-26T15:20:43Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-26T15:20:43Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Oficjalna zapowiedź podaje pełną datę, salę, adres i zakres ulg. Nie użyto punktu starej siedziby z ogólnej mapy kontaktowej."
+    },
+    {
+      "title": "Senior Dance — Andrzejki w gorzowskim Zodiaku",
+      "category_slug": "imprezy",
+      "start_at": "2026-11-27T16:00:00+01:00",
+      "end_at": "2026-11-27T21:00:00+01:00",
+      "short_description": "Zabawa andrzejkowa dla seniorów z duetem TIM DANCE. Obowiązują zapisy i płatność gotówką.",
+      "description": "Klub Kultury MCK Zodiak zaprasza seniorów na zabawę andrzejkową z muzyką duetu TIM DANCE. Spotkanie odbędzie się 27 listopada od 16:00 do 21:00 przy Słonecznej 62a w Gorzowie Wielkopolskim. Wstęp 35 zł, płatność gotówką; w cenie kawa i herbata. Zapisy i informacje pod numerem 785 187 282, od poniedziałku do piątku w godz. 10:00–18:00.",
+      "location": {
+        "name": "Klub Kultury MCK Zodiak",
+        "address": "Słoneczna 62a",
+        "city": "Gorzów Wielkopolski",
+        "latitude": 52.7252825,
+        "longitude": 15.2052371,
+        "coordinate_source": "https://kartamiejska.um.gorzow.pl/wydarzenia/5073-jesienne-rozgrzanie-warsztaty-wege-dla-doroslych",
+        "coordinate_note": "Jawny punkt q= w osadzonej mapie miejsca na miejskiej karcie. Aktualny adres Słoneczna 62a potwierdzony w karcie warsztatów i kontaktach MCK. Starsza zbiorcza strona klubów z adresem 63 nie została użyta. Istniejący rekord 6009b01b-b151-4df2-b6aa-df742e059584; adres potwierdzono ponownie w źródle wydarzenia 18.11.2026. Ten sam obiekt i adres potwierdzono w aktualnej zapowiedzi; nie zmieniano lokalizacji.",
+        "city_slug": "gorzow-wielkopolski"
+      },
+      "source_name": "Miejskie Centrum Kultury w Gorzowie Wielkopolskim",
+      "source_url": "https://mckgorzow.pl/event/senior-dance-andrzejki-2/",
+      "evidence_urls": [
+        "https://mckgorzow.pl/event/senior-dance-andrzejki-2/",
+        "https://kartamiejska.um.gorzow.pl/wydarzenia/5073-jesienne-rozgrzanie-warsztaty-wege-dla-doroslych"
+      ],
+      "price_type": "paid",
+      "price_min": 35,
+      "price_max": 35,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono licencji na publikację oficjalnych materiałów w EventMap. main_image_url puste; istniejący EventVisual. Bez kopiowania obrazów i bez generowania AI.",
+      "checked_at": "2026-11-26T15:22:00Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-26T15:22:00Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Potwierdzony przedział 16:00–21:00 dotyczy zabawy, nie godzin otwarcia klubu."
+    },
+    {
+      "title": "Salsa i bachata dla seniorek — warsztaty w Gorzowie",
+      "category_slug": "sport",
+      "start_at": "2026-12-03T12:30:00+01:00",
+      "end_at": "2026-12-03T13:30:00+01:00",
+      "short_description": "Godzinne zajęcia taneczne z Agatą Klisowską, przede wszystkim dla seniorek. Wymagane zgłoszenie.",
+      "description": "Agata Klisowska poprowadzi zajęcia salsy i bachaty skierowane przede wszystkim do seniorek. Warsztat odbędzie się 3 grudnia od 12:30 do 13:30 w Klubie Kultury MCK Jedynka przy Chrobrego 9 w Gorzowie Wielkopolskim. Udział kosztuje 15 zł. Chęć uczestnictwa należy zgłosić pod numerem 601 956 618.",
+      "location": {
+        "name": "Klub Kultury MCK Jedynka",
+        "address": "Bolesława Chrobrego 9",
+        "city": "Gorzów Wielkopolski",
+        "latitude": 52.7349991,
+        "longitude": 15.2352258,
+        "coordinate_source": "https://kartamiejska.um.gorzow.pl/wydarzenia/5085-literackie-zaduchy-spotkanie-z-joanna-chachula",
+        "coordinate_note": "Jawne współrzędne q= na osadzonej mapie miejsca wydarzenia w miejskiej karcie. Nazwa i adres potwierdzone przez MCK. Ten sam obiekt i adres potwierdzono w aktualnej zapowiedzi; nie zmieniano lokalizacji.",
+        "city_slug": "gorzow-wielkopolski"
+      },
+      "source_name": "Miejskie Centrum Kultury w Gorzowie Wielkopolskim",
+      "source_url": "https://mckgorzow.pl/event/warsztaty-taneczne-salsa-bachata-19/",
+      "evidence_urls": [
+        "https://mckgorzow.pl/event/warsztaty-taneczne-salsa-bachata-19/",
+        "https://kartamiejska.um.gorzow.pl/wydarzenia/5085-literackie-zaduchy-spotkanie-z-joanna-chachula"
+      ],
+      "price_type": "paid",
+      "price_min": 15,
+      "price_max": 15,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono licencji na publikację oficjalnych materiałów w EventMap. main_image_url puste; istniejący EventVisual. Bez kopiowania obrazów i bez generowania AI.",
+      "checked_at": "2026-11-26T15:22:01Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-26T15:22:01Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Wybrano jedno jawnie wymienione wystąpienie cyklu: 3 grudnia 2026. Nie generowano ani nie importowano kolejnych tygodni."
+    }
+  ]
+}

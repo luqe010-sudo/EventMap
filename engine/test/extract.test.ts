@@ -165,3 +165,28 @@ describe("The Events Calendar REST API", () => {
     expect(tribeEndpoint("https://gok.example.pl/kalendarz/")).toBe("https://gok.example.pl/wp-json/tribe/events/v1/events?per_page=50&start_date=now");
   });
 });
+
+describe("labelled start time on detail pages (stodola.pl)", () => {
+  // Trimmed from https://www.stodola.pl/koncerty/masz-minute-137129.html (Nov 2026): JSON-LD has only the date.
+  const page = (startDate: string, extra = "") => `<script type="application/ld+json">{"@context":"http:\/\/schema.org","@type":"Event","name":"MASZ MINUT\u0118","startDate":"${startDate}","location":{"@type":"Place","name":"Klub Stodo\u0142a","address":"Klub Stodo\u0142a, Warszawa"}}</script>
+    <div class="sec1"><div class="infoblock"><h3>Data</h3> 21 grudnia 2026 </div>
+    <div class="infoblock"><b>Otwarcie drzwi:</b> 18:00</div>
+    <div class="infoblock"><b>Rozpocz&#281;cie wydarzenia:</b> 19:00</div>${extra}</div>
+    <p>Otwarta sprzedaż biletów rusza 8 maja o godz. 10:00</p>`;
+  const quirks = { startTimeLabel: "Rozpoczęcie wydarzenia" };
+  const url = "https://www.stodola.pl/koncerty/masz-minute-137129.html";
+
+  it("uses the labelled start, not the door opening, and keeps the record identity", () => {
+    const [withTime] = extractJsonLdEvents(page("2026-12-21"), url, quirks).events;
+    const [dateOnly] = extractJsonLdEvents(page("2026-12-21"), url).events;
+    expect(withTime).toMatchObject({ startAt: "2026-12-21T18:00:00.000Z", isAllDay: false, title: "MASZ MINUTĘ" });
+    expect(dateOnly).toMatchObject({ startAt: "2026-12-20T23:00:00.000Z", isAllDay: true });
+    expect(withTime.externalId).toBe(dateOnly.externalId);
+  });
+
+  it("never overrides a real time from JSON-LD or applies one time to a listing with many events", () => {
+    expect(extractJsonLdEvents(page("2026-12-21T20:30:00+01:00"), url, quirks).events[0].startAt).toBe("2026-12-21T19:30:00.000Z");
+    const listing = page("2026-12-21") + page("2026-12-22").replace("MASZ MINUT\u0118", "INNY");
+    expect(extractJsonLdEvents(listing, url, quirks).events.every(event => event.isAllDay)).toBe(true);
+  });
+});

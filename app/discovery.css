@@ -1,21 +1,15 @@
-/* Public discovery UI. Loaded after legacy styles; keep this as the single
-   home-page surface/spacing/controls definition for both themes. */
+/* Public discovery UI. Defines home page surfaces, spacing and controls. */
 :root {
   --discovery-radius: 16px;
   --discovery-control-radius: 10px;
-  --discovery-shadow: 0 2px 12px rgba(43, 35, 29, .045);
-}
-html[data-theme="dark"] {
   --discovery-shadow: 0 2px 12px rgba(0, 0, 0, .12);
 }
 
-html[data-theme] .mainContent { background: var(--bg); overflow: clip; }
-html[data-theme] .mainContent::before { opacity: .24; }
-html[data-theme] .mainContent:has(.homePage)::before { content: none; }
-html[data-theme] .navbar { background: var(--bg-card); border-color: var(--border); box-shadow: none; }
-html[data-theme] .navHamburger, html[data-theme] .themeToggle { min-width: 44px; min-height: 44px; }
-html[data-theme] .homePage { width: min(var(--max-width), calc(100% - 64px)); max-width: none; margin-inline: auto; }
-html[data-theme] .homePage .heroSection {
+html:root .mainContent { background: var(--bg); overflow: clip; }
+html:root .navbar { background: var(--bg-card); border-color: var(--border); box-shadow: none; }
+html:root .navHamburger { min-width: 44px; min-height: 44px; }
+html:root .homePage { width: min(var(--max-width), calc(100% - 64px)); max-width: none; margin-inline: auto; }
+html:root .homePage .heroSection {
   position: relative;
   isolation: isolate;
   grid-template-columns: minmax(0, 1fr);
@@ -32,10 +26,9 @@ html[data-theme] .homePage .heroSection {
   mask-composite: intersect;
   pointer-events: none;
 }
-html[data-theme="light"] .homePage .heroBackdrop { opacity: .32; }
 .homePage .heroLeft { position: relative; z-index: 1; align-items: flex-start; min-width: 0; }
-html[data-theme] .homePage .heroTitle { max-width: 720px; margin: 0 0 8px; font-size: clamp(2.45rem, 4.4vw, 3.9rem); font-weight: 800; line-height: 1; letter-spacing: -.049em; color: var(--ink); text-shadow: none; overflow-wrap: anywhere; }
-html[data-theme] .homePage .heroSubtitle { max-width: 535px; margin: 0; color: var(--ink-secondary); font-size: .97rem; line-height: 1.45; }
+html:root .homePage .heroTitle { max-width: 720px; margin: 0 0 8px; font-size: clamp(2.45rem, 4.4vw, 3.9rem); font-weight: 800; line-height: 1; letter-spacing: -.049em; color: var(--ink); text-shadow: none; overflow-wrap: anywhere; }
+html:root .homePage .heroSubtitle { max-width: 535px; margin: 0; color: var(--ink-secondary); font-size: .97rem; line-height: 1.45; }
 
 /* One card system for rails, venue groups and the main list. */
 .eventCarousel { min-width: 0; max-width: 100%; margin: 0 0 28px; }
@@ -54,7 +47,7 @@ html[data-theme] .homePage .heroSubtitle { max-width: 535px; margin: 0; color: v
 .eventCarouselNav button:hover:not(:disabled) { border-color: var(--brand); }
 .eventCarouselTrack { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: 3px 2px 12px; scrollbar-width: none; min-width: 0; max-width: 100%; }
 .eventCarouselTrack::-webkit-scrollbar { display: none; }
-.eventCarouselCard { position: relative; flex: 0 0 260px; min-width: 0; scroll-snap-align: start; border: 1px solid var(--border); border-radius: var(--discovery-radius); background: var(--bg-card); overflow: hidden; box-shadow: var(--discovery-shadow); }
+.eventCarouselCard { position: relative; flex: 0 0 260px; min-width: 0; scroll-snap-align: start; border-radius: var(--discovery-radius); background: var(--bg-card); overflow: hidden; box-shadow: var(--discovery-shadow); }
 .eventCarouselCardLink { display: flex; flex-direction: column; height: 100%; color: var(--ink); text-decoration: none; }
 .eventCarouselImageWrap { aspect-ratio: 2 / 1; overflow: hidden; background: var(--bg-soft); }
 .eventCarouselImageWrap img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -67,116 +60,116 @@ html[data-theme] .homePage .heroSubtitle { max-width: 535px; margin: 0; color: v
 .eventCarouselDate svg, .eventCarouselLocation svg { flex-shrink: 0; }
 .eventCarouselPrice { display: flex; gap: 8px; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 4px; font-size: .9rem; font-weight: 650; }
 .eventCarouselPrice span + span { color: var(--ink-secondary); font-size: .8rem; font-weight: 400; }
-.eventCarouselSave, html[data-theme] .homePage .eventCardH > .eventCardHFav { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--bg-card); color: var(--ink); box-shadow: var(--discovery-shadow); cursor: pointer; }
-.eventCarouselSave.eventCardHFavActive, html[data-theme] .homePage .eventCardH > .eventCardHFavActive { color: var(--brand); }
+.eventCarouselSave, html:root .homePage .eventCardH > .eventCardHFav { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--bg-card); color: var(--ink); box-shadow: var(--discovery-shadow); cursor: pointer; }
+.eventCarouselSave.eventCardHFavActive, html:root .homePage .eventCardH > .eventCardHFavActive { color: var(--brand); }
 .eventCardSaveFeedback { position: absolute; z-index: 3; right: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg-card); color: var(--ink); box-shadow: var(--discovery-shadow); font-size: .8rem; line-height: 1.4; }
-html[data-theme] .homePage .mainLayout { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
-html[data-theme] .homePage .mainColumn { gap: 24px; }
-html[data-theme] .homePage .mainEventsHeader { gap: 16px; margin: 0 0 8px; }
-html[data-theme] .homePage .mainEventsHeader h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
-html[data-theme] .homePage .mainEventsCount { margin: 0 0 20px; font-size: .85rem; font-weight: 400; color: var(--ink-secondary); }
-html[data-theme] .homePage .mainEventsSortSelect { min-height: 44px; width: auto; max-width: 185px; border-radius: var(--discovery-control-radius); color: var(--ink); background: var(--bg-card); font-size: .8rem; }
-html[data-theme] .homePage .eventsList { display: grid; gap: 16px; border: 0; border-radius: 0; background: transparent; overflow: visible; box-shadow: none; }
-html[data-theme] .homePage .eventCardH { position: relative; margin: 0; border: 1px solid var(--border); border-radius: var(--discovery-radius); background: var(--bg-card); box-shadow: var(--discovery-shadow); overflow: hidden; }
-html[data-theme] .homePage .eventCardH:hover { background: var(--bg-card); border-color: var(--border-strong); transform: none; }
-html[data-theme] .homePage .eventCardHLink { display: grid; grid-template-columns: 144px minmax(0, 1fr); gap: 16px; padding: 16px; }
-html[data-theme] .homePage .eventCardHImageWrap { width: 144px; height: 144px; aspect-ratio: 1; border-radius: 10px; }
-html[data-theme] .homePage .eventCardH > .eventCardHFav { top: 24px; left: 108px; right: auto; }
-html[data-theme] .homePage .eventCardHTop { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-html[data-theme] .homePage .eventCardHTopRight { padding-right: 0; }
-html[data-theme] .homePage .eventCardHCategory { font-size: .72rem; font-weight: 650; line-height: 1.4; text-transform: none; }
-html[data-theme] .homePage .eventCardHDate { display: flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 500; line-height: 1.4; color: var(--ink-secondary); }
-html[data-theme] .homePage .eventCardHTitle { margin: 0 0 6px; font-size: 1rem; font-weight: 700; line-height: 1.4; letter-spacing: -.015em; }
-html[data-theme] .homePage .eventCardHDesc { margin: 0 0 12px; font-size: .85rem; line-height: 1.5; color: var(--ink-secondary); -webkit-line-clamp: 2; }
-html[data-theme] .homePage .eventCardHBottom { gap: 10px; flex-wrap: wrap; }
-html[data-theme] .homePage .eventCardHLocation { font-size: .8rem; color: var(--ink-secondary); }
-html[data-theme] .homePage .eventCardHLocation svg { flex-shrink: 0; }
-html[data-theme] .homePage .eventCardHLocation span { overflow: hidden; text-overflow: ellipsis; }
-html[data-theme] .homePage .eventCardHPrice { font-size: .9rem; font-weight: 650; }
-html[data-theme] .homePage .eventCardHDist { font-size: .8rem; color: var(--ink-secondary); }
-html[data-theme] .homePage .eventsList > .eventCarousel { padding: 16px; margin: 0; border: 1px solid var(--border); border-radius: var(--discovery-radius); background: var(--bg-card); box-shadow: var(--discovery-shadow); }
-html[data-theme] .homePage .eventsList > .eventCarousel h2 { font-size: 1.05rem; }
-html[data-theme] .homePage .eventsList > .eventCarousel .eventCarouselCard { box-shadow: none; }
-html[data-theme] .homePage .showMoreBtn { min-height: 48px; border: 1px solid var(--border); border-radius: var(--discovery-control-radius); background: var(--bg-card); color: var(--ink); font-size: .9rem; font-weight: 600; }
+html:root .homePage .mainLayout { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
+html:root .homePage .mainColumn { gap: 24px; }
+html:root .homePage .mainEventsHeader { gap: 16px; margin: 0 0 8px; }
+html:root .homePage .mainEventsHeader h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
+html:root .homePage .mainEventsCount { margin: 0 0 20px; font-size: .85rem; font-weight: 400; color: var(--ink-secondary); }
+html:root .homePage .mainEventsSortSelect { min-height: 44px; width: auto; max-width: 185px; border-radius: var(--discovery-control-radius); color: var(--ink); background: var(--bg-card); font-size: .8rem; }
+html:root .homePage .eventsList { display: grid; gap: 16px; border: 0; border-radius: 0; background: transparent; overflow: visible; box-shadow: none; }
+html:root .homePage .eventCardH { position: relative; margin: 0; border: 0; border-radius: var(--discovery-radius); background: var(--bg-card); box-shadow: var(--discovery-shadow); overflow: hidden; }
+html:root .homePage .eventCardH:hover { background: var(--bg-card-hover); transform: none; }
+html:root .homePage .eventCardHLink { display: grid; grid-template-columns: 144px minmax(0, 1fr); gap: 16px; padding: 16px; }
+html:root .homePage .eventCardHImageWrap { width: 144px; height: 144px; aspect-ratio: 1; border-radius: 10px; }
+html:root .homePage .eventCardH > .eventCardHFav { top: 24px; left: 108px; right: auto; }
+html:root .homePage .eventCardHTop { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+html:root .homePage .eventCardHTopRight { padding-right: 0; }
+html:root .homePage .eventCardHCategory { font-size: .72rem; font-weight: 650; line-height: 1.4; text-transform: none; }
+html:root .homePage .eventCardHDate { display: flex; align-items: center; gap: 6px; font-size: .8rem; font-weight: 500; line-height: 1.4; color: var(--ink-secondary); }
+html:root .homePage .eventCardHTitle { margin: 0 0 6px; font-size: 1rem; font-weight: 700; line-height: 1.4; letter-spacing: -.015em; }
+html:root .homePage .eventCardHDesc { margin: 0 0 12px; font-size: .85rem; line-height: 1.5; color: var(--ink-secondary); -webkit-line-clamp: 2; }
+html:root .homePage .eventCardHBottom { gap: 10px; flex-wrap: wrap; }
+html:root .homePage .eventCardHLocation { font-size: .8rem; color: var(--ink-secondary); }
+html:root .homePage .eventCardHLocation svg { flex-shrink: 0; }
+html:root .homePage .eventCardHLocation span { overflow: hidden; text-overflow: ellipsis; }
+html:root .homePage .eventCardHPrice { font-size: .9rem; font-weight: 650; }
+html:root .homePage .eventCardHDist { font-size: .8rem; color: var(--ink-secondary); }
+html:root .homePage .eventsList > .eventCarousel { padding: 16px; margin: 0; border-radius: var(--discovery-radius); background: var(--bg-soft); box-shadow: var(--discovery-shadow); }
+html:root .homePage .eventsList > .eventCarousel h2 { font-size: 1.05rem; }
+html:root .homePage .eventsList > .eventCarousel .eventCarouselCard { box-shadow: none; }
+html:root .homePage .showMoreBtn { min-height: 48px; border: 1px solid var(--border); border-radius: var(--discovery-control-radius); background: var(--bg-card); color: var(--ink); font-size: .9rem; font-weight: 600; }
 
-/* Search: four actual sections, theme-aware controls, one active-state color. */
-html[data-theme] .homePage .searchPanel { padding: 22px; margin: 0 0 32px; border: 1px solid var(--border); border-radius: var(--discovery-radius); background: var(--bg-card); box-shadow: var(--discovery-shadow); }
+/* Search sections share a single active-state color. */
+html:root .homePage .searchPanel { padding: 22px; margin: 0 0 32px; border: 0; border-radius: var(--discovery-radius); background: var(--bg-card); box-shadow: var(--discovery-shadow); }
 .searchPanelHeading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
 .searchPanelHeading h2 { margin: 0; color: var(--ink); font-size: 1.15rem; font-weight: 700; letter-spacing: -.02em; }
 .searchPanelHeading p { margin: 4px 0 0; font-size: .85rem; color: var(--ink-secondary); }
 .searchAdvancedToggle { display: none; }
-html[data-theme] .homePage .searchTopRow { grid-template-columns: minmax(190px, 1.1fr) minmax(150px, .9fr) minmax(210px, 1.35fr) minmax(170px, 1fr); gap: 20px; }
-html[data-theme] .homePage .searchSectionHeader { flex-wrap: wrap; justify-content: flex-start; gap: 8px; min-height: 32px; }
-html[data-theme] .homePage .searchLabel { color: var(--ink-secondary); font-size: .8rem; font-weight: 600; }
+html:root .homePage .searchTopRow { grid-template-columns: minmax(190px, 1.1fr) minmax(150px, .9fr) minmax(210px, 1.35fr) minmax(170px, 1fr); gap: 20px; }
+html:root .homePage .searchSectionHeader { flex-wrap: wrap; justify-content: flex-start; gap: 8px; min-height: 32px; }
+html:root .homePage .searchLabel { color: var(--ink-secondary); font-size: .8rem; font-weight: 600; }
 /* These controls replace legacy rules containing !important. */
-html[data-theme] .homePage .autocompleteContainer { min-height: 48px !important; gap: 8px; padding: 0 8px 0 12px !important; border: 1px solid var(--border) !important; border-radius: var(--discovery-control-radius) !important; background: var(--bg-soft) !important; }
-html[data-theme] .homePage .autocompleteContainer input { min-width: 0; width: 100%; padding: 0 !important; min-height: 46px; font-size: .9rem !important; color: var(--ink) !important; }
-html[data-theme] .homePage .autocompleteContainer input::placeholder { color: var(--ink-secondary); }
-html[data-theme] .homePage .locationBoxGpsBtn { width: 44px; height: 44px; color: var(--ink-secondary); }
-html[data-theme] .homePage .searchCapsule { gap: 4px; padding: 3px; border: 1px solid var(--border) !important; border-radius: var(--discovery-control-radius); background: var(--bg-soft) !important; }
-html[data-theme] .homePage .capsuleItem { min-height: 36px !important; height: auto !important; padding: 6px 10px !important; border-radius: 8px; font-size: .8rem !important; font-weight: 500; color: var(--ink-secondary); }
-html[data-theme] .homePage .capsuleText { font-size: .75rem; font-weight: 500; color: var(--ink-secondary); }
-html[data-theme] .homePage .capsuleItemActive, html[data-theme] .homePage .capsuleTextActive { background: var(--brand-light) !important; color: var(--brand-dark) !important; box-shadow: none; }
-html[data-theme] .homePage .searchDatePills { flex-wrap: wrap; width: 100%; }
-html[data-theme] .homePage .searchRadiusWrap, html[data-theme] .homePage .searchPriceWrap { grid-template-columns: minmax(70px, 1fr) auto; }
-html[data-theme] .homePage .searchInlineInputLabel { color: var(--ink-secondary); font-size: .8rem; }
-html[data-theme] .homePage .searchInlineInputLabel input { min-height: 44px; background: var(--bg-soft) !important; color: var(--ink) !important; border-color: var(--border) !important; border-radius: 8px; font-size: .85rem; }
-html[data-theme] .homePage .searchCategoryRow { gap: 8px; padding: 18px 0 0; }
-html[data-theme] .homePage .catPill { min-height: 40px; padding: 8px 12px; border-radius: var(--discovery-control-radius); background: var(--bg-soft) !important; border: 1px solid var(--border) !important; color: var(--ink) !important; font-size: .8rem; font-weight: 500; }
-html[data-theme] .homePage .catPillActive { background: var(--brand-light) !important; border-color: color-mix(in srgb, var(--brand) 35%, var(--border)) !important; color: var(--brand-dark) !important; }
-html[data-theme] .homePage .searchActiveFilters { border-color: var(--border); margin-top: 18px; padding-top: 18px; gap: 12px; }
-html[data-theme] .homePage .searchActiveFiltersLabel { color: var(--ink-secondary); font-size: .8rem; }
-html[data-theme] .homePage .searchActiveFiltersBox { padding: 0; border: 0; background: transparent !important; }
-html[data-theme] .homePage .searchActiveFilterChip { font-size: .8rem; font-weight: 500; color: var(--ink); background: var(--bg-soft) !important; }
+html:root .homePage .autocompleteContainer { min-height: 48px !important; gap: 8px; padding: 0 8px 0 12px !important; border: 1px solid var(--border) !important; border-radius: var(--discovery-control-radius) !important; background: var(--bg-soft) !important; }
+html:root .homePage .autocompleteContainer input { min-width: 0; width: 100%; padding: 0 !important; min-height: 46px; font-size: .9rem !important; color: var(--ink) !important; }
+html:root .homePage .autocompleteContainer input::placeholder { color: var(--ink-secondary); }
+html:root .homePage .locationBoxGpsBtn { width: 44px; height: 44px; color: var(--ink-secondary); }
+html:root .homePage .searchCapsule { gap: 4px; padding: 3px; border: 1px solid var(--border) !important; border-radius: var(--discovery-control-radius); background: var(--bg-soft) !important; }
+html:root .homePage .capsuleItem { min-height: 36px !important; height: auto !important; padding: 6px 10px !important; border-radius: 8px; font-size: .8rem !important; font-weight: 500; color: var(--ink-secondary); }
+html:root .homePage .capsuleText { font-size: .75rem; font-weight: 500; color: var(--ink-secondary); }
+html:root .homePage .capsuleItemActive, html:root .homePage .capsuleTextActive { background: var(--brand-light) !important; color: var(--brand-dark) !important; box-shadow: none; }
+html:root .homePage .searchDatePills { flex-wrap: wrap; width: 100%; }
+html:root .homePage .searchRadiusWrap, html:root .homePage .searchPriceWrap { grid-template-columns: minmax(70px, 1fr) auto; }
+html:root .homePage .searchInlineInputLabel { color: var(--ink-secondary); font-size: .8rem; }
+html:root .homePage .searchInlineInputLabel input { min-height: 44px; background: var(--bg-soft) !important; color: var(--ink) !important; border-color: var(--border) !important; border-radius: 8px; font-size: .85rem; }
+html:root .homePage .searchCategoryRow { gap: 8px; padding: 18px 0 0; }
+html:root .homePage .catPill { min-height: 40px; padding: 8px 12px; border-radius: var(--discovery-control-radius); background: var(--bg-soft) !important; border: 1px solid var(--border) !important; color: var(--ink) !important; font-size: .8rem; font-weight: 500; }
+html:root .homePage .catPillActive { background: var(--brand-light) !important; border-color: color-mix(in srgb, var(--brand) 35%, var(--border)) !important; color: var(--brand-dark) !important; }
+html:root .homePage .searchActiveFilters { border-color: var(--border); margin-top: 18px; padding-top: 18px; gap: 12px; }
+html:root .homePage .searchActiveFiltersLabel { color: var(--ink-secondary); font-size: .8rem; }
+html:root .homePage .searchActiveFiltersBox { padding: 0; border: 0; background: transparent !important; }
+html:root .homePage .searchActiveFilterChip { font-size: .8rem; font-weight: 500; color: var(--ink); background: var(--bg-soft) !important; }
 .searchActiveFilterChipX { display: inline-grid; place-items: center; min-width: 32px; min-height: 32px; color: var(--ink-secondary); }
-html[data-theme] .homePage .searchActiveFiltersEmpty { color: var(--ink-secondary); font-size: .8rem; }
-html[data-theme] .homePage .searchActiveFiltersClear { min-height: 44px; border: 1px solid var(--border); border-radius: var(--discovery-control-radius); background: transparent; color: var(--ink-secondary); font-size: .85rem; font-weight: 500; }
-html[data-theme] .homePage .searchSubmitBtn { min-height: 44px; height: auto; border-radius: var(--discovery-control-radius); background: var(--brand); box-shadow: none; color: #fff; font-size: .85rem; font-weight: 650; }
-html[data-theme] .homePage .hint { color: var(--ink-secondary); font-size: .8rem; line-height: 1.5; }
-html[data-theme] .homePage .sidebar { position: sticky; top: 88px; border: 0; padding: 0; gap: 16px; background: transparent; box-shadow: none; }
-html[data-theme] .homePage .seoTextCard, html[data-theme] .homePage .valueGrid { padding: 24px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
-html[data-theme] .homePage .sidebarSection { padding: 14px; border: 1px solid var(--border); border-radius: var(--discovery-radius); background: var(--bg-card); box-shadow: var(--discovery-shadow); }
-html[data-theme] .homePage .sidebarSection + .sidebarSection { margin-top: 0; }
-html[data-theme] .homePage .sidebarSectionHeader { display: block; padding: 0 0 12px; }
-html[data-theme] .homePage .sidebarSectionHeader h3 { color: var(--ink); font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; }
-html[data-theme] .homePage .sidebarMapWrap { height: clamp(300px, 36vh, 415px); border: 1px solid var(--border); border-radius: var(--discovery-control-radius); background: var(--bg-soft); }
-html[data-theme] .homePage .sidebarMapWrap .mapLibreCanvas { border-radius: inherit; }
-html[data-theme] .homePage .sidebarMapPlaceholder { background: var(--bg-soft); color: var(--ink); }
-html[data-theme] .homePage .sidebarMapLoadButton { min-height: 44px; border-radius: var(--discovery-control-radius); font-weight: 600; }
-html[data-theme] .homePage .sidebarUpcomingItem { padding-right: 50px; border-color: var(--border); }
-html[data-theme] .homePage .sidebarUpcomingFav { width: 44px; height: 44px; color: var(--ink-secondary); }
-html[data-theme] .homePage .sidebarUpcomingFav.eventCardHFavActive { color: var(--brand); }
-html[data-theme] .homePage .sidebarUpcomingDate { background: var(--bg-soft); }
-html[data-theme] .homePage .sidebarCategoryChip { min-height: 44px; border: 1px solid var(--border); border-radius: var(--discovery-control-radius); background: var(--bg-soft); color: var(--ink); font-weight: 500; }
-html[data-theme] .homePage .sidebarCategoryChip.sidebarCategoryActive { background: var(--brand-light); border-color: var(--brand); color: var(--brand-dark); }
-html[data-theme] .homePage .sidebarCategoryCount { color: var(--ink-secondary); }
-html[data-theme] .homePage .emptyState { padding: 32px 24px; border: 1px solid var(--border); border-radius: var(--discovery-radius); background: var(--bg-card); color: var(--ink-secondary); }
-html[data-theme] .homePage .emptyState h3 { font-size: 1.15rem; font-weight: 700; color: var(--ink); }
+html:root .homePage .searchActiveFiltersEmpty { color: var(--ink-secondary); font-size: .8rem; }
+html:root .homePage .searchActiveFiltersClear { min-height: 44px; border: 1px solid var(--border); border-radius: var(--discovery-control-radius); background: transparent; color: var(--ink-secondary); font-size: .85rem; font-weight: 500; }
+html:root .homePage .searchSubmitBtn { min-height: 44px; height: auto; border-radius: var(--discovery-control-radius); background: var(--brand); box-shadow: none; color: #fff; font-size: .85rem; font-weight: 650; }
+html:root .homePage .hint { color: var(--ink-secondary); font-size: .8rem; line-height: 1.5; }
+html:root .homePage .sidebar { position: sticky; top: 88px; border: 0; padding: 0; gap: 16px; background: transparent; box-shadow: none; }
+html:root .homePage .seoTextCard, html:root .homePage .valueGrid { padding: 24px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+html:root .homePage .sidebarSection { padding: 14px; border: 0; border-radius: var(--discovery-radius); background: var(--bg-card); box-shadow: var(--discovery-shadow); }
+html:root .homePage .sidebarSection + .sidebarSection { margin-top: 0; }
+html:root .homePage .sidebarSectionHeader { display: block; padding: 0 0 12px; }
+html:root .homePage .sidebarSectionHeader h3 { color: var(--ink); font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; }
+html:root .homePage .sidebarMapWrap { height: clamp(300px, 36vh, 415px); border: 0; border-radius: var(--discovery-control-radius); background: var(--bg-soft); }
+html:root .homePage .sidebarMapWrap .mapLibreCanvas { border-radius: inherit; }
+html:root .homePage .sidebarMapPlaceholder { background: var(--bg-soft); color: var(--ink); }
+html:root .homePage .sidebarMapLoadButton { min-height: 44px; border-radius: var(--discovery-control-radius); font-weight: 600; }
+html:root .homePage .sidebarUpcomingItem { padding-right: 50px; border-color: var(--border); }
+html:root .homePage .sidebarUpcomingFav { width: 44px; height: 44px; color: var(--ink-secondary); }
+html:root .homePage .sidebarUpcomingFav.eventCardHFavActive { color: var(--brand); }
+html:root .homePage .sidebarUpcomingDate { background: var(--bg-soft); }
+html:root .homePage .sidebarCategoryChip { min-height: 44px; border: 1px solid var(--border); border-radius: var(--discovery-control-radius); background: var(--bg-soft); color: var(--ink); font-weight: 500; }
+html:root .homePage .sidebarCategoryChip.sidebarCategoryActive { background: var(--brand-light); border-color: var(--brand); color: var(--brand-dark); }
+html:root .homePage .sidebarCategoryCount { color: var(--ink-secondary); }
+html:root .homePage .emptyState { padding: 32px 24px; border: 0; border-radius: var(--discovery-radius); background: var(--bg-card); color: var(--ink-secondary); }
+html:root .homePage .emptyState h3 { font-size: 1.15rem; font-weight: 700; color: var(--ink); }
 
-/* Route loading must follow the selected theme too. */
-html[data-theme] .loadingHomePage .loadingSearchPanel, html[data-theme] .loadingHomePage .loadingEventRow { border: 1px solid var(--border); border-radius: var(--discovery-radius); background: var(--bg-card); }
-html[data-theme] .loadingHomePage { min-height: 100vh; }
-html[data-theme] .loadingHomePage .loadingHero { min-height: 215px; padding: 25px 0 22px; grid-template-columns: minmax(0, 1fr); align-items: center; }
-html[data-theme] .loadingHomePage .loadingTitle { height: 104px; max-width: 540px; }
-html[data-theme] .loadingHomePage .loadingSubtitle { height: 36px; }
-html[data-theme] .loadingHomePage .loadingSearchPanel { padding: 10px 0; border: 0; background: none; }
-html[data-theme] .loadingHomePage .loadingMainLayout { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 20px; }
-html[data-theme] .loadingHomePage .loadingSidebar > div { min-height: 355px; }
-html[data-theme] .loadingHomePage :is(.loadingBlock, .loadingHeroTiles span, .loadingSearchGrid span, .loadingEventRow span, .loadingEventRow b, .loadingEventRow i, .loadingEventRow em, .loadingSidebar div) { background: color-mix(in srgb, var(--ink) 9%, var(--bg-card)); animation: searchSkeletonPulse 1.5s ease-in-out infinite alternate; }
-html[data-theme] :is(.edSaveBtn, .edShareBtn, .edGoogleMapsLink, .edOrgLink) { border-radius: var(--discovery-control-radius); min-height: 44px; font-weight: 600; box-shadow: none; }
+/* Route loading surfaces. */
+html:root .loadingHomePage .loadingSearchPanel, html:root .loadingHomePage .loadingEventRow { border: 0; border-radius: var(--discovery-radius); background: var(--bg-card); }
+html:root .loadingHomePage { min-height: 100vh; }
+html:root .loadingHomePage .loadingHero { min-height: 215px; padding: 25px 0 22px; grid-template-columns: minmax(0, 1fr); align-items: center; }
+html:root .loadingHomePage .loadingTitle { height: 104px; max-width: 540px; }
+html:root .loadingHomePage .loadingSubtitle { height: 36px; }
+html:root .loadingHomePage .loadingSearchPanel { padding: 10px 0; border: 0; background: none; }
+html:root .loadingHomePage .loadingMainLayout { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 20px; }
+html:root .loadingHomePage .loadingSidebar > div { min-height: 355px; }
+html:root .loadingHomePage :is(.loadingBlock, .loadingHeroTiles span, .loadingSearchGrid span, .loadingEventRow span, .loadingEventRow b, .loadingEventRow i, .loadingEventRow em, .loadingSidebar div) { background: color-mix(in srgb, var(--ink) 9%, var(--bg-card)); animation: searchSkeletonPulse 1.5s ease-in-out infinite alternate; }
+html:root :is(.edSaveBtn, .edShareBtn, .edGoogleMapsLink, .edOrgLink) { border-radius: var(--discovery-control-radius); min-height: 44px; font-weight: 600; box-shadow: none; }
 /* A grid's automatic minimum must not widen the embedded event beyond a phone. */
-html[data-theme] .edShell { grid-template-columns: minmax(0, 1fr); }
+html:root .edShell { grid-template-columns: minmax(0, 1fr); }
 .edShell > *, .edHeroInfo, .edHeroImageCol, .edContentGrid > *, .edBottomGrid > * { min-width: 0; }
-html[data-theme] .edHeroInfo h1 { font-weight: 750; line-height: 1.15; overflow-wrap: anywhere; }
+html:root .edHeroInfo h1 { font-weight: 750; line-height: 1.15; overflow-wrap: anywhere; }
 .edHeroDesc, .edExpandContent p, .edInfoText strong, .edSourceText { overflow-wrap: anywhere; }
-html[data-theme] .edShell :is(.edDescSection, .edMapSection, .edOrgSection, .edSourcesSection, .edRelatedSection) h2 { font-size: 1.15rem; font-weight: 700; }
-html[data-theme] .edExpandToggle { min-height: 44px; border-radius: var(--discovery-control-radius); background: var(--bg-card); font-weight: 600; }
+html:root .edShell :is(.edDescSection, .edMapSection, .edOrgSection, .edSourcesSection, .edRelatedSection) h2 { font-size: 1.15rem; font-weight: 700; }
+html:root .edExpandToggle { min-height: 44px; border-radius: var(--discovery-control-radius); background: var(--bg-card); font-weight: 600; }
 
 /* Search feedback keeps the same surfaces and control geometry. */
 .resultsAction { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px; border: 1px solid var(--border-strong); border-radius: var(--discovery-control-radius); color: var(--ink); background: var(--bg-card); font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
 .resultsAction:hover { border-color: var(--brand); }
 .resultsActionPrimary { background: var(--brand); color: white; border-color: var(--brand); }
-.resultsFeedback { display: flex; align-items: center; gap: 14px; padding: 20px; margin: 18px 0; border: 1px solid var(--border); border-radius: var(--discovery-radius); background: var(--bg-card); color: var(--ink); }
+.resultsFeedback { display: flex; align-items: center; gap: 14px; padding: 20px; margin: 18px 0; border-radius: var(--discovery-radius); background: var(--bg-card); color: var(--ink); }
 .resultsFeedback > svg { flex-shrink: 0; color: var(--brand); }
 .resultsFeedback > div { flex: 1; }
 .resultsFeedback p { margin: 5px 0 0; color: var(--ink-secondary); font-size: .9rem; }
@@ -184,7 +177,7 @@ html[data-theme] .edExpandToggle { min-height: 44px; border-radius: var(--discov
 .emptyStateActions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .sidebarMapStatus { padding: 12px 18px; font-size: .85rem; color: var(--ink-secondary); }
 .resultsSkeleton { display: grid; gap: 16px; }
-.resultSkeletonCard { display: flex; gap: 20px; padding: 16px; border: 1px solid var(--border); border-radius: var(--discovery-radius); background: var(--bg-card); }
+.resultSkeletonCard { display: flex; gap: 20px; padding: 16px; border-radius: var(--discovery-radius); background: var(--bg-card); }
 .resultSkeletonCard > span { width: 144px; min-height: 144px; border-radius: 10px; }
 .resultSkeletonCard > div { flex: 1; padding: 16px 0; display: grid; gap: 14px; }
 .resultSkeletonCard i { display: block; height: 14px; border-radius: 6px; }
@@ -192,26 +185,26 @@ html[data-theme] .edExpandToggle { min-height: 44px; border-radius: var(--discov
 .resultSkeletonCard > span, .resultSkeletonCard i { background: color-mix(in srgb, var(--ink) 9%, var(--bg-card)); animation: searchSkeletonPulse 1.5s ease-in-out infinite alternate; }
 @keyframes searchSkeletonPulse { to { opacity: .45; } }
 .homePage button:focus-visible, .homePage a:focus-visible, .homePage input:focus-visible, .eventCarouselTrack:focus-visible { outline: 3px solid var(--brand); outline-offset: 3px; }
-html[data-theme] .homePage .searchSlider:focus-visible { outline: 3px solid var(--brand) !important; outline-offset: 3px; }
+html:root .homePage .searchSlider:focus-visible { outline: 3px solid var(--brand) !important; outline-offset: 3px; }
 .homePage .eventCardHLink:focus-visible, .eventCarouselCardLink:focus-visible { outline-offset: -3px; }
 
 @media (max-width: 1100px) {
   .eventCarouselNav { display: none; }
-  html[data-theme] .homePage .searchTopRow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  html[data-theme] :is(.homePage .mainLayout, .loadingHomePage .loadingMainLayout) { grid-template-columns: minmax(0, 1.55fr) minmax(270px, 1fr); gap: 18px; }
+  html:root .homePage .searchTopRow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  html:root :is(.homePage .mainLayout, .loadingHomePage .loadingMainLayout) { grid-template-columns: minmax(0, 1.55fr) minmax(270px, 1fr); gap: 18px; }
 }
 @media (max-width: 760px) {
-  html[data-theme] .siteWrapper:has(.homePage) .navbarInner { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; }
+  html:root .siteWrapper:has(.homePage) .navbarInner { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; }
   .siteWrapper:has(.homePage) .navbarInner .navLeft { grid-column: 2; grid-row: 1; justify-self: center; }
   .siteWrapper:has(.homePage) .navbarInner .navHamburger { grid-column: 1; grid-row: 1; justify-self: start; }
-  html[data-theme] .homePage { width: calc(100% - 32px); }
-  html[data-theme] :is(.homePage .heroSection, .loadingHomePage .loadingHero) { min-height: 0; padding: 20px 0; }
+  html:root .homePage { width: calc(100% - 32px); }
+  html:root :is(.homePage .heroSection, .loadingHomePage .loadingHero) { min-height: 0; padding: 20px 0; }
   .homePage .heroBackdrop { inset: 0 -16px -46px; background-position: 70% center; opacity: .78; mask-image: linear-gradient(to bottom, black 50%, transparent), linear-gradient(to right, transparent 8%, black 94%); }
-  html[data-theme] .homePage .heroTitle { font-size: clamp(1.7rem, 7vw, 2.7rem); max-width: 100%; line-height: 1.08; }
-  html[data-theme] .homePage .heroSubtitle { max-width: 30ch; font-size: .875rem; line-height: 1.45; }
-  html[data-theme] .loadingHomePage .loadingTitle { height: 68px; }
-  html[data-theme] .homePage .mainLayout, html[data-theme] .loadingHomePage .loadingMainLayout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
-  html[data-theme] .homePage .sidebar { display: none; }
+  html:root .homePage .heroTitle { font-size: clamp(1.7rem, 7vw, 2.7rem); max-width: 100%; line-height: 1.08; }
+  html:root .homePage .heroSubtitle { max-width: 30ch; font-size: .875rem; line-height: 1.45; }
+  html:root .loadingHomePage .loadingTitle { height: 68px; }
+  html:root .homePage .mainLayout, html:root .loadingHomePage .loadingMainLayout { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  html:root .homePage .sidebar { display: none; }
   .eventCarouselHeader { flex-wrap: nowrap; gap: 12px; align-items: center; }
   .eventCarouselActions { width: auto; }
   .eventCarouselNav { display: none; }
@@ -221,43 +214,43 @@ html[data-theme] .homePage .searchSlider:focus-visible { outline: 3px solid var(
   .eventCarouselTrack { scroll-padding-inline: 2px; }
   .eventCarouselCard { flex-basis: calc(100% - 42px); max-width: 280px; }
   .eventCarouselHint { margin-top: 0; }
-  html[data-theme] .homePage .searchPanel { padding: 18px 14px; }
+  html:root .homePage .searchPanel { padding: 18px 14px; }
   .searchPanelHeading { align-items: center; margin-bottom: 18px; }
   .searchPanelHeading h2 { font-size: 1.05rem; }
   .searchPanelHeading p { font-size: .8rem; }
   .searchAdvancedToggle { display: inline-flex; gap: 6px; align-items: center; justify-content: center; flex-shrink: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--discovery-control-radius); background: var(--bg-soft); color: var(--ink); font: inherit; font-size: .8rem; font-weight: 600; }
   .searchAdvancedToggle[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
-  html[data-theme] .homePage .searchTopRow { grid-template-columns: 1fr; gap: 16px; }
+  html:root .homePage .searchTopRow { grid-template-columns: 1fr; gap: 16px; }
   .searchTopRow:not(.searchAdvancedOpen) .searchSectionRadius, .searchTopRow:not(.searchAdvancedOpen) .searchSectionPrice { display: none; }
-  html[data-theme] .homePage .searchSection { border: 0 !important; padding: 0 !important; }
+  html:root .homePage .searchSection { border: 0 !important; padding: 0 !important; }
   .searchSectionLoc { order: 0; }
   .searchSectionDate { order: 1; }
   .searchSectionRadius { order: 2; }
   .searchSectionPrice { order: 3; }
-  html[data-theme] .homePage .capsuleItem { min-height: 44px !important; }
-  html[data-theme] .homePage .searchCategoryRow { display: flex; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; gap: 8px; padding-block: 16px 6px; scrollbar-width: none; }
+  html:root .homePage .capsuleItem { min-height: 44px !important; }
+  html:root .homePage .searchCategoryRow { display: flex; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; gap: 8px; padding-block: 16px 6px; scrollbar-width: none; }
   .searchCategoryRow::-webkit-scrollbar { display: none; }
-  html[data-theme] .homePage .catPill { flex-shrink: 0; min-height: 44px; }
+  html:root .homePage .catPill { flex-shrink: 0; min-height: 44px; }
   .searchActiveFiltersLabel { display: none; }
   .searchActiveFiltersActions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
-  html[data-theme] .homePage .searchActiveFiltersClear, html[data-theme] .homePage .searchSubmitBtn { width: 100% !important; }
-  html[data-theme] .homePage .mainEventsHeader { align-items: flex-start; }
-  html[data-theme] .homePage .mainEventsHeader h2 { font-size: 1.15rem; }
-  html[data-theme] .homePage .mainEventsSortSelect { max-width: 112px; font-size: .75rem; }
-  html[data-theme] .homePage .eventCardHLink { grid-template-columns: 1fr; gap: 0; padding: 0; }
-  html[data-theme] .homePage .eventCardHImageWrap { width: 100%; height: auto; aspect-ratio: 2 / 1; border-radius: 0; }
-  html[data-theme] .homePage .eventCardHBody { padding: 16px; }
-  html[data-theme] .homePage .eventCardH > .eventCardHFav { top: 10px; right: 10px; left: auto; }
-  html[data-theme] .homePage .eventCardHMapButton { min-height: 44px; background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--discovery-control-radius); color: var(--ink-secondary); font-size: .8rem; font-weight: 500; }
-  html[data-theme] .homePage .eventCardHBottom { align-items: flex-start; }
-  html[data-theme] .homePage .eventCardHPriceDist { margin-left: 0; }
-  html[data-theme] .homePage .eventsList > .eventCarousel { padding: 14px; }
-  html[data-theme] .edEmbeddedClose { width: 44px; height: 44px; }
-  html[data-theme] .mobileEventView .edShellEmbedded .edHeroInfo { width: 100%; padding-inline: 16px; }
-  html[data-theme] .mobileEventView .edShellEmbedded .edImageActions { padding-inline: 16px; }
-  html[data-theme] .mobileEventView .edShellEmbedded .edHeroImage { height: 100%; object-fit: cover; }
-  html[data-theme] .mobileEventView .edShellEmbedded .edContentGrid { padding-inline: 16px; }
-  html[data-theme] .mobileEventView .edShellEmbedded .edBottomGrid { padding-inline: 16px; }
+  html:root .homePage .searchActiveFiltersClear, html:root .homePage .searchSubmitBtn { width: 100% !important; }
+  html:root .homePage .mainEventsHeader { align-items: flex-start; }
+  html:root .homePage .mainEventsHeader h2 { font-size: 1.15rem; }
+  html:root .homePage .mainEventsSortSelect { max-width: 112px; font-size: .75rem; }
+  html:root .homePage .eventCardHLink { grid-template-columns: 1fr; gap: 0; padding: 0; }
+  html:root .homePage .eventCardHImageWrap { width: 100%; height: auto; aspect-ratio: 2 / 1; border-radius: 0; }
+  html:root .homePage .eventCardHBody { padding: 16px; }
+  html:root .homePage .eventCardH > .eventCardHFav { top: 10px; right: 10px; left: auto; }
+  html:root .homePage .eventCardHMapButton { min-height: 44px; background: var(--bg-soft); border: 1px solid var(--border); border-radius: var(--discovery-control-radius); color: var(--ink-secondary); font-size: .8rem; font-weight: 500; }
+  html:root .homePage .eventCardHBottom { align-items: flex-start; }
+  html:root .homePage .eventCardHPriceDist { margin-left: 0; }
+  html:root .homePage .eventsList > .eventCarousel { padding: 14px; }
+  html:root .edEmbeddedClose { width: 44px; height: 44px; }
+  html:root .mobileEventView .edShellEmbedded .edHeroInfo { width: 100%; padding-inline: 16px; }
+  html:root .mobileEventView .edShellEmbedded .edImageActions { padding-inline: 16px; }
+  html:root .mobileEventView .edShellEmbedded .edHeroImage { height: 100%; object-fit: cover; }
+  html:root .mobileEventView .edShellEmbedded .edContentGrid { padding-inline: 16px; }
+  html:root .mobileEventView .edShellEmbedded .edBottomGrid { padding-inline: 16px; }
   body.mobileMapActive .cookieSettingsButton { left: 12px; right: auto; }
   .homePage .mobileViewSwitcher { --mobile-view-count: 3; }
   .homePage .mobileViewSwitcherWithEvent { --mobile-view-count: 4; }
@@ -272,7 +265,7 @@ html[data-theme] .homePage .searchSlider:focus-visible { outline: 3px solid var(
 @media (prefers-reduced-motion: reduce) {
   .eventCarouselTrack { scroll-behavior: auto; }
   .resultSkeletonCard > span, .resultSkeletonCard i { animation: none; }
-  html[data-theme] .loadingHomePage :is(.loadingBlock, .loadingHeroTiles span, .loadingSearchGrid span, .loadingEventRow span, .loadingEventRow b, .loadingEventRow i, .loadingEventRow em, .loadingSidebar div) { animation: none; }
+  html:root .loadingHomePage :is(.loadingBlock, .loadingHeroTiles span, .loadingSearchGrid span, .loadingEventRow span, .loadingEventRow b, .loadingEventRow i, .loadingEventRow em, .loadingSidebar div) { animation: none; }
 }
 .searchLocationScope {
   display: flex;
@@ -293,20 +286,42 @@ html[data-theme] .homePage .searchSlider:focus-visible { outline: 3px solid var(
 /* Discovery workspace, navigation and sidebar. */
 .homePage .discoveryShelves { display: grid; gap: 21px; min-width: 0; }
 .homePage .discoveryShelves > .eventCarousel { margin: 0; }
+.homePage .homeIdeas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.homeIdeas a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 13px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: .88rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+.homeIdeas a:hover, .homeIdeas a:focus-visible, .homeIdeas .homeIdeasWizard {
+  color: var(--brand-dark);
+}
+html:root .homeIdeas a:is(:hover, :focus-visible, .homeIdeasWizard) { color: var(--brand); }
 .homePage .sidebarSectionHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
-html[data-theme] .homePage .sidebarSectionHeader {
+html:root .homePage .sidebarSectionHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0;
   margin-bottom: 8px;
 }
-html[data-theme] .homePage .sidebarSectionHeader h3 {
+html:root .homePage .sidebarSectionHeader h3 {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -330,20 +345,20 @@ html[data-theme] .homePage .sidebarSectionHeader h3 {
   cursor: pointer;
 }
 .sidebarSectionHeader :is(a, button):hover { text-decoration: underline; }
-html[data-theme] .homePage .sidebarMapSection { padding: 0; overflow: hidden; }
-html[data-theme] .homePage .sidebarMapSection .sidebarSectionHeader { padding: 0 12px; margin: 0; }
-html[data-theme] .homePage .sidebarMapWrap {
+html:root .homePage .sidebarMapSection { padding: 0; overflow: hidden; }
+html:root .homePage .sidebarMapSection .sidebarSectionHeader { padding: 0 12px; margin: 0; }
+html:root .homePage .sidebarMapWrap {
   position: relative;
   height: clamp(220px, 27vh, 270px);
   border: 0;
   border-radius: 0;
 }
-html[data-theme] .homePage .sidebarMapWrap:fullscreen {
+html:root .homePage .sidebarMapWrap:fullscreen {
   width: 100%;
   height: 100%;
   background: #071724;
 }
-html[data-theme] .homePage .sidebarMapWrap.sidebarMapExpanded {
+html:root .homePage .sidebarMapWrap.sidebarMapExpanded {
   position: fixed;
   inset: 12px;
   z-index: 975;
@@ -352,7 +367,7 @@ html[data-theme] .homePage .sidebarMapWrap.sidebarMapExpanded {
   border-radius: var(--discovery-radius);
   box-shadow: 0 0 0 32px rgba(2, 8, 16, .84);
 }
-html[data-theme] .homePage .sidebar:has(.sidebarMapExpanded) { z-index: 975; }
+html:root .homePage .sidebar:has(.sidebarMapExpanded) { z-index: 975; }
 .sidebarMapExpandedClose {
   position: absolute;
   z-index: 4;
@@ -381,16 +396,16 @@ html[data-theme] .homePage .sidebar:has(.sidebarMapExpanded) { z-index: 975; }
 .sidebarUpcomingMeta svg { flex: 0 0 auto; }
 .sidebarUpcomingMeta span, .sidebarUpcomingTitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebarUpcomingTitle { font-weight: 720; }
-html[data-theme] .homePage .sidebarUpcomingItem { min-height: 58px; }
-html[data-theme] .homePage .sidebarUpcomingDate { min-width: 46px; border: 1px solid var(--border); }
-html[data-theme] .homePage .sidebarUpcomingDay { color: var(--brand-dark); }
-html[data-theme] .homePage .sidebarUpcomingMonth { color: var(--brand-dark); }
+html:root .homePage .sidebarUpcomingItem { min-height: 58px; }
+html:root .homePage .sidebarUpcomingDate { min-width: 46px; border: 0; }
+html:root .homePage .sidebarUpcomingDay { color: var(--brand-dark); }
+html:root .homePage .sidebarUpcomingMonth { color: var(--brand-dark); }
 .homePage .mainEvents { scroll-margin-top: 78px; }
 .discoveryShelfSkeleton .resultSkeletonCard { min-height: 200px; }
 .discoveryShelfSkeleton .resultSkeletonCard > span { flex: 1; width: auto; }
 .discoveryShelfSkeleton .resultSkeletonCard > div { display: none; }
 
-html[data-theme="dark"] .siteWrapper:has(.homePage) {
+html:root .siteWrapper:has(.homePage) {
   --bg: #08121e;
   --bg-soft: #101e2d;
   --bg-card: #0e1926;
@@ -411,57 +426,49 @@ html[data-theme="dark"] .siteWrapper:has(.homePage) {
     linear-gradient(142deg, #161723 0%, #0c2744 54%, #080f1c 100%);
   background-attachment: fixed;
 }
-html[data-theme="dark"] .siteWrapper:has(.homePage) > .mainContent {
+html:root .siteWrapper:has(.homePage) > .mainContent {
   background: radial-gradient(ellipse 80% 25rem at 68% 18rem, #0c1a29, transparent), linear-gradient(160deg, #07101b, #091522 47rem, #080f19 73rem);
 }
-html[data-theme] .siteWrapper:has(.homePage) > .navbar { background: var(--bg-card); }
+html:root .siteWrapper:has(.homePage) > .navbar { background: var(--bg-card); }
 .siteWrapper:has(.homePage) .navOrganizerCta { display: none; }
 .homePage .heroSubtitleShort { display: none; }
 
 /* Hero proportions measured on the 1586 px desktop reference: 33 px caps,
    47 px line pitch, 15/22 px subtitle and a zoomed-out stage photo. */
-html[data-theme] .homePage .heroTitle {
+html:root .homePage .heroTitle {
   margin-bottom: 5px;
   font-size: clamp(2rem, 3vw, 3rem);
   line-height: .99;
   letter-spacing: 0;
   overflow-wrap: normal;
 }
-html[data-theme] .homePage .heroSection { min-height: 0; margin: 0; padding: 20px 0 15px; }
+html:root .homePage .heroSection { min-height: 0; margin: 0; padding: 20px 0 15px; }
 .homePage .heroBackdrop {
   inset: 0 -31px -54px 30%;
   background-position: 100% 62%;
   background-size: 100% auto;
   mask-image: linear-gradient(to bottom, black 52%, transparent 100%), linear-gradient(to right, transparent 0%, black 36%);
 }
-html[data-theme] .homePage .heroSubtitle { max-width: 560px; font-size: .9375rem; line-height: 22px; }
-html[data-theme="dark"] .homePage .heroSubtitle { color: #d7dde6; }
+html:root .homePage .heroSubtitle { max-width: 560px; font-size: .9375rem; line-height: 22px; }
+html:root .homePage .heroSubtitle { color: #d7dde6; }
 
 @media (min-width: 761px) {
-  html[data-theme] .siteWrapper:has(.homePage) > :is(.navbar, .mainContent) {
+  html:root .siteWrapper:has(.homePage) > :is(.navbar, .mainContent) {
     width: min(1340px, calc(100% - 32px));
     margin-inline: auto;
     box-sizing: border-box;
   }
-  html[data-theme="dark"] .siteWrapper:has(.homePage) > .navbar {
-    border: 1px solid var(--border);
-    border-top-color: #36617e;
-  }
-  html[data-theme="dark"] .siteWrapper:has(.homePage) > .mainContent {
-    border: 1px solid var(--border);
-    border-top: 0;
-  }
-  html[data-theme] .homePage { width: min(1280px, calc(100% - 42px)); }
-  html[data-theme] .homePage .sidebar { top: 70px; }
-  html[data-theme] .homePage .heroSection { padding-left: clamp(0px, 2vw, 30px); }
-  html[data-theme] .siteWrapper:has(.homePage) > .navbar { height: 58px; padding-inline: 0; }
-  html[data-theme] .siteWrapper:has(.homePage) > .navbar .navbarInner { height: 57px; padding-inline: clamp(18px, 4.2vw, 62px); }
-  html[data-theme] .homePage .discoverySearch { width: auto; margin-inline: clamp(0px, 2vw, 30px); }
+  html:root .homePage { width: min(1280px, calc(100% - 42px)); }
+  html:root .homePage .sidebar { top: 70px; }
+  html:root .homePage .heroSection { padding-left: clamp(0px, 2vw, 30px); }
+  html:root .siteWrapper:has(.homePage) > .navbar { height: 58px; padding-inline: 0; }
+  html:root .siteWrapper:has(.homePage) > .navbar .navbarInner { height: 57px; padding-inline: clamp(18px, 4.2vw, 62px); }
+  html:root .homePage .discoverySearch { width: auto; margin-inline: clamp(0px, 2vw, 30px); }
 }
 @media (min-width: 1100px) {
-  html[data-theme] .siteWrapper:has(.homePage) > .navbar { margin-top: 14px; border-radius: 22px 22px 0 0; }
-  html[data-theme] .siteWrapper:has(.homePage) > :is(.navbar, .mainContent) { width: min(1340px, 84.4vw); }
-  html[data-theme="dark"] .siteWrapper:has(.homePage) > :is(.navbar, .mainContent) { border-inline-color: #306087; }
+  html:root .siteWrapper:has(.homePage) > .navbar { margin-top: 14px; border-radius: 22px 22px 0 0; }
+  html:root .siteWrapper:has(.homePage) > :is(.navbar, .mainContent) { width: min(1340px, 84.4vw); }
+  html:root .siteWrapper:has(.homePage) > :is(.navbar, .mainContent) { border-inline-color: #306087; }
   .siteWrapper:has(.homePage) .navOrganizerCta {
     display: inline-flex;
     min-height: 38px;
@@ -478,11 +485,11 @@ html[data-theme="dark"] .homePage .heroSubtitle { color: #d7dde6; }
 }
 
 @media (max-width: 760px) {
-  html[data-theme] .homePage { width: calc(100% - 28px); }
-  html[data-theme] .siteWrapper:has(.homePage) .navbarInner { min-height: 62px; padding-inline: 12px; }
+  html:root .homePage { width: calc(100% - 28px); }
+  html:root .siteWrapper:has(.homePage) .navbarInner { min-height: 62px; padding-inline: 12px; }
   .siteWrapper:has(.homePage) .brandLogoText { font-size: clamp(1rem, 5.5vw, 1.42rem); }
   .siteWrapper:has(.homePage) .brandLogoMark { width: 27px; height: 34px; }
-  html[data-theme] .homePage .heroSection { min-height: 0; padding: 19px 2px 21px; }
+  html:root .homePage .heroSection { min-height: 0; padding: 19px 2px 21px; }
   .homePage .heroBackdrop {
     inset: -8px -14px -42px;
     background-position: 78% 57%;
@@ -490,14 +497,14 @@ html[data-theme="dark"] .homePage .heroSubtitle { color: #d7dde6; }
     opacity: 1;
     mask-image: linear-gradient(to bottom, black 58%, transparent 98%), linear-gradient(to right, transparent 17%, black 89%);
   }
-  html[data-theme] .homePage .heroTitle { font-size: clamp(1.78rem, 7.2vw, 2.35rem); line-height: 1.05; }
-  html[data-theme] .homePage .heroSubtitle { font-size: clamp(.85rem, 3.9vw, 1rem); }
+  html:root .homePage .heroTitle { font-size: clamp(1.78rem, 7.2vw, 2.35rem); line-height: 1.05; }
+  html:root .homePage .heroSubtitle { font-size: clamp(.85rem, 3.9vw, 1rem); }
   .homePage .heroSubtitleLong { display: none; }
   .homePage .heroSubtitleShort { display: inline; }
-  html[data-theme] .homePage .mainLayout { display: flex; flex-direction: column; gap: 20px; }
-  html[data-theme] .homePage :is(.mainColumn, .sidebar) { display: contents; }
+  html:root .homePage .mainLayout { display: flex; flex-direction: column; gap: 20px; }
+  html:root .homePage :is(.mainColumn, .sidebar) { display: contents; }
   .homePage .discoveryShelves { order: 1; width: 100%; }
-  html[data-theme] .homePage .sidebarMapSection { display: none; }
+  html:root .homePage .sidebarMapSection { display: none; }
   .homePage .sidebarUpcomingSection { order: 2; width: 100%; }
   .homePage .mainEvents { order: 3; width: 100%; }
   .homePage :is(.cityCategoriesSec, .internalLinksSec, .seoTextSec) { order: 4; width: 100%; }
@@ -536,7 +543,7 @@ html[data-theme="dark"] .homePage .heroSubtitle { color: #d7dde6; }
     background: var(--brand-light);
     color: var(--brand-dark);
   }
-  html[data-theme="dark"] .siteWrapper .mobileViewSwitcher :is(button[aria-pressed="true"], a[aria-current="page"]) {
+  html:root .siteWrapper .mobileViewSwitcher :is(button[aria-pressed="true"], a[aria-current="page"]) {
     background: radial-gradient(ellipse at top left, #512a16, #2d1c17 73%);
     box-shadow: inset 0 0 19px #fa650327, 0 0 10px #ff690019;
   }
@@ -584,7 +591,7 @@ html[data-theme="dark"] .homePage .heroSubtitle { color: #d7dde6; }
   font-optical-sizing: auto;
 }
 
-html[data-theme="dark"] .siteWrapper:has(.homePage) > .navbar {
+html:root .siteWrapper:has(.homePage) > .navbar {
   background: linear-gradient(110deg, #101c28, #0a1420 56%, #0d1925);
   border-bottom-color: #2e4051;
 }
@@ -596,19 +603,18 @@ html[data-theme="dark"] .siteWrapper:has(.homePage) > .navbar {
   border-radius: 4px 4px 0 0;
   box-shadow: 0 0 11px #ff69004d;
 }
-html[data-theme="dark"] .siteWrapper:has(.homePage) .navOrganizerCta {
+html:root .siteWrapper:has(.homePage) .navOrganizerCta {
   border: 1px solid #ff791a;
   background: radial-gradient(ellipse at center top, #592a12, #281a17 84%);
   box-shadow: inset 0 0 0 1px #ff7d2538, 0 0 12px #ff65004d;
 }
-html[data-theme="dark"] .siteWrapper:has(.homePage) .sidebarSection {
-  border-color: transparent;
-  background: linear-gradient(150deg, #111e2b, #0b1621 68%) padding-box, linear-gradient(180deg, #3d4c5e, #2a3644 50%, #212a35) border-box;
+html:root .siteWrapper:has(.homePage) .sidebarSection {
+  background: linear-gradient(150deg, #111e2b, #0b1621 68%);
   box-shadow: inset 0 1px 0 #ffffff09, 0 12px 28px #00000066;
 }
 
 @media (min-width: 1100px) {
-  html[data-theme="dark"] .siteWrapper:has(.homePage) {
+  html:root .siteWrapper:has(.homePage) {
     background:
       linear-gradient(134deg, transparent 5%, #ff7a1d66 10%, transparent 12%),
       radial-gradient(ellipse 31rem 17rem at -2% 8%, #ff781f 0%, #79331d 25%, transparent 77%),
@@ -617,9 +623,9 @@ html[data-theme="dark"] .siteWrapper:has(.homePage) .sidebarSection {
       linear-gradient(142deg, #171724 0%, #0c2642 51%, #08111d 100%);
     background-attachment: fixed;
   }
-  html[data-theme] .homePage { width: min(1276px, calc(100% - 60px)); }
-  html[data-theme] .homePage .heroSection { padding-left: clamp(20px, 2.1vw, 32px); }
-  html[data-theme] .homePage .discoverySearch { margin-inline: clamp(20px, 2.1vw, 32px); }
+  html:root .homePage { width: min(1276px, calc(100% - 60px)); }
+  html:root .homePage .heroSection { padding-left: clamp(20px, 2.1vw, 32px); }
+  html:root .homePage .discoverySearch { margin-inline: clamp(20px, 2.1vw, 32px); }
 }
 @media (max-width: 760px) {
   .siteWrapper:has(.homePage) .navHamburger span { width: 22px; }
@@ -630,12 +636,12 @@ html[data-theme="dark"] .siteWrapper:has(.homePage) .sidebarSection {
   .siteWrapper:has(.homePage) .navSavedShortcut:hover { border-color: var(--border); }
   .siteWrapper .mobileViewSwitcher { border-radius: 23px 23px 0 0; }
   .siteWrapper .mobileViewSwitcher :is(button, a) > svg { width: 22px; height: 22px; }
-  html[data-theme="dark"] .siteWrapper .mobileViewSwitcher {
+  html:root .siteWrapper .mobileViewSwitcher {
     border-color: #394b5e;
     background: linear-gradient(135deg, #101c28fa 0%, #09131ffb 76%);
     box-shadow: inset 0 1px 0 #ffffff13, 0 -8px 28px #05081173;
   }
-  html[data-theme="dark"] .siteWrapper .mobileViewSwitcher :is(button[aria-pressed="true"], a[aria-current="page"]) {
+  html:root .siteWrapper .mobileViewSwitcher :is(button[aria-pressed="true"], a[aria-current="page"]) {
     border-color: #f66c15;
     background: radial-gradient(ellipse at 15% 4%, #633315 0%, #362117 69%);
     color: #ff9449;
@@ -647,36 +653,36 @@ html[data-theme="dark"] .siteWrapper:has(.homePage) .sidebarSection {
    weekend shelf beside a wider "Nadchodzące" panel. Track widths follow the
    1274 px content box of the reference: 758 | 24 | 62 | 15 | 415. */
 @media (min-width: 1100px) {
-  html[data-theme] .homePage .mainLayout {
+  html:root .homePage .mainLayout {
     display: grid;
     grid-template-columns: minmax(0, 758fr) minmax(0, 24fr) minmax(0, 62fr) minmax(0, 15fr) minmax(0, 415fr);
     gap: 0;
     align-items: start;
   }
-  html[data-theme] .homePage :is(.mainColumn, .discoveryShelves, .sidebar) { display: contents; }
-  html[data-theme] .homePage :is(.mainColumn, .discoveryShelves) > * { grid-column: 1 / 2; min-width: 0; margin: 0 0 26px; }
-  html[data-theme] .homePage .mainLayout:not(:has(.sidebarUpcomingSection)) :is(.mainColumn, .discoveryShelves) > * { grid-column: 1 / -1; }
-  html[data-theme] .homePage .discoveryShelves > .eventCarousel--featured { grid-column: 1 / 4; grid-row: 1; margin-bottom: 21px; }
-  html[data-theme] .homePage .sidebarMapSection { display: flex; flex-direction: column; grid-column: 5 / 6; grid-row: 1; align-self: stretch; margin: 0 0 21px; }
-  html[data-theme] .homePage .sidebarUpcomingSection { grid-column: 3 / 6; grid-row: 2 / span 24; align-self: start; position: sticky; top: 70px; }
-  html[data-theme] .homePage .sidebarMapSection .sidebarSectionHeader { min-height: 42px; padding: 2px 15px 0 12px; }
-  html[data-theme] .homePage .sidebarMapSection .sidebarSectionHeader h3 { font-size: clamp(.85rem, 1.13vw, 1.125rem); letter-spacing: -.01em; }
-  html[data-theme] .homePage .sidebarMapWrap { flex: 1 1 auto; height: auto; min-height: 226px; background: transparent; }
-  html[data-theme] .homePage .discoverySearch { margin-bottom: 22px; }
-  html[data-theme] .homePage .sidebarUpcomingSection { min-height: 247px; }
-  html[data-theme] .siteWrapper:has(.homePage) > .navbar .navbarInner { padding-right: clamp(18px, 2.6vw, 41px); }
+  html:root .homePage :is(.mainColumn, .discoveryShelves, .sidebar) { display: contents; }
+  html:root .homePage :is(.mainColumn, .discoveryShelves) > * { grid-column: 1 / 2; min-width: 0; margin: 0 0 26px; }
+  html:root .homePage .mainLayout:not(:has(.sidebarUpcomingSection)) :is(.mainColumn, .discoveryShelves) > * { grid-column: 1 / -1; }
+  html:root .homePage .discoveryShelves > .eventCarousel--featured { grid-column: 1 / 4; grid-row: 1; margin-bottom: 21px; }
+  html:root .homePage .sidebarMapSection { display: flex; flex-direction: column; grid-column: 5 / 6; grid-row: 1; align-self: stretch; margin: 0 0 21px; }
+  html:root .homePage .sidebarUpcomingSection { grid-column: 3 / 6; grid-row: 2 / span 24; align-self: start; position: sticky; top: 70px; }
+  html:root .homePage .sidebarMapSection .sidebarSectionHeader { min-height: 42px; padding: 2px 15px 0 12px; }
+  html:root .homePage .sidebarMapSection .sidebarSectionHeader h3 { font-size: clamp(.85rem, 1.13vw, 1.125rem); letter-spacing: -.01em; }
+  html:root .homePage .sidebarMapWrap { flex: 1 1 auto; height: auto; min-height: 226px; background: transparent; }
+  html:root .homePage .discoverySearch { margin-bottom: 22px; }
+  html:root .homePage .sidebarUpcomingSection { min-height: 247px; }
+  html:root .siteWrapper:has(.homePage) > .navbar .navbarInner { padding-right: clamp(18px, 2.6vw, 41px); }
   .siteWrapper:has(.homePage) .navLinks { margin-left: clamp(0px, 4vw, 64px); }
   .siteWrapper:has(.homePage) .navLink { font-weight: 600; }
-  html[data-theme="dark"] .siteWrapper:has(.homePage) .navLink { color: #e9edf3; }
-  html[data-theme="dark"] .siteWrapper:has(.homePage) .navLink.navLinkActive { color: #fff; }
+  html:root .siteWrapper:has(.homePage) .navLink { color: #e9edf3; }
+  html:root .siteWrapper:has(.homePage) .navLink.navLinkActive { color: #fff; }
 }
 
 /* Reference phone layout (390 px): the header floats over the hero photo and
    scrolls away with it (a solid bar there would cover the top of the photo),
    11 px gutters, 27/31 px title, 12.5 px subtitle. */
 @media (max-width: 760px) {
-  html[data-theme] .homePage { width: calc(100% - 22px); }
-  html[data-theme] .siteWrapper:has(.homePage.mobileDiscoverMode) > .navbar:not(.navbarFixed) {
+  html:root .homePage { width: calc(100% - 22px); }
+  html:root .siteWrapper:has(.homePage.mobileDiscoverMode) > .navbar:not(.navbarFixed) {
     position: relative;
     border-color: transparent;
     background: transparent;
@@ -684,17 +690,17 @@ html[data-theme="dark"] .siteWrapper:has(.homePage) .sidebarSection {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
-  html[data-theme="dark"] .siteWrapper:has(.homePage) > .navbar { border-bottom: 0; background: #08121e; }
-  html[data-theme] .siteWrapper:has(.homePage.mobileDiscoverMode) > .mainContent { overflow-x: clip; overflow-y: visible; }
-  html[data-theme] .homePage .heroSection { padding: 17px 6px 21px; }
+  html:root .siteWrapper:has(.homePage) > .navbar { border-bottom: 0; background: #08121e; }
+  html:root .siteWrapper:has(.homePage.mobileDiscoverMode) > .mainContent { overflow-x: clip; overflow-y: visible; }
+  html:root .homePage .heroSection { padding: 17px 6px 21px; }
   .homePage .heroBackdrop {
     inset: -64px -11px -38px;
     background-position: 74% 18%;
     background-size: cover;
     mask-image: linear-gradient(to bottom, black 62%, transparent 100%), linear-gradient(to right, transparent 20%, black 72%);
   }
-  html[data-theme] .homePage .heroTitle { margin-bottom: 9px; font-size: clamp(1.6rem, 6.9vw, 2.2rem); line-height: 1.14; letter-spacing: 0; }
-  html[data-theme] .homePage .heroSubtitle { max-width: 300px; font-size: clamp(.75rem, 3.2vw, .875rem); line-height: 1.4; }
-  html[data-theme="dark"] .homePage .heroSubtitle { color: #dfe4eb; }
-  html[data-theme] .homePage .mainLayout { gap: 22px; }
+  html:root .homePage .heroTitle { margin-bottom: 9px; font-size: clamp(1.6rem, 6.9vw, 2.2rem); line-height: 1.14; letter-spacing: 0; }
+  html:root .homePage .heroSubtitle { max-width: 300px; font-size: clamp(.75rem, 3.2vw, .875rem); line-height: 1.4; }
+  html:root .homePage .heroSubtitle { color: #dfe4eb; }
+  html:root .homePage .mainLayout { gap: 22px; }
 }

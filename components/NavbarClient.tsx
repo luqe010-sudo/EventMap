@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Compass, Heart, Map as MapIcon, Moon, Sun, UserRound } from "lucide-react";
+import { Bell, Compass, Heart, Map as MapIcon, Sparkles, UserRound } from "lucide-react";
 import { WORKSPACE_RETURN_STORAGE_KEY } from "@/lib/public-workspace-history";
 import { useState, useEffect, useRef } from "react";
 
@@ -19,9 +19,6 @@ type NavbarClientProps = {
   auth: NavbarAuth;
 };
 
-type ThemeMode = "light" | "dark";
-
-const THEME_STORAGE_KEY = "eventmap-theme";
 const PLAN_SEEN_STORAGE_KEY = "eventmap.planSeen";
 
 /* ── SVG icon helpers (inline, no dependency) ── */
@@ -113,7 +110,6 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [mapActive, setMapActive] = useState(false);
-  const [theme, setTheme] = useState<ThemeMode>("dark");
   const [resolvedAuth, setResolvedAuth] = useState<NavbarAuth>(auth);
   const [authReady, setAuthReady] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
@@ -256,42 +252,6 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
     return pathname.startsWith(href);
   }
 
-  useEffect(() => {
-    function getCurrentTheme(): ThemeMode {
-      const current = document.documentElement.dataset.theme;
-      if (current === "dark" || current === "light") return current;
-      // A not-found/error render can rebuild <html> and drop the attribute set by the init script.
-      let stored: string | null = null;
-      try {
-        stored = window.localStorage.getItem(THEME_STORAGE_KEY);
-      } catch { /* Storage is optional; dark stays the default. */ }
-      const restored: ThemeMode = stored === "light" ? "light" : "dark";
-      document.documentElement.dataset.theme = restored;
-      document.documentElement.style.colorScheme = restored;
-      return restored;
-    }
-
-    function handleStorageChange(event: StorageEvent) {
-      if (event.key !== THEME_STORAGE_KEY) return;
-      const nextTheme: ThemeMode = event.newValue === "dark" ? "dark" : "light";
-      document.documentElement.dataset.theme = nextTheme;
-      document.documentElement.style.colorScheme = nextTheme;
-      setTheme(nextTheme);
-    }
-
-    setTheme(getCurrentTheme());
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
-  }, []);
-
-  function handleThemeToggle() {
-    const nextTheme: ThemeMode = theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = nextTheme;
-    document.documentElement.style.colorScheme = nextTheme;
-    window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
-    setTheme(nextTheme);
-  }
-
   function handleLogoClick(event: React.MouseEvent<HTMLAnchorElement>) {
     if (pathname !== "/") return;
     event.preventDefault();
@@ -303,7 +263,7 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
   function handleWorkspaceClick(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
     if (href !== "/#mapa" && href !== "/") return;
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (!document.querySelector(".homePage:not(.loadingHomePage)")) return;
+    if (!document.querySelector("[data-event-workspace]")) return;
     event.preventDefault();
     setMenuOpen(false);
     setMapActive(href === "/#mapa");
@@ -313,6 +273,7 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
   const navLinks = [
     { href: "/", label: "Odkryj", icon: <IconDiscover /> },
     { href: "/#mapa", label: "Mapa", icon: <IconMap /> },
+    { href: "/co-dzis-robimy", label: "Co dziś robimy?", icon: <Sparkles size={18} aria-hidden="true" /> },
     { href: "/dla-organizatorow", label: "Dla organizatorów", icon: <IconOrganizer /> },
     { href: "/regulamin", label: "Regulamin", icon: <IconDocument /> },
   ];
@@ -346,16 +307,6 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
         {/* ── Right: Auth area (desktop) ── */}
         <div className="navRight">
           <Link href="/dla-organizatorow" className="navOrganizerCta">Dla organizatorów</Link>
-          <button
-            type="button"
-            className="themeToggle"
-            onClick={handleThemeToggle}
-            aria-label={theme === "dark" ? "Wlacz tryb jasny" : "Wlacz tryb ciemny"}
-            title={theme === "dark" ? "Tryb jasny" : "Tryb ciemny"}
-          >
-            <Sun className="themeToggleIcon themeToggleSun" size={17} strokeWidth={2.4} aria-hidden="true" />
-            <Moon className="themeToggleIcon themeToggleMoon" size={17} strokeWidth={2.4} aria-hidden="true" />
-          </button>
           {resolvedAuth.isLoggedIn ? (
             <div className="navProfileWrap" ref={profileRef}>
               <button
@@ -476,18 +427,6 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
         <div className="navMobileDivider" />
 
         <div className="navMobileUserSection">
-          <button
-            type="button"
-            className="navMobileThemeBtn"
-            onClick={handleThemeToggle}
-          >
-            {theme === "dark" ? (
-              <Sun size={18} strokeWidth={2.4} aria-hidden="true" />
-            ) : (
-              <Moon size={18} strokeWidth={2.4} aria-hidden="true" />
-            )}
-            <span>{theme === "dark" ? "Tryb jasny" : "Tryb ciemny"}</span>
-          </button>
           {resolvedAuth.isLoggedIn ? (
             <>
               <div className="navMobileUserInfo">

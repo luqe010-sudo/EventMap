@@ -1,8 +1,26 @@
 # Architecture
 
+## Ciemna paleta interfejsu
+
+Globalny układ w `app/layout.tsx` deklaruje ciemny schemat kolorów dla przeglądarki. Style z `app/globals.css` stosują ciemną paletę od pierwszego renderu, także bez JavaScriptu. Wybór wyglądu nie jest zapisywany w przeglądarce. Publiczne widoki mapy stosują ciemną paletę MapLibre przy inicjalizacji warstw.
+
+## Tryb uruchamiania na telefonie
+
+Manifest w `app/manifest.ts` ustawia `display: browser` dla całej witryny. Wybór sposobu otwarcia zapisanego skrótu zależy także od przeglądarki i ustawień urządzenia. Strony tematyczne są zwykłymi dokumentami z mapą otwieraną w treści strony.
+
+## Stan automatycznej publikacji — 28.11.2026
+
+Na polecenie właściciela wyłączono automatyczną publikację wydarzeń: harmonogram Codex jest PAUSED, lokalny Publisher Event Engine ma paused=1, a ignorowany profil local-pilot.env ustawia ENGINE_PUBLISH_MODE=off. Warstwa pobierania i kolejka zachowują dotychczasową konfigurację. Wznowienie publikacji wymaga nowego wyraźnego polecenia właściciela.
+
+## Odkrywanie wydarzeń — 2026-11-27
+
+Podstrony intencji korzystają z istniejącego dwusegmentowego routera, publicznego modelu wyszukiwania i kart wydarzeń. Wspólny katalog intencji, warszawskie granice dni i kontrola indeksacji pozwalają dodawać tematy bez mnożenia komponentów oraz rekordów. Kreator używa publicznego zapytania ograniczonego terminem i geograficznie, następnie szereguje kandydatów i pobiera pełne karty wybranych wydarzeń. [Kontrakty i audyt](discovery.md).
+
 ## Event Engine — 2026-11-26
 
 Autonomiczny system pozyskiwania wydarzeń działa poza Vercel, na VPS (Docker Compose): role `worker` (pobiera niezaufane treści, bez klucza serwisowego), `publisher` (zapis do Supabase), `control` (API dla panelu). Stan (kolejka, rejestr źródeł, pamięć, koszty, audyt) jest w SQLite na VPS — bez nowych tabel w Supabase; zapis tylko do `events`, `locations`, `event_sources` (`source_type='engine'`). Next.js łączy się z API przez `lib/engine-control.ts` (zmienne serwerowe `ENGINE_CONTROL_URL`, `ENGINE_CONTROL_TOKEN`), każda akcja sprawdza rolę admina po stronie serwera. Kod: `engine/`; opis: [event-engine/architecture.md](event-engine/architecture.md). Migracja SQL nie jest potrzebna.
+
+Moduł AI (2026-11-27): opcjonalny agent `ai` w silniku, backend tymczasowy to lokalny Codex właściciela. Każde zadanie (odczyt stron bez danych strukturalnych, kategorie, opisy, naprawy parserów) włącza właściciel w panelu, z dziennym limitem wywołań i tokenów; wyniki modelu są weryfikowane w kodzie, a wydarzenia odczytane przez AI zawsze idą do moderacji. Opis: [event-engine/ai-module.md](event-engine/ai-module.md). Od 2026-11-28 Publisher sam publikuje rekordy z moderacji, które spełnią regułę autopublikacji (`publish.promote`, strażnik `updated_at` — decyzja admina wygrywa). Od 2026-11-30 sam włącza też autopublikację nowym źródłom po próbce bez błędów jakości (`publish.enable_autopublish`); źródła wyłączonego przez właściciela nie rusza.
 
 ## Jedenasty pakiet — aktualność geokodowania, 2026-10-08
 
@@ -101,7 +119,7 @@ Końcowe 149/149 testów w 14 plikach i build z kontrolą typów/lint przeszły 
 
 ## Wspólny styl publicznego discovery — 2026-10-05
 
-`app/layout.tsx` importuje kolejno `app/globals.css`, `app/discovery.css`, `app/search-panel.css` i `app/event-venue-deck.css`. Globalny plik zachowuje tokeny motywów i style pozostałych ekranów; discovery definiuje wspólne powierzchnie kart, typografię i odstępy. Odrębne, scoped klasy nowego panelu oraz talii nie dziedziczą układu dawnych sekcji filtrów. Wszystkie powierzchnie korzystają z tokenów motywu jasnego i ciemnego.
+`app/layout.tsx` importuje kolejno `app/globals.css`, `app/discovery.css`, `app/search-panel.css` i `app/event-venue-deck.css`. Globalny arkusz definiuje tokeny ciemnej palety. `app/discovery.css` określa wspólne powierzchnie kart, typografię i odstępy. Panel i talie używają własnych klas układu.
 
 `SearchPanel` pokazuje miejscowość, jeden wybór terminu i główną akcję. Zasięg jest częścią miejscowości; suwak promienia pojawia się dla wyszukiwania okolicy z rzeczywistym centrum. Cena i kategorie rozwijają się pod „Więcej filtrów” na każdej szerokości. Kategorie są kolorowymi przyciskami o szerokości wynikającej z nazwy, zawijanymi przez flex-wrap; mają wysokość 36/38 px (desktop/telefon), ikonę 16 px i pole ikony 22 px. Kolory pochodzą z `categories.color`. Podsumowanie wybranych filtrów pozostaje widoczne po zwinięciu. Wartości i zapytania nadal należą do `HomePage`. Hero zachowuje pięć kafelków, a mobilny `HomePage` ma marginesy po 16 px. Sidebar renderuje osobne karty mapy, nadchodzących wydarzeń i kategorii.
 

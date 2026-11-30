@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CookieConsent from "@/components/CookieConsent";
@@ -18,22 +18,10 @@ import "./site-chrome.css";
 const SITE_DESCRIPTION =
   "Znajdź koncerty, festyny, targi, wydarzenia sportowe, rodzinne i kulturalne w Polsce. Filtruj wydarzenia po dacie, mieście, kategorii, cenie i promieniu.";
 
-const THEME_INIT_SCRIPT = `
-(function () {
-  try {
-    var key = "eventmap-theme";
-    var storedTheme = window.localStorage.getItem(key);
-    var theme = storedTheme === "dark" || storedTheme === "light"
-      ? storedTheme
-      : "dark";
-
-    document.documentElement.dataset.theme = theme;
-    document.documentElement.style.colorScheme = theme;
-  } catch (error) {
-    document.documentElement.dataset.theme = "dark";
-  }
-})();
-`;
+export const viewport: Viewport = {
+  colorScheme: "dark",
+  themeColor: "#08121e",
+};
 
 export const metadata: Metadata = {
   title: "MapaImprez.pl - Odkryj lokalne wydarzenia w swojej okolicy",
@@ -83,13 +71,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pl" suppressHydrationWarning>
-      <head>
-        <meta name="color-scheme" content="light dark" />
-        <link rel="preload" as="image" href="/background-mobile.webp" media="(max-width: 760px)" />
-        <link rel="preload" as="image" href="/background-dark-mobile.webp" media="(max-width: 760px)" />
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-      </head>
+    <html lang="pl">
       <body>
         <div className="siteWrapper">
           <Navbar />

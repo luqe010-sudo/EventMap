@@ -79,7 +79,26 @@ export function writeDescriptions(facts: EventFacts, categorySlug: string, cityN
     formatEnd(facts),
     facts.organizerName ? `Organizator: ${facts.organizerName}.` : null,
     price,
-    "Informacje pochodzą ze strony organizatora. Przed wyjściem sprawdź aktualne szczegóły, ewentualne zmiany terminu i zasady wstępu u źródła."
+    SOURCE_NOTE
   ].filter(Boolean);
   return { short, long: sentences.join(" ") };
+}
+
+export const SOURCE_NOTE = "Informacje pochodzą ze strony organizatora. Przed wyjściem sprawdź aktualne szczegóły, ewentualne zmiany terminu i zasady wstępu u źródła.";
+
+/**
+ * The only input the AI description writer gets: facts already formatted by code.
+ * No source text (keywords, descriptions) is included.
+ */
+export function factsForWriter(facts: EventFacts, categorySlug: string, cityName: string): Record<string, string | null> {
+  return {
+    rodzaj: CATEGORY_NOUN[categorySlug] ?? "Wydarzenie",
+    tytul: facts.title,
+    termin: formatWhen(facts),
+    koniec: formatEnd(facts),
+    miejsce: [facts.venueName, facts.address].filter(Boolean).join(", ") || null,
+    miasto: cityName,
+    organizator: facts.organizerName,
+    bilety: formatPrice(facts)
+  };
 }

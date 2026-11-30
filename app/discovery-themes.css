@@ -1,0 +1,67 @@
+.discoveryThemePage {
+  padding-bottom: 40px;
+}
+
+.discoveryThemePage .seasonalHero > p:first-of-type {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.themeActions,
+.themePagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.themeActions .themeWizardLink {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: white;
+}
+
+.themeActions .themeWizardLink:hover {
+  background: var(--brand-dark);
+}
+
+.themeMap {
+  margin-bottom: 20px;
+}
+
+.themeMap button {
+  cursor: pointer;
+}
+
+.themeMap p,
+.themeEmpty p {
+  margin: 0 0 10px;
+  color: var(--ink-secondary);
+}
+
+.themeMap [id="theme-event-map"] {
+  padding: 12px 0 0;
+}
+
+.themeMap .mapLibreCanvas,
+.themeMap .mapLoading {
+  min-height: 0;
+  height: clamp(240px, 50vh, 500px);
+  margin-bottom: 10px;
+}
+
+.themePagination {
+  justify-content: center;
+  color: var(--ink-secondary);
+}
+
+@media (max-width: 760px) {
+  .discoveryThemePage .seasonalHero {
+    padding-bottom: 18px;
+  }
+
+  .discoveryThemePage .seasonalCities {
+    padding-bottom: 16px;
+  }
+}

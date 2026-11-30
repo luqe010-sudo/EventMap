@@ -126,6 +126,28 @@ describe("analytics browser choice", () => {
     unsubscribe();
   });
 
+  it("uses GA4 for discovery and source interactions only while consent is accepted", async () => {
+    const gtag = vi.fn();
+    Object.assign(window, { gtag });
+    const { trackDiscoveryEvent } = await import("@/lib/discovery-analytics");
+    const { trackEventAnalytics } = await import("@/components/EventAnalyticsTracker");
+    const { saveAnalyticsConsent } = await import("@/lib/analytics-consent");
+    const location = { city: "wroclaw", intent: "weekend" };
+
+    expect(trackDiscoveryEvent("discovery_theme_view", location)).toBe(false);
+    saveAnalyticsConsent("accepted");
+    expect(trackDiscoveryEvent("discovery_theme_view", location)).toBe(true);
+    trackEventAnalytics(eventId, "website_click", "source");
+    expect(gtag.mock.calls).toEqual([
+      ["event", "discovery_theme_view", location],
+      ["event", "event_detail_action", { event_id: eventId, action: "website_click", destination: "source" }]
+    ]);
+
+    saveAnalyticsConsent("rejected");
+    expect(trackDiscoveryEvent("discovery_theme_view", location)).toBe(false);
+    expect(gtag).toHaveBeenCalledTimes(2);
+  });
+
   it("does not retry uncertain transport failures via beacon", async () => {
     local.values.set("eventmap.cookieConsent", "accepted");
     const beacon = vi.fn();

@@ -1,0 +1,400 @@
+{
+  "checked_at": "2026-11-24T19:17:05Z",
+  "timezone": "Europe/Warsaw",
+  "scope": "Podlaskie, lubelskie i wielkopolskie. Suwałki, Zamość i Piła: kultura, rodziny, taniec, koncert i giełda. Sześć wydarzeń bezpłatnych.",
+  "geocoding_attribution": "Dokładne adresy GUGiK i nazwany plac OpenStreetMap (ODbL); pozostałe punkty z udokumentowanych wcześniejszych wpisów.",
+  "events": [
+    {
+      "title": "Bez choinki nie ma świąt! — rozświetlenie choinki w Suwałkach",
+      "category_slug": "rodzinne",
+      "start_at": "2026-12-06T17:00:00+01:00",
+      "end_at": null,
+      "short_description": "Rodzinne widowisko teatralno-taneczne i wspólne rozświetlenie miejskiej choinki.",
+      "description": "Na placu Marii Konopnickiej wystąpią młodzi artyści Teatru Pod Aniołem, Studia Piosenki Świetlik i Studia Tańca Radość. Bohaterowie widowiska Bez choinki nie ma świąt! zaproszą publiczność do wspólnej zabawy poprzedzającej rozświetlenie choinki. Początek 6 grudnia o 17:00. Wstęp wolny.",
+      "location": {
+        "name": "Plac Marii Konopnickiej",
+        "address": "Plac Marii Konopnickiej",
+        "city": "Suwałki",
+        "city_slug": "suwalki",
+        "latitude": 54.1008148,
+        "longitude": 22.9328462,
+        "coordinate_source": "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&q=Plac%20Marii%20Konopnickiej%2C%20Suwa%C5%82ki%2C%20Polska",
+        "coordinate_checked_at": "2026-11-24T19:14:11Z",
+        "coordinate_note": "Nazwany plac, OSM way 1017794684, typ place=square. Nie wybrano ulicy ani przystanku. Dane OpenStreetMap contributors, ODbL."
+      },
+      "source_name": "Suwalski Ośrodek Kultury",
+      "source_url": "https://soksuwalki.eu/class/rozswietlenie-choinki-miejskiej-bez-choinki-nie-ma-swiat/",
+      "evidence_urls": [],
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono prawa do dalszej publikacji materiałów oficjalnych. main_image_url puste; istniejący EventVisual. Bez generowania AI i kopiowania plakatów na portal.",
+      "checked_at": "2026-11-24T19:10:53Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-24T19:10:53Z",
+        "no_cancellation_notice": true
+      }
+    },
+    {
+      "title": "Małomiasteczkowi — wernisaż malarstwa Bernardy Nikitorowicz",
+      "category_slug": "kultura",
+      "start_at": "2026-12-04T18:00:00+01:00",
+      "end_at": null,
+      "short_description": "Otwarcie wystawy w suwalskiej Starej Łaźni, poświęconej ludzkiej postaci, emocjom i tożsamości.",
+      "description": "Bernarda Nikitorowicz pokaże malarstwo łączące wątki figuratywne i symboliczne. Wernisaż wystawy Małomiasteczkowi rozpocznie się o 18:00 w Galerii Sztuki Stara Łaźnia przy Andrzeja Wajdy 3. Wstęp bezpłatny.",
+      "location": {
+        "name": "Galeria Sztuki Stara Łaźnia",
+        "address": "Andrzeja Wajdy 3",
+        "city": "Suwałki",
+        "city_slug": "suwalki",
+        "latitude": 54.0966521181852,
+        "longitude": 22.9258460206022,
+        "coordinate_source": "https://services.gugik.gov.pl/uug/?request=GetAddress&srid=4326&address=Suwa%C5%82ki%2C%20Andrzeja%20Wajdy%203",
+        "coordinate_checked_at": "2026-11-24T19:14:07Z",
+        "coordinate_note": "Dokładny punkt adresowy GUGiK, accuracy=1. Sprawdzono miejscowość, ulicę i numer zgodne z oficjalnym źródłem."
+      },
+      "source_name": "Suwalski Ośrodek Kultury",
+      "source_url": "https://soksuwalki.eu/class/wystawa-malarstwa-bernarda-nikitorowicz-malomiasteczkowi/",
+      "evidence_urls": [],
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono prawa do dalszej publikacji materiałów oficjalnych. main_image_url puste; istniejący EventVisual. Bez generowania AI i kopiowania plakatów na portal.",
+      "checked_at": "2026-11-24T19:10:54Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-24T19:10:54Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Publikowany jest wyłącznie jednoznacznie datowany wernisaż 4.12.2026. Sprzecznego końca ekspozycji „28 lutego 2026” nie przenoszono do rekordu."
+    },
+    {
+      "title": "Wspomnienie o Mieczysławie Foggu — Kabaret Literacki Rozłogi",
+      "category_slug": "koncerty",
+      "start_at": "2026-11-27T18:00:00+01:00",
+      "end_at": null,
+      "short_description": "Wieczór piosenek Mieczysława Fogga z zespołem Wspomnień Czar i pianistą Dawidem Zwiewką.",
+      "description": "Zespół Wspomnień Czar oraz Scena Relacji przypomną piosenki Mieczysława Fogga podczas spotkania Kabaretu Literackiego Rozłogi. Przy fortepianie zasiądzie Dawid Zwiewka. Początek o 18:00 w Kawiarence Artystycznej przy Noniewicza 71. Wstęp bezpłatny; obowiązują nieodpłatne wejściówki z Informacji SOK pod tym adresem. Liczba miejsc ograniczona.",
+      "location": {
+        "name": "Suwalski Ośrodek Kultury — Kawiarenka Artystyczna",
+        "address": "Teofila Noniewicza 71",
+        "city": "Suwałki",
+        "latitude": 54.1010489,
+        "longitude": 22.9318102,
+        "coordinate_source": "https://services.gugik.gov.pl/uug?request=GetAddress&srid=4326&address=Suwa%C5%82ki%2C%20Teofila%20Noniewicza%2071",
+        "coordinate_note": "Jedyny dokładny punkt adresowy GUGiK. Miejska karta rewitalizacji wskazuje Kawiarnię Artystyczną w budynku SOK pod tym adresem. Użyto istniejącego miejsca; aktualna zapowiedź potwierdza obiekt i adres.",
+        "city_slug": "suwalki"
+      },
+      "source_name": "Suwalski Ośrodek Kultury",
+      "source_url": "https://soksuwalki.eu/class/kabaret-literacki-rozlogi-wspomnienia-wspomnienie-o-mieczyslawie-foggu/",
+      "evidence_urls": [],
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono prawa do dalszej publikacji materiałów oficjalnych. main_image_url puste; istniejący EventVisual. Bez generowania AI i kopiowania plakatów na portal.",
+      "checked_at": "2026-11-24T19:10:55Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-24T19:10:55Z",
+        "no_cancellation_notice": true
+      },
+      "source_note": "Datę 27.11.2026 potwierdza tekst i karta wydarzenia. Wzmianka „październikowy” w pierwszym zdaniu jest redakcyjną pozostałością, nie innym terminem."
+    },
+    {
+      "title": "Suwalski Trzepak — spotkanie z Pawłem Górniakiem",
+      "category_slug": "kultura",
+      "start_at": "2026-12-04T19:00:00+01:00",
+      "end_at": null,
+      "short_description": "Rozmowa z pochodzącym z Suwałk kompozytorem i producentem muzycznym.",
+      "description": "Paweł Górniak będzie gościem cyklu Suwalski Trzepak, poświęconego osobom związanym z miastem i ich drogom zawodowym. Spotkanie rozpocznie się o 19:00 w sali kameralnej SOK przy Papieża Jana Pawła II 5. Wstęp wolny.",
+      "location": {
+        "name": "Suwalski Ośrodek Kultury — sala kameralna",
+        "city": "Suwałki",
+        "city_slug": "suwalki",
+        "address": "Papieża Jana Pawła II 5",
+        "latitude": 54.1121055,
+        "longitude": 22.9368527,
+        "coordinate_source": "https://services.gugik.gov.pl/uug/?request=GetAddress&srid=4326&address=Suwa%C5%82ki%2C%20Papie%C5%BCa%20Jana%20Paw%C5%82a%20II%205",
+        "coordinate_note": "Dokładny punkt adresowy Geoportalu GUGiK w WGS84. Adres obiektu potwierdza zapowiedź lub sprzedaż. Użyto istniejącego miejsca; aktualna zapowiedź potwierdza obiekt i adres."
+      },
+      "source_name": "Suwalski Ośrodek Kultury",
+      "source_url": "https://soksuwalki.eu/class/suwalski-trzepak-spotkanie-z-pawlem-gorniakiem/",
+      "evidence_urls": [],
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono prawa do dalszej publikacji materiałów oficjalnych. main_image_url puste; istniejący EventVisual. Bez generowania AI i kopiowania plakatów na portal.",
+      "checked_at": "2026-11-24T19:12:02Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:02Z",
+        "no_cancellation_notice": true
+      }
+    },
+    {
+      "title": "Twórcza Sobota — ozdoby bożonarodzeniowe dla dzieci",
+      "category_slug": "rodzinne",
+      "start_at": "2026-12-12T11:00:00+01:00",
+      "end_at": "2026-12-12T13:00:00+01:00",
+      "short_description": "Warsztaty dla dzieci w wieku 7–13 lat: własnoręczne bombki, gwiazdki i kolorowe skrzaty.",
+      "description": "Dzieci w wieku 7–13 lat przygotują świąteczne ozdoby w Pracowni Rękodzieła i Rzemiosła SOK, sala 0.29. Zajęcia odbędą się 12 grudnia od 11:00 do 13:00. Bilet kosztuje 20 zł. Wymagany wcześniejszy zakup; organizator nie przewiduje dołączania do grupy w dniu warsztatów. Liczba miejsc ograniczona.",
+      "location": {
+        "name": "Suwalski Ośrodek Kultury — Pracownia Rękodzieła i Rzemiosła",
+        "address": "Papieża Jana Pawła II 5",
+        "city": "Suwałki",
+        "city_slug": "suwalki",
+        "latitude": 54.1121054747403,
+        "longitude": 22.9368527094315,
+        "coordinate_source": "https://services.gugik.gov.pl/uug/?request=GetAddress&srid=4326&address=Suwa%C5%82ki%2C%20Papie%C5%BCa%20Jana%20Paw%C5%82a%20II%205",
+        "coordinate_checked_at": "2026-11-24T19:14:09Z",
+        "coordinate_note": "Dokładny punkt adresowy GUGiK, accuracy=1. Sprawdzono miejscowość, ulicę i numer zgodne z oficjalnym źródłem."
+      },
+      "source_name": "Suwalski Ośrodek Kultury",
+      "source_url": "https://soksuwalki.eu/class/tworcza-sobota-ozdoby-bozonarodzeniowe/",
+      "evidence_urls": [
+        "https://bilety.soksuwalki.eu/rezerwacja/nienumerowane.html?id=2334&idt=d99e19075474311aabe7bad06b889183&d=3"
+      ],
+      "price_type": "paid",
+      "price_min": 20,
+      "price_max": 20,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono prawa do dalszej publikacji materiałów oficjalnych. main_image_url puste; istniejący EventVisual. Bez generowania AI i kopiowania plakatów na portal.",
+      "checked_at": "2026-11-24T19:10:22Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-24T19:10:22Z",
+        "no_cancellation_notice": true,
+        "tickets": {
+          "url": "https://bilety.soksuwalki.eu/rezerwacja/nienumerowane.html?id=2334&idt=d99e19075474311aabe7bad06b889183&d=3",
+          "checked_at": "2026-11-24T19:12:02Z",
+          "price": 20,
+          "available_at_check": 2
+        }
+      }
+    },
+    {
+      "title": "Salsa cubana z Ruggiero Palombellą w Zamościu",
+      "category_slug": "sport",
+      "start_at": "2026-12-04T17:00:00+01:00",
+      "end_at": "2026-12-04T19:00:00+01:00",
+      "short_description": "Bezpłatne zajęcia na poziomie średniozaawansowanym dla starszej młodzieży i rodzin.",
+      "description": "Ruggiero Palombella poprowadzi zajęcia salsy kubańskiej na poziomie średniozaawansowanym. Termin: 4 grudnia, 17:00–19:00, sala Wytwórnia Kultury na II piętrze Zamojskiej Akademii Kultury przy Akademickiej 8. Udział bezpłatny, obowiązują zapisy przez kultura@zdk.zamosc.pl.",
+      "location": {
+        "name": "Zamojska Akademia Kultury",
+        "address": "Akademicka 8",
+        "city": "Zamość",
+        "city_slug": "zamosc",
+        "latitude": 50.7184040528271,
+        "longitude": 23.2511751427175,
+        "coordinate_source": "https://services.gugik.gov.pl/uug/?request=GetAddress&srid=4326&address=Zamo%C5%9B%C4%87%2C%20Akademicka%208",
+        "coordinate_checked_at": "2026-11-24T19:14:08Z",
+        "coordinate_note": "Dokładny punkt adresowy GUGiK, accuracy=1. Sprawdzono miejscowość, ulicę i numer zgodne z oficjalnym źródłem."
+      },
+      "source_name": "Zamojski Dom Kultury",
+      "source_url": "https://zdk.zamosc.pl/news/2998/salsa-z-ruggiero-palombella-w-zamosciu.html",
+      "evidence_urls": [
+        "https://zdk.zamosc.pl/news/3010/krag-wielopokoleniowy.html"
+      ],
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono prawa do dalszej publikacji materiałów oficjalnych. main_image_url puste; istniejący EventVisual. Bez generowania AI i kopiowania plakatów na portal.",
+      "checked_at": "2026-11-24T19:12:01Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:01Z",
+        "no_cancellation_notice": true
+      }
+    },
+    {
+      "title": "Krąg Wielopokoleniowy — spotkanie o komunikacji i emocjach",
+      "category_slug": "kultura",
+      "start_at": "2026-12-01T17:00:00+01:00",
+      "end_at": null,
+      "short_description": "Bezpłatne spotkanie młodzieży, dorosłych i seniorów w Wytwórni Kultury.",
+      "description": "Spotkanie Kręgu Wielopokoleniowego będzie okazją do rozmowy o różnicach między pokoleniami, komunikacji i emocjach. Początek 1 grudnia o 17:00 w sali Wytwórnia Kultury, Zamojska Akademia Kultury, Akademicka 8. Wstęp bezpłatny. Można zapisać się przez kultura@zdk.zamosc.pl lub przyjść bez zgłoszenia.",
+      "location": {
+        "name": "Zamojska Akademia Kultury",
+        "address": "Akademicka 8",
+        "city": "Zamość",
+        "city_slug": "zamosc",
+        "latitude": 50.7184040528271,
+        "longitude": 23.2511751427175,
+        "coordinate_source": "https://services.gugik.gov.pl/uug/?request=GetAddress&srid=4326&address=Zamo%C5%9B%C4%87%2C%20Akademicka%208",
+        "coordinate_checked_at": "2026-11-24T19:14:08Z",
+        "coordinate_note": "Dokładny punkt adresowy GUGiK, accuracy=1. Sprawdzono miejscowość, ulicę i numer zgodne z oficjalnym źródłem."
+      },
+      "source_name": "Zamojski Dom Kultury",
+      "source_url": "https://zdk.zamosc.pl/news/3010/krag-wielopokoleniowy.html",
+      "evidence_urls": [],
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono prawa do dalszej publikacji materiałów oficjalnych. main_image_url puste; istniejący EventVisual. Bez generowania AI i kopiowania plakatów na portal.",
+      "checked_at": "2026-11-24T19:12:02Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:02Z",
+        "no_cancellation_notice": true
+      }
+    },
+    {
+      "title": "Kalendarz adwentowy — warsztaty bożonarodzeniowe dla dzieci",
+      "category_slug": "rodzinne",
+      "start_at": "2026-12-01T16:00:00+01:00",
+      "end_at": null,
+      "short_description": "Dzieci w wieku 8–13 lat stworzą własne kalendarze odliczające dni do Bożego Narodzenia.",
+      "description": "Podczas warsztatów dzieci przygotują kalendarz adwentowy z okienkami i zadaniami na kolejne dni. Zajęcia dla uczestników w wieku 8–13 lat odbędą się 1 grudnia o 16:00 w Wytwórni Kultury przy Akademickiej 8. Bilet na pojedyncze warsztaty kosztuje 20 zł; sprzedaż w sekretariacie ZDK i online.",
+      "location": {
+        "name": "Zamojska Akademia Kultury",
+        "address": "Akademicka 8",
+        "city": "Zamość",
+        "city_slug": "zamosc",
+        "latitude": 50.7184040528271,
+        "longitude": 23.2511751427175,
+        "coordinate_source": "https://services.gugik.gov.pl/uug/?request=GetAddress&srid=4326&address=Zamo%C5%9B%C4%87%2C%20Akademicka%208",
+        "coordinate_checked_at": "2026-11-24T19:14:08Z",
+        "coordinate_note": "Dokładny punkt adresowy GUGiK, accuracy=1. Sprawdzono miejscowość, ulicę i numer zgodne z oficjalnym źródłem."
+      },
+      "source_name": "Zamojski Dom Kultury",
+      "source_url": "https://zdk.zamosc.pl/news/3008/warsztaty-bozonarodzeniowe-dla-dzieci.html",
+      "evidence_urls": [],
+      "price_type": "paid",
+      "price_min": 20,
+      "price_max": 20,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono prawa do dalszej publikacji materiałów oficjalnych. main_image_url puste; istniejący EventVisual. Bez generowania AI i kopiowania plakatów na portal.",
+      "checked_at": "2026-11-24T19:12:03Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:03Z",
+        "no_cancellation_notice": true
+      }
+    },
+    {
+      "title": "Stroik z choinką — rodzinne warsztaty w Zamościu",
+      "category_slug": "rodzinne",
+      "start_at": "2026-12-08T16:00:00+01:00",
+      "end_at": null,
+      "short_description": "Dziecko z opiekunem przygotuje świąteczny stroik w Kawiarni Drugie Piętro.",
+      "description": "Rodzinne warsztaty poświęcone będą przygotowaniu stroika z choinką i bożonarodzeniowymi ozdobami. Początek 8 grudnia o 16:00 w Kawiarni Drugie Piętro, Zamojska Akademia Kultury przy Akademickiej 8. Koszt udziału dziecka z opiekunem wynosi 30 zł. Bilety w sekretariacie ZDK i przez odnośnik online w zapowiedzi.",
+      "location": {
+        "name": "Zamojska Akademia Kultury",
+        "address": "Akademicka 8",
+        "city": "Zamość",
+        "city_slug": "zamosc",
+        "latitude": 50.7184040528271,
+        "longitude": 23.2511751427175,
+        "coordinate_source": "https://services.gugik.gov.pl/uug/?request=GetAddress&srid=4326&address=Zamo%C5%9B%C4%87%2C%20Akademicka%208",
+        "coordinate_checked_at": "2026-11-24T19:14:08Z",
+        "coordinate_note": "Dokładny punkt adresowy GUGiK, accuracy=1. Sprawdzono miejscowość, ulicę i numer zgodne z oficjalnym źródłem."
+      },
+      "source_name": "Zamojski Dom Kultury",
+      "source_url": "https://zdk.zamosc.pl/news/3009/familijne-warsztaty-bozonarodzeniowe.html",
+      "evidence_urls": [],
+      "price_type": "paid",
+      "price_min": 30,
+      "price_max": 30,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono prawa do dalszej publikacji materiałów oficjalnych. main_image_url puste; istniejący EventVisual. Bez generowania AI i kopiowania plakatów na portal.",
+      "checked_at": "2026-11-24T19:12:04Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:04Z",
+        "no_cancellation_notice": true
+      }
+    },
+    {
+      "title": "Mikołajkowa Giełda Kolekcjonerska w Zamościu",
+      "category_slug": "targi",
+      "start_at": "2026-12-06T08:00:00+01:00",
+      "end_at": "2026-12-06T12:00:00+01:00",
+      "short_description": "Grudniowe spotkanie kolekcjonerów w Zamojskim Domu Kultury przy Partyzantów 13.",
+      "description": "Giełda Kolekcjonerska odbędzie się 6 grudnia od 8:00 do 12:00 w Zamojskim Domu Kultury przy Partyzantów 13. Bilet wstępu dla odwiedzającego kosztuje 5 zł. Wystawcy płacą 10 zł za stolik lub metr kwadratowy powierzchni.",
+      "location": {
+        "name": "Zamojski Dom Kultury",
+        "address": "Partyzantów 13",
+        "city": "Zamość",
+        "latitude": 50.7136456,
+        "longitude": 23.264647,
+        "coordinate_source": "https://services.gugik.gov.pl/uug?request=GetAddress&srid=4326&address=Zamo%C5%9B%C4%87%2C%20Partyzant%C3%B3w%2013",
+        "coordinate_note": "GUGiK UUG, dokładna miejscowość, ulica i numer budynku. Użyto istniejącego miejsca; aktualna zapowiedź potwierdza obiekt i adres.",
+        "city_slug": "zamosc"
+      },
+      "source_name": "Zamojski Dom Kultury",
+      "source_url": "https://zdk.zamosc.pl/news/3005/gielda-kolekcjonerska.html",
+      "evidence_urls": [
+        "https://zdk.zamosc.pl/media/uploads/news/3a/3005b.jpg"
+      ],
+      "price_type": "paid",
+      "price_min": 5,
+      "price_max": 5,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono prawa do dalszej publikacji materiałów oficjalnych. main_image_url puste; istniejący EventVisual. Bez generowania AI i kopiowania plakatów na portal.",
+      "checked_at": "2026-11-24T19:12:05Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:05Z",
+        "no_cancellation_notice": true,
+        "location_poster": {
+          "url": "https://zdk.zamosc.pl/media/uploads/news/3a/3005b.jpg",
+          "checked_at": "2026-11-24T19:13:13Z",
+          "confirmed_address": "Zamojski Dom Kultury, Partyzantów 13",
+          "published_to_portal": false
+        }
+      }
+    },
+    {
+      "title": "Trik Patricka — spektakl Teatru im. Bogusławskiego w Pile",
+      "category_slug": "kultura",
+      "start_at": "2026-11-29T19:00:00+01:00",
+      "end_at": "2026-11-29T20:15:00+01:00",
+      "short_description": "Opowieść o dorastaniu i oswajaniu inności, dla dorosłych i młodzieży od 13 lat.",
+      "description": "Filip Kempiński i Kamil Owczarek z kaliskiego Teatru im. Wojciecha Bogusławskiego wystąpią w sztuce Kristo Šagora w reżyserii Alexa Aleksiejczuka. Spektakl porusza temat dorastania, rozmowy i relacji z drugim człowiekiem. Początek o 19:00 w sali widowiskowej RCK przy placu Staszica 1. Dla widzów od 13 lat; czas trwania 75 minut. Bilet 60 zł.",
+      "location": {
+        "name": "Regionalne Centrum Kultury – Fabryka Emocji",
+        "city": "Piła",
+        "city_slug": "pila",
+        "address": "Plac Staszica 1",
+        "latitude": 53.1459,
+        "longitude": 16.743968,
+        "coordinate_source": "https://services.gugik.gov.pl/uug/?request=GetAddress&srid=4326&address=Pi%C5%82a%2C%20Plac%20Staszica%201",
+        "coordinate_note": "Punkt istniejącej lokalizacji b89c2e29-2179-406b-b9b3-d1e7c33993e3 w tym samym budynku i pod tym samym adresem. Miejsce sprawdzono w zapowiedzi lub oficjalnej sprzedaży. Użyto istniejącego miejsca; aktualna zapowiedź potwierdza obiekt i adres."
+      },
+      "source_name": "Regionalne Centrum Kultury — Fabryka Emocji w Pile",
+      "source_url": "https://rck.pila.pl/component/content/article/2960-trik-patricka.html?catid=278&Itemid=435",
+      "evidence_urls": [
+        "https://rck.pila.pl/kontakt.html"
+      ],
+      "price_type": "paid",
+      "price_min": 60,
+      "price_max": 60,
+      "currency": "PLN",
+      "main_image_url": null,
+      "media_review": "Nie potwierdzono prawa do dalszej publikacji materiałów oficjalnych. main_image_url puste; istniejący EventVisual. Bez generowania AI i kopiowania plakatów na portal.",
+      "checked_at": "2026-11-24T19:12:02Z",
+      "source_verification": {
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:02Z",
+        "no_cancellation_notice": true
+      }
+    }
+  ]
+}

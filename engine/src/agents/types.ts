@@ -1,3 +1,5 @@
+import type { AiProvider } from "../ai/provider.ts";
+import type { NominatimPlace } from "../cities.ts";
 import type { EngineConfig } from "../config.ts";
 import type { Db } from "../db.ts";
 import type { Fetcher } from "../net/fetcher.ts";
@@ -8,9 +10,16 @@ import type { Catalog, Client } from "../supabase.ts";
 export type Services = {
   publicDb: Client | null;
   serviceDb: Client | null;
-  catalog(): Promise<Catalog | null>;
+  /** Cached catalog of categories and cities; `fresh` forces a reload (e.g. after a city was added). */
+  catalog(options?: { fresh?: boolean }): Promise<Catalog | null>;
   notify(title: string, message: string, severity?: "info" | "warning" | "critical"): Promise<void>;
   geocode(query: { venue: string | null; street: string | null; city: string; postalCode: string | null }): Promise<{ lat: number; lon: number; display: string } | null>;
+  /** AI module backend (local Codex for now); null/absent when ENGINE_AI_PROVIDER=off. */
+  ai?: AiProvider | null;
+  /** Nominatim search for a place by name (rate-limited, cached); absent in tests without network. */
+  lookupCity?(name: string): Promise<NominatimPlace[]>;
+  /** False when this computer is offline (probe of our own Supabase origin); absent = assume online. */
+  networkUp?(): Promise<boolean>;
 };
 
 export type AgentContext = {

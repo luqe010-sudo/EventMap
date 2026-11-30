@@ -5,6 +5,8 @@
 
 import { timingSafeEqual, createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { resolveCodexBinary } from "./ai/provider.ts";
+import { AI_TASK_INFO, AI_TASKS, type AiTask, aiUsage, getAiSettings, setAiSettings } from "./ai/settings.ts";
 import { costSummary, setLimits } from "./budget.ts";
 import { type EngineConfig, describeConfig } from "./config.ts";
 import { type Db, json, nowIso } from "./db.ts";
@@ -12,6 +14,7 @@ import { LEGAL_RULES, LEGAL_RULES_VERSION } from "./legal/policy.ts";
 import { enqueue, queueStats } from "./queue.ts";
 import { AGENTS } from "./runtime.ts";
 import { getSource, registerSource, sourceCounts, updateSource } from "./sources.ts";
+import { applySourceDecision, closeDecision, isAiResolver } from "./decisions.ts";
 import { audit, getMeta, killState, latestResolution, listAgents, listDecisions, metricsForDay, recall, requestDecision, setMeta, warsawDay } from "./store.ts";
 
 export type ControlRequest = { method: string; path: string; query: URLSearchParams; body: Record<string, unknown>; actor: string };
@@ -55,7 +58,82 @@ export function statusPayload(db: Db, config: EngineConfig) {
     openIncidents: (db.prepare("SELECT COUNT(*) AS n FROM incidents WHERE status = 'open'").get() as { n: number }).n,
     costs: costSummary(db, config),
     legalRules: { version: LEGAL_RULES_VERSION, rules: LEGAL_RULES, approved: json<{ approved: string[]; version: string } | null>(getMeta(db, "legal_rules"), null) },
-    lastBackup: recall(db, "maintenance", "last_backup", null)
+    lastBackup: recall(db, "maintenance", "last_backup", null),
+    ai: aiStatus(db, config)
+  };
+}
+
+type LiveJobRow = {
+  id: number; type: string; agent: string; payload: string; status: string; attempts: number;
+  updated_at: string; finished_at: string | null; last_error: string | null;
+};
+
+/**
+ * Short human label for what a job works on (domain, event title, city). Built
+ * only from fields the engine already stores; the raw payload never leaves.
+ */
+export function jobSubject(db: Db, payloadText: string): string | null {
+  const payload = json<Record<string, unknown>>(payloadText, {});
+  const num = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
+  const domainOf = (sourceId: number | null) => sourceId === null ? null
+    : (db.prepare("SELECT domain FROM sources WHERE id = ?").get(sourceId) as { domain: string } | undefined)?.domain ?? `źródło #${sourceId}`;
+  const candidateId = num(payload.candidateId);
+  if (candidateId !== null) {
+    const row = db.prepare("SELECT c.facts, c.city_name, s.domain FROM candidates c LEFT JOIN sources s ON s.id = c.source_id WHERE c.id = ?").get(candidateId) as { facts: string; city_name: string | null; domain: string | null } | undefined;
+    if (!row) return `wydarzenie #${candidateId}`;
+    const title = json<{ title?: unknown }>(row.facts, {}).title;
+    const parts = [typeof title === "string" ? title.slice(0, 120) : `wydarzenie #${candidateId}`, row.city_name, row.domain].filter(Boolean);
+    return parts.join(" · ");
+  }
+  const rawItemId = num(payload.rawItemId);
+  if (rawItemId !== null) {
+    const row = db.prepare("SELECT source_id FROM raw_items WHERE id = ?").get(rawItemId) as { source_id: number } | undefined;
+    return row ? domainOf(row.source_id) : `pobranie #${rawItemId}`;
+  }
+  const sourceId = num(payload.sourceId);
+  if (sourceId !== null) {
+    const domain = domainOf(sourceId);
+    if (typeof payload.url === "string") {
+      try { return `${domain} · ${new URL(payload.url).pathname.slice(0, 80)}`; } catch { return domain; }
+    }
+    return domain;
+  }
+  if (typeof payload.requestedName === "string") return payload.requestedName.slice(0, 80);
+  if (typeof payload.name === "string") return [payload.name, payload.voivodeship].filter(item => typeof item === "string").join(", ").slice(0, 120);
+  if (typeof payload.set === "string") return `Wikidata: ${payload.set}${num(payload.offset) !== null ? ` od ${payload.offset}` : ""}`;
+  return null;
+}
+
+/** Live view for the admin panel: jobs running now and the most recently finished ones. */
+export function livePayload(db: Db, now: Date = new Date()) {
+  const nowText = nowIso(now);
+  const map = (row: LiveJobRow) => ({
+    id: row.id, type: row.type, agent: row.agent, status: row.status, attempts: row.attempts, subject: jobSubject(db, row.payload)
+  });
+  const running = (db.prepare("SELECT id, type, agent, payload, status, attempts, updated_at, finished_at, last_error FROM jobs WHERE status = 'running' ORDER BY updated_at ASC, id ASC LIMIT 60").all() as LiveJobRow[])
+    .map(row => ({ ...map(row), startedAt: row.updated_at }));
+  const recent = (db.prepare("SELECT id, type, agent, payload, status, attempts, updated_at, finished_at, last_error FROM jobs WHERE status IN ('done','dead') AND finished_at IS NOT NULL ORDER BY finished_at DESC, id DESC LIMIT 40").all() as LiveJobRow[])
+    .map(row => ({ ...map(row), finishedAt: row.finished_at as string, error: row.status === "dead" ? row.last_error?.slice(0, 200) ?? null : null }));
+  const queued = db.prepare("SELECT COUNT(*) AS n, SUM(run_after <= ?) AS due FROM jobs WHERE status = 'queued'").get(nowText) as { n: number; due: number | null };
+  const lastHour = db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'done' AND finished_at >= ?").get(nowIso(new Date(now.getTime() - 3600_000))) as { n: number };
+  return { generatedAt: nowText, running, recent, queued: { total: queued.n, due: queued.due ?? 0 }, doneLastHour: lastHour.n };
+}
+
+export function aiStatus(db: Db, config: EngineConfig) {
+  const binary = config.aiProvider === "codex" ? resolveCodexBinary(config) : null;
+  return {
+    provider: config.aiProvider,
+    available: config.aiProvider !== "off" && Boolean(binary),
+    unavailableReason: config.aiProvider === "off" ? "ENGINE_AI_PROVIDER=off" : binary ? null : "Nie znaleziono Codex CLI",
+    model: config.aiModel,
+    repairModel: config.aiRepairModel,
+    repairRepo: Boolean(config.aiRepairRepo),
+    settings: getAiSettings(db, config),
+    ceilings: { dailyCalls: config.aiMaxDailyCalls, dailyTokens: config.aiMaxDailyTokens },
+    usage: aiUsage(db),
+    tasks: AI_TASK_INFO,
+    pending: Object.fromEntries((db.prepare("SELECT status, COUNT(*) AS n FROM candidates WHERE status IN ('ai_category_pending','ai_text_pending') GROUP BY status").all() as Array<{ status: string; n: number }>).map(row => [row.status, row.n])),
+    aiSources: (db.prepare("SELECT COUNT(*) AS n FROM sources WHERE integration_type = 'ai_html'").get() as { n: number }).n
   };
 }
 
@@ -66,6 +144,7 @@ export function handleControl(db: Db, config: EngineConfig, request: ControlRequ
   const route = `${method} /${parts.slice(1).join("/")}`;
 
   if (route === "GET /status") return { status: 200, body: statusPayload(db, config) };
+  if (route === "GET /live") return { status: 200, body: livePayload(db) };
 
   if (route === "GET /sources") {
     const status = str(query.get("status"), 40);
@@ -98,8 +177,8 @@ export function handleControl(db: Db, config: EngineConfig, request: ControlRequ
       const previous = latestResolution(db, "source_approval", "source", String(id));
       if (previous) {
         updateSource(db, id, { status: "needs_owner" });
-        requestDecision(db, "source_approval", "source", String(id), `Ponowna decyzja: ${source.domain} (poprzednio: ${previous.status === "approved" ? "zatwierdzone" : "odrzucone"})`,
-          { ...json<Record<string, unknown>>(previous.details, {}), url: source.url, previousResolution: previous.status, previousAt: previous.resolved_at });
+        requestDecision(db, "source_approval", "source", String(id), `Ponowna decyzja: ${source.domain} (poprzednio${isAiResolver(previous.resolved_by) ? " AI" : ""}: ${previous.status === "approved" ? "zatwierdzone" : "odrzucone"})`,
+          { ...json<Record<string, unknown>>(previous.details, {}), url: source.url, previousResolution: previous.status, previousBy: previous.resolved_by, previousNote: previous.resolution_note, previousAt: previous.resolved_at });
       } else {
         updateSource(db, id, { status: "legal_review" });
         enqueue(db, "legal", "legal.review", { sourceId: id }, { dedupeKey: `legal:${id}` });
@@ -115,7 +194,7 @@ export function handleControl(db: Db, config: EngineConfig, request: ControlRequ
   }
 
   if (route === "GET /decisions") {
-    const status = (str(query.get("status"), 20) ?? "open") as "open" | "approved" | "rejected" | "all";
+    const status = (str(query.get("status"), 20) ?? "open") as "open" | "approved" | "rejected" | "all" | "ai";
     return { status: 200, body: { decisions: listDecisions(db, status, 300).map(decision => ({ ...decision, details: json(decision.details, {}) })) } };
   }
 
@@ -127,13 +206,14 @@ export function handleControl(db: Db, config: EngineConfig, request: ControlRequ
     const decision = db.prepare("SELECT * FROM decisions WHERE id = ? AND status = 'open'").get(id) as { id: number; kind: string; subject_id: string; details: string } | undefined;
     if (!decision) return { status: 404, body: { error: "decision_not_open" } };
     const note = str(body.note, 2000);
-    db.prepare("UPDATE decisions SET status = ?, resolution_note = ?, resolved_by = ?, resolved_at = ? WHERE id = ?").run(resolution, note, actor, nowIso(), id);
+    if (!closeDecision(db, id, resolution, actor, note)) return { status: 404, body: { error: "decision_not_open" } };
     audit(db, actor, "decision.resolve", { id, kind: decision.kind, subject: decision.subject_id, resolution, note });
     // Follow-up effects of the owner's decision.
-    if (decision.kind === "source_approval") {
-      const sourceId = Number(decision.subject_id);
-      if (resolution === "approved") { updateSource(db, sourceId, { status: "approved", legal_rule: "L1_owner", legal_basis: `Decyzja właściciela (${actor})${note ? `: ${note}` : ""}` }); enqueue(db, "integration", "integration.activate", { sourceId }, { dedupeKey: `activate:${sourceId}` }); }
-      else updateSource(db, sourceId, { status: "blocked", legal_rule: "L1_owner", legal_basis: `Odrzucone przez właściciela${note ? `: ${note}` : ""}` });
+    if (decision.kind === "source_approval") applySourceDecision(db, Number(decision.subject_id), resolution, actor, note);
+    if (decision.kind === "code_repair" && resolution === "approved") {
+      // The owner's approval is the consent for one sandboxed repair attempt (the repair task must also be enabled).
+      const details = json<{ fixtureRawItemId?: number | null }>(decision.details, {});
+      enqueue(db, "ai", "ai.repair", { sourceId: Number(decision.subject_id), fixtureRawItemId: details.fixtureRawItemId ?? null, decisionId: id }, { dedupeKey: `ai:repair:${decision.subject_id}`, priority: 70, maxAttempts: 2 });
     }
     if (decision.kind === "legal_ruleset") {
       const requested = Array.isArray(body.rules) ? (body.rules as unknown[]).map(String).filter(rule => rule in LEGAL_RULES) : Object.keys(LEGAL_RULES);
@@ -158,6 +238,16 @@ export function handleControl(db: Db, config: EngineConfig, request: ControlRequ
     setMeta(db, "kill_switch", JSON.stringify({ active, reason: active ? str(body.reason, 300) ?? "Wyłącznik awaryjny" : null, since: active ? nowIso() : null }));
     audit(db, actor, active ? "kill.on" : "kill.off", { reason: body.reason });
     return { status: 200, body: { kill: killState(db, config.killFile) } };
+  }
+
+  if (route === "POST /ai") {
+    const requested = (body.tasks && typeof body.tasks === "object" ? body.tasks : {}) as Record<string, unknown>;
+    const tasks: Partial<Record<AiTask, boolean>> = {};
+    for (const task of AI_TASKS) tasks[task] = requested[task] === true;
+    try {
+      const settings = setAiSettings(db, config, actor, { tasks, dailyCalls: Number(body.dailyCalls), dailyTokens: Number(body.dailyTokens) });
+      return { status: 200, body: { settings } };
+    } catch (error) { return { status: 400, body: { error: error instanceof Error ? error.message : "invalid" } }; }
   }
 
   if (route === "POST /budget") {

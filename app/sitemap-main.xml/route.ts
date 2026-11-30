@@ -32,6 +32,9 @@ export async function GET() {
     <priority>1.0</priority>
   </url>${seasonal}
   <url>
+    <loc>https://mapaimprez.pl/co-dzis-robimy</loc>
+  </url>
+  <url>
     <loc>https://mapaimprez.pl/dla-organizatorow</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>

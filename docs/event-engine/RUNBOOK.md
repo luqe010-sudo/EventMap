@@ -27,7 +27,9 @@ Staging: ten sam obraz z `env/staging.env.example` (tryb `dry_run`, bez klucza s
 ## 3. Codzienna obsługa (docelowo: żadna)
 
 - Raport dzienny po 7:00 (panel + powiadomienie, jeśli skonfigurowano kanał).
-- Kolejka decyzji: źródła z niejasnym regulaminem, brakujące miasta, zgłoszenia naprawy kodu.
+- Panel ma zakładki (Przegląd, Decyzje, Źródła, Agenci, Pokrycie, Koszty i AI, Dziennik); bezpośredni link do zakładki: `/admin/engine?tab=decisions` (`sources`, `agents`, `coverage`, `costs`, `log`). Zacznij od „Wymaga uwagi” na Przeglądzie.
+- Podgląd na żywo: sekcja „Teraz w toku” w zakładce Agenci `/admin/engine` pokazuje zadania w toku (zadanie, domena lub tytuł wydarzenia, od kiedy) i ostatnio zakończone, odświeża się co 10 s, gdy karta przeglądarki i zakładka Agenci są widoczne. Dane: `GET /api/live` silnika (bez treści payloadu) przez `GET /api/admin/engine/live` aplikacji (tylko admin). Zadanie z „próba 2” po restarcie to zwykle przejęte zadanie poprzedniej kopii silnika.
+- Kolejka decyzji: źródła z niejasnym regulaminem, brakujące miasta, zgłoszenia naprawy kodu. Gdy w „Zgody i limity AI” jest włączone zadanie „Decyzje o źródłach zamiast właściciela”, zgody na źródła rozstrzyga Codex (sekcja „Ostatnie decyzje AI”, przycisk „Zmień decyzję” oddaje sprawę właścicielowi). Brakujące miasta: zawsze jedna otwarta pozycja (starsze miesiące wygasają same).
 - `pending_review`: wydarzenia silnika trafiają do istniejącego `/admin/review` (marker `EventMap engine v1` w notatce).
 
 ## 4. Awaryjne zatrzymanie
@@ -69,3 +71,21 @@ Panel → Rejestr źródeł → „Wycofaj rekordy”. Wszystkie wydarzenia źr�
 ## 9. Zmiana trybu publikacji (etapy 4→5→6)
 
 W `env/common.env`: `ENGINE_PUBLISH_MODE` (`off` → `dry_run` → `pending_review` → `publish`), `ENGINE_PUBLISH_DAILY_CAP`, `ENGINE_AUTOPUBLISH_MIN_SCORE`; potem `update.sh` lub `up -d`. Autopublikację włączasz per źródło w panelu. Każda zmiana trybu na `publish` wymaga decyzji właściciela (ROADMAP, etap 5).
+
+## 10. Moduł AI (lokalny Codex)
+
+- Włączenie dostawcy: `ENGINE_AI_PROVIDER=codex` w env silnika (w `local-pilot.env` już ustawione) i restart. Zadania włącza się osobno w `/admin/engine` → „Zgody i limity AI”.
+- Szybkie wyłączenie: odznacz zadania w panelu, wstrzymaj agenta `ai` albo ustaw `ENGINE_AI_PROVIDER=off` i zrestartuj. Wyłącznik awaryjny zatrzymuje także AI.
+- Gdy Codex jest niedostępny (wylogowanie, limit konta, aktualizacja aplikacji), wywołania kończą się błędem zapisanym w `costs` (`!failed`). Wstrzymane kandydaty wracają do ścieżki bez AI. Sprawdzenie ręczne: `codex login status` najnowszą binarką z `%LOCALAPPDATA%\OpenAI\Codex\bin\*\`.
+- Poprawki parserów: gałęzie `engine-repair/*` w `ENGINE_AI_REPAIR_REPO`. Przegląd: `git diff HEAD...refs/heads/<gałąź>`, scalenie ręcznie.
+
+## 11. Autostart na komputerze właściciela (lokalny pilotaż)
+
+- Zadanie Harmonogramu zadań Windows „MapaImprez Event Engine” uruchamia `engine/deploy/windows/start-engine.ps1` minutę po zalogowaniu (bez uprawnień administratora i bez zapisanego hasła, bez limitu czasu) przez `conhost.exe --headless`, więc nie pojawia się żadne okno, które dałoby się przypadkiem zamknąć. Launcher ignoruje Ctrl+C. Skrypt restartuje silnik po awarii (przerwa 10 s → 5 min) i nie startuje drugiej kopii, gdy port 8787 jest zajęty (np. podgląd z sesji programistycznej).
+- Instalacja lub ponowna instalacja: `powershell -ExecutionPolicy Bypass -File engine\deploy\windows\install-autostart.ps1`. Usunięcie: `Unregister-ScheduledTask -TaskName "MapaImprez Event Engine" -Confirm:$false`.
+- Zatrzymanie: wyłącznik w `/admin/engine` (silnik działa dalej, ale nic nie robi) albo `Stop-ScheduledTask -TaskName "MapaImprez Event Engine"` i zakończenie procesu `node … engine/src/main.ts run`.
+- Logi: `engine\.data\logs\launcher-*.log` (starty i restarty), `engine-*.log` / `engine-*.err.log` (wyjście silnika); przechowywane 14 dni.
+- Od 2026-11-30 (decyzja właściciela) launcher blokuje usypianie komputera przy bezczynności (`SetThreadExecutionState`, ES_CONTINUOUS | ES_SYSTEM_REQUIRED; w logu „keep-awake on”). Ekran nadal się wygasza; zamknięcie pokrywy, przycisk zasilania i Start → Uśpij nadal usypiają komputer. Blokada znika razem z procesem launchera. Aby ją wyłączyć, usuń wywołania `Request-KeepAwake` z `start-engine.ps1` i uruchom launcher ponownie.
+- `Stop-ScheduledTask` kończy tylko `conhost`, proces `powershell … start-engine.ps1` żyje dalej — żeby wymienić launcher, zakończ ten proces (`Stop-Process`), a potem `Start-ScheduledTask`. Silnik (node) może przy tym działać: nowy launcher widzi zajęty port 8787 i przejmuje nadzór, gdy silnik się zakończy.
+- Silnik działa tylko przy zalogowanym użytkowniku i niewygaszonym komputerze (uśpienie wstrzymuje pracę; po wybudzeniu działa dalej). Po wybudzeniu (przerwa > 2 min między taktami) silnik czeka 60 s na sieć. Błędy sieci przy braku internetu (sonda: zapytanie HEAD do własnego originu Supabase) odkładają zadanie o 5 min bez zużycia próby i bez kary dla źródła (`engine/src/net/connectivity.ts`).
+- Restart po zmianie kodu lub `local-pilot.env`: włącz wyłącznik (`node --env-file=.env.local --env-file=engine/deploy/env/local-pilot.env engine/src/main.ts kill on`), poczekaj, aż publisher skończy, zakończ proces node silnika (launcher uruchomi go ponownie po 10 s), wyłącz wyłącznik (`… kill off`).

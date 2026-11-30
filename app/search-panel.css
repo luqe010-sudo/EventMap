@@ -12,7 +12,7 @@
   --search-active-bg: var(--brand-light);
   --search-accent: #ff7114;
 }
-html[data-theme="dark"] :is(.discoverySearch, .discoveryFilterPanel) {
+html:root :is(.discoverySearch, .discoveryFilterPanel) {
   --search-surface: rgb(16 30 46 / .94);
   --search-surface-border: #4c5e72;
   --search-control-glass: linear-gradient(165deg, rgb(25 43 65 / .94), rgb(16 31 50 / .94) 70%, rgb(18 36 55 / .96));
@@ -71,7 +71,7 @@ html[data-theme="dark"] :is(.discoverySearch, .discoveryFilterPanel) {
 .discoverySearchDate { grid-area: date; }
 .discoverySearchSubmit { grid-area: submit; }
 
-html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer,
+html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer,
 .discoverySearchKeywordInput, .discoverySearchDatePicker {
   min-width: 0;
   min-height: var(--search-control-height) !important;
@@ -81,16 +81,16 @@ html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocom
   color: var(--ink);
   box-shadow: inset 0 1px 0 rgb(186 211 239 / .08), 0 5px 13px rgb(0 0 0 / .15);
 }
-html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer:focus-within,
+html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer:focus-within,
 .discoverySearchKeywordInput:focus-within, .discoverySearchDatePicker:focus-within {
   border-color: var(--search-accent) !important;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--search-accent) 24%, transparent) !important;
 }
-html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer {
+html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer {
   gap: clamp(8px, .95vw, 15px);
   padding: 0 4px 0 clamp(12px, 1.35vw, 21px) !important;
 }
-html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input {
+html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input {
   min-width: 0;
   min-height: 42px !important;
   padding: 0 !important;
@@ -99,7 +99,7 @@ html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocom
   font-weight: 500 !important;
   text-overflow: ellipsis;
 }
-html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input::placeholder {
+html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input::placeholder {
   color: var(--ink);
   opacity: 1;
 }
@@ -123,7 +123,7 @@ html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocom
   text-overflow: ellipsis;
 }
 .discoverySearchKeywordInput input::placeholder { color: var(--ink-secondary); opacity: 1; }
-html[data-theme="dark"] .discoverySearchKeywordInput input::placeholder { color: #c3cbd6; }
+html:root .discoverySearchKeywordInput input::placeholder { color: #c3cbd6; }
 .discoverySearchKeywordInput input:placeholder-shown::-webkit-search-cancel-button { display: none; }
 .discoverySearchDatePicker { position: relative; display: flex; align-items: center; }
 /* The select stays the real control; its visible text is drawn by the label
@@ -279,7 +279,7 @@ html[data-theme="dark"] .discoverySearchKeywordInput input::placeholder { color:
   color: var(--search-category-color);
   stroke-width: 2.2;
 }
-html[data-theme="dark"] .discoverySearchCategoryOptions button svg {
+html:root .discoverySearchCategoryOptions button svg {
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--search-category-color) 42%, transparent));
 }
 .discoverySearchCategoryOptions button:hover {
@@ -478,13 +478,13 @@ html[data-theme="dark"] .discoverySearchCategoryOptions button svg {
 @media (max-width: 760px) {
   .discoverySearch, .discoveryFilterPanel { --search-control-height: 40px; --search-control-radius: 12px; }
   .discoverySearch { gap: 14px; margin-bottom: 18px; }
-  html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input,
+  html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input,
   .discoverySearchKeywordInput input { font-size: .8125rem !important; }
-  html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input::placeholder,
+  html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input::placeholder,
   .discoverySearchKeywordInput input::placeholder { font-size: .75rem; }
   /* iOS zooms into controls under 16 px; typed text keeps that size there. */
   @supports (-webkit-touch-callout: none) {
-    html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input,
+    html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input,
     .discoverySearchKeywordInput input { font-size: 1rem !important; }
   }
   .discoverySearchControls {
@@ -494,7 +494,7 @@ html[data-theme="dark"] .discoverySearchCategoryOptions button svg {
   }
   .discoverySearchKeywordInput { min-height: 41px !important; }
   .discoverySearchKeywordInput input { min-height: 37px; }
-  html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input { min-height: 36px !important; }
+  html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input { min-height: 36px !important; }
   .discoverySearch :is(.locationBoxDropdownBtn, .locationBoxGpsBtn) { height: 38px; min-height: 38px; }
   .discoverySearch .discoverySearchKeywordInput .discoverySearchToggle { display: none; }
   .discoverySearchDatePicker { --date-icon-left: 13px; --date-chevron-right: 11px; --date-label-left: 41px; --date-label-right: 30px; }
@@ -543,58 +543,65 @@ html[data-theme="dark"] .discoverySearchCategoryOptions button svg {
   }
   .discoverySearchCategories .discoverySearchCategoryOptions button svg { width: 24px; height: 24px; stroke-width: 1.85; }
   /* Phone reference colours: flat dark tiles with a faint edge, brighter field edges. */
-  html[data-theme="dark"] :is(.discoverySearch, .discoveryFilterPanel) {
+  html:root :is(.discoverySearch, .discoveryFilterPanel) {
     --search-control-glass: linear-gradient(165deg, rgb(19 33 50 / .95), rgb(14 26 41 / .95) 70%, rgb(16 29 45 / .96));
     --search-tile-glass: linear-gradient(180deg, #0f1826, #101c29);
     --search-surface-border: #4c5868;
   }
 
-  html[data-theme="dark"] .discoverySearchCategories button[aria-pressed="true"] { color: #fff; }
+  html:root .discoverySearchCategories button[aria-pressed="true"] { color: #fff; }
   .discoverySearchCategories .discoverySearchMore .discoverySearchFilterCount { inset: 5px 5px auto auto; }
   .discoverySearchKeywordInput { gap: 11px; padding: 0 12px 0 14px; }
   .discoverySearchCategories .discoverySearchCategoryOptions .discoverySearchDesktopShortcut { display: none; }
   .discoverySearchCategories .discoverySearchMore { display: inline-flex; }
-  html[data-theme] :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer { gap: 9px; padding-left: 13px !important; }
+  html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer { gap: 9px; padding-left: 13px !important; }
 
 }
 @media (prefers-reduced-motion: reduce) {
   .discoveryFilterDialog[open], :is(.discoverySearch, .discoveryFilterPanel) .autocompleteDropdown { animation: none; }
 }
 
-/* Reference edges (dark): borders are graded, lighter on top, and every control
-   casts a soft shadow. A transparent border shows the border-box gradient. */
-html[data-theme="dark"] :is(.discoverySearch, .discoveryFilterPanel) {
+/* Dark filter panel fields and selected tiles keep their gradient edges. */
+html:root :is(.discoverySearch, .discoveryFilterPanel) {
   --search-control-edge: linear-gradient(180deg, #56627a, #414d60 55%, #354152);
-  --search-keyword-edge: linear-gradient(180deg, #68738a, #56627a 55%, #4b586b);
   --search-tile-edge: linear-gradient(180deg, #3a4657, #2b3543 55%, #242d39);
   --search-tile-active-edge: linear-gradient(180deg, #ffa449, #ff7a14 50%, #e05e0a);
 }
-html[data-theme="dark"] :is(.homePage .discoverySearch, .discoveryFilterPanel) :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker) {
+html:root .homePage .discoverySearchControls :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker) {
+  border-color: transparent !important;
+  background: var(--search-control-glass) !important;
+  box-shadow: 0 8px 20px rgb(0 0 0 / .3);
+}
+html:root .discoveryFilterPanel .discoverySearchAdvanced .autocompleteContainer {
   border-color: transparent !important;
   background: var(--search-control-glass) padding-box, var(--search-control-edge) border-box !important;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .05), 0 8px 20px rgb(0 0 0 / .3);
 }
-html[data-theme="dark"] .homePage .discoverySearch .discoverySearchKeywordInput {
-  background: var(--search-control-glass) padding-box, var(--search-keyword-edge) border-box !important;
-}
-html[data-theme="dark"] :is(.homePage .discoverySearch, .discoveryFilterPanel) :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker):focus-within {
+html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker):focus-within {
   border-color: var(--search-accent) !important;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--search-accent) 24%, transparent), 0 8px 20px rgb(0 0 0 / .3);
 }
-html[data-theme="dark"] .discoverySearchCategoryOptions button:not([aria-pressed="true"]):not(:hover) {
+.discoverySearchCategories .discoverySearchCategoryOptions button:not([aria-pressed="true"]) {
+  border-color: transparent;
+  box-shadow: 0 3px 10px rgb(0 0 0 / .12);
+}
+html:root .discoverySearchCategories .discoverySearchCategoryOptions button:not([aria-pressed="true"]) {
+  box-shadow: 0 8px 18px rgb(0 0 0 / .32);
+}
+html:root .discoveryFilterCategories .discoverySearchCategoryOptions button:not([aria-pressed="true"]):not(:hover) {
   border-color: transparent;
   background: var(--search-tile-glass) padding-box, var(--search-tile-edge) border-box;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .04), 0 8px 18px rgb(0 0 0 / .32);
 }
-html[data-theme="dark"] .discoverySearchCategoryOptions button[aria-pressed="true"] {
+html:root .discoverySearchCategoryOptions button[aria-pressed="true"] {
   border-color: transparent;
   background: var(--search-tile-active) padding-box, var(--search-tile-active-edge) border-box;
   box-shadow: inset 0 0 14px rgb(255 113 20 / .16), 0 0 14px rgb(255 101 10 / .48), 0 8px 18px rgb(0 0 0 / .3);
 }
-html[data-theme="dark"] .discoverySearchSubmit { box-shadow: inset 0 1px 0 rgb(255 210 165 / .3), 0 6px 20px rgb(255 98 9 / .42), 0 8px 18px rgb(0 0 0 / .28); }
+html:root .discoverySearchSubmit { box-shadow: inset 0 1px 0 rgb(255 210 165 / .3), 0 6px 20px rgb(255 98 9 / .42), 0 8px 18px rgb(0 0 0 / .28); }
 
 @media (min-width: 1100px) {
-  html[data-theme] .homePage .discoverySearch { padding-inline: 0; }
+  html:root .homePage .discoverySearch { padding-inline: 0; }
   .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions { flex-wrap: nowrap; justify-content: space-between; overflow-x: auto; scrollbar-width: none; gap: 8px; padding: 2px 1px 4px; }
   .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions button { flex: 0 0 auto; gap: 8px; min-height: 38px; border-radius: 13px; padding: 0 clamp(8px, .78vw, 14px); font-size: clamp(.72rem, .82vw, .8125rem); font-weight: 500; }
   .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions button svg { width: 20px; height: 20px; stroke-width: 2; }
@@ -617,9 +624,7 @@ html[data-theme="dark"] .discoverySearchSubmit { box-shadow: inset 0 1px 0 rgb(2
   .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions button { gap: 5px; padding: 0 6px; }
 }
 
-/* Filter panel ("Więcej" / "Filtry"): one card per question, in the order people decide —
-   where, when, price, then the full category grid. Same navy glass, steel edges and
-   orange accents as the discovery page. */
+/* Filter panel ("Więcej" / "Filtry"): location, date, price and category groups. */
 .discoverySearchAdvanced { align-items: start; gap: 12px; padding: 14px 16px 16px; }
 .discoverySearchAdvanced .discoveryFilterSection {
   display: grid;
@@ -627,13 +632,11 @@ html[data-theme="dark"] .discoverySearchSubmit { box-shadow: inset 0 1px 0 rgb(2
   min-width: 0;
   margin: 0;
   padding: 13px 14px 14px;
-  border: 1px solid var(--border);
   border-radius: 16px;
   background: color-mix(in srgb, var(--bg-soft) 55%, transparent);
 }
-html[data-theme="dark"] .discoverySearchAdvanced .discoveryFilterSection {
-  border-color: transparent;
-  background: linear-gradient(165deg, #122233, #0d1926 78%) padding-box, linear-gradient(180deg, #34465a, #243241 60%, #1d2835) border-box;
+html:root .discoverySearchAdvanced .discoveryFilterSection {
+  background: linear-gradient(165deg, #122233, #0d1926 78%);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .04), 0 8px 20px rgb(0 0 0 / .22);
 }
 .discoverySearchAdvanced .discoveryFilterSectionTitle {
@@ -680,10 +683,10 @@ html[data-theme="dark"] .discoverySearchAdvanced .discoveryFilterSection {
   color: var(--search-active-ink);
   box-shadow: inset 0 0 0 1px rgb(255 153 72 / .28), 0 0 12px rgb(255 101 10 / .28);
 }
-html[data-theme="dark"] .discoveryFilterSection .discoverySearchSegments button:not([aria-pressed="true"]),
-html[data-theme="dark"] .discoveryFilterPills button:not([aria-pressed="true"]) { background: #0b1520; border-color: #34465a; }
-html[data-theme="dark"] .discoveryFilterSection .discoverySearchSegments button[aria-pressed="true"],
-html[data-theme="dark"] .discoveryFilterPills button[aria-pressed="true"] { color: #fff; }
+html:root .discoveryFilterSection .discoverySearchSegments button:not([aria-pressed="true"]),
+html:root .discoveryFilterPills button:not([aria-pressed="true"]) { background: #0b1520; border-color: #34465a; }
+html:root .discoveryFilterSection .discoverySearchSegments button[aria-pressed="true"],
+html:root .discoveryFilterPills button[aria-pressed="true"] { color: #fff; }
 
 /* Category grid: equal tiles with the icon above the label, like the quick tiles. */
 .discoveryFilterCategories .discoverySearchCategoryOptions {
@@ -709,7 +712,7 @@ html[data-theme="dark"] .discoveryFilterPills button[aria-pressed="true"] { colo
 /* Active filter chips read as removable orange pills. */
 .discoveryFilterChips { padding: 12px 16px 0; }
 .discoveryFilterChips button { min-height: 34px; padding: 3px 10px; border-color: #ff811e80; border-radius: 999px; background: var(--search-active-bg); color: var(--search-active-ink); font-weight: 620; }
-html[data-theme="dark"] .discoveryFilterChips button { color: #ffd2ad; }
+html:root .discoveryFilterChips button { color: #ffd2ad; }
 
 /* Desktop disclosure: where / when / price side by side, categories below. */
 @media (min-width: 761px) {

@@ -4,6 +4,7 @@ import type React from "react";
 import { useEffect } from "react";
 import { clearAnalyticsSession, readAnalyticsConsent, subscribeAnalyticsConsent } from "@/lib/analytics-consent";
 import { ANALYTICS_SESSION_KEY, isAnalyticsUuid, type EventAnalyticsType } from "@/lib/event-analytics-contract";
+import { trackDiscoveryEvent } from "@/lib/discovery-analytics";
 
 type TrackedEventLinkProps = {
   eventId: string;
@@ -13,6 +14,7 @@ type TrackedEventLinkProps = {
   children: React.ReactNode;
   target?: string;
   rel?: string;
+  destination?: "organizer" | "source";
 };
 
 export default function EventAnalyticsTracker({ eventId }: { eventId: string }) {
@@ -32,7 +34,8 @@ export function TrackedEventLink({
   className,
   children,
   target,
-  rel
+  rel,
+  destination
 }: TrackedEventLinkProps) {
   return (
     <a
@@ -40,19 +43,20 @@ export function TrackedEventLink({
       target={target}
       rel={rel}
       className={className}
-      onClick={() => trackEventAnalytics(eventId, eventType)}
+      onClick={() => trackEventAnalytics(eventId, eventType, destination)}
     >
       {children}
     </a>
   );
 }
 
-export function trackEventAnalytics(eventId: string, eventType: EventAnalyticsType) {
+export function trackEventAnalytics(eventId: string, eventType: EventAnalyticsType, destination?: TrackedEventLinkProps["destination"]) {
   if (typeof window === "undefined" || readAnalyticsConsent() !== "accepted") {
     clearAnalyticsSession();
     return;
   }
   if (!isAnalyticsUuid(eventId)) return;
+  if (eventType !== "view") trackDiscoveryEvent("event_detail_action", { event_id: eventId, action: eventType, destination });
   const sessionId = getAnalyticsSessionId();
   if (!sessionId) return;
   const payload = JSON.stringify({

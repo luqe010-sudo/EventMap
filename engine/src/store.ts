@@ -105,7 +105,9 @@ export function requestDecision(db: Db, kind: string, subjectType: string, subje
   return Number(result.lastInsertRowid);
 }
 
-export function listDecisions(db: Db, status: DecisionRow["status"] | "all" = "open", limit = 200): DecisionRow[] {
+/** "ai" lists the latest verdicts of the AI decide task (resolved_by "ai:…"). */
+export function listDecisions(db: Db, status: DecisionRow["status"] | "all" | "ai" = "open", limit = 200): DecisionRow[] {
+  if (status === "ai") return db.prepare("SELECT * FROM decisions WHERE status IN ('approved','rejected') AND resolved_by LIKE 'ai:%' ORDER BY resolved_at DESC, id DESC LIMIT ?").all(limit) as unknown as DecisionRow[];
   if (status === "all") return db.prepare("SELECT * FROM decisions ORDER BY id DESC LIMIT ?").all(limit) as unknown as DecisionRow[];
   return db.prepare("SELECT * FROM decisions WHERE status = ? ORDER BY id DESC LIMIT ?").all(status, limit) as unknown as DecisionRow[];
 }

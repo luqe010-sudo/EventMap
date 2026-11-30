@@ -6,9 +6,9 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "MapaImprez",
     description: "Lokalne wydarzenia w Polsce.",
     start_url: "/",
-    display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#fc3200",
+    display: "browser",
+    background_color: "#08121e",
+    theme_color: "#08121e",
     icons: [
       {
         src: "/icon.svg?v=20260622",

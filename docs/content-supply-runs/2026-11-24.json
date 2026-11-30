@@ -1,0 +1,1314 @@
+{
+  "run_date": "2026-11-24",
+  "completed_at": "2026-11-24T19:20:51.998Z",
+  "scope": "Podlaskie, lubelskie i wielkopolskie. Suwałki, Zamość i Piła: kultura, rodziny, taniec, koncert i giełda. Sześć wydarzeń bezpłatnych.",
+  "batch": "data/content-supply/2026-11-24.json",
+  "new_published_count": 11,
+  "free_count": 6,
+  "events": [
+    {
+      "id": "f0787430-1c77-4c44-8dbb-f791bc62fb85",
+      "title": "Bez choinki nie ma świąt! — rozświetlenie choinki w Suwałkach",
+      "url": "https://mapaimprez.pl/rodzinne/suwalki/curated-bez-choinki-nie-ma-swiat-rozswietlenie-choinki-w-suwalkach-suwalki-2026-12-06-885314eace62",
+      "source_url": "https://soksuwalki.eu/class/rozswietlenie-choinki-miejskiej-bez-choinki-nie-ma-swiat/",
+      "city": "Suwałki",
+      "city_slug": "suwalki",
+      "category": "rodzinne",
+      "start_at": "2026-12-06T17:00:00+01:00",
+      "end_at": null,
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "anonymous_read": true,
+      "public_api_status": 200,
+      "page_status": 200,
+      "marker_count": 1,
+      "location_id": "b4030bf5-1693-45c3-b1ad-6e5996ab99d4",
+      "coordinates_confirmed": true,
+      "description_confirmed": true,
+      "source_confirmed": true,
+      "sitemap": true,
+      "canonical": true,
+      "cover": "EventVisual"
+    },
+    {
+      "id": "0c0bc150-8881-41d8-a883-d7e49acdb26e",
+      "title": "Małomiasteczkowi — wernisaż malarstwa Bernardy Nikitorowicz",
+      "url": "https://mapaimprez.pl/kultura/suwalki/curated-malomiasteczkowi-wernisaz-malarstwa-bernardy-nikitorowicz-suwalki-2026-12-04-6e9bbb273be3",
+      "source_url": "https://soksuwalki.eu/class/wystawa-malarstwa-bernarda-nikitorowicz-malomiasteczkowi/",
+      "city": "Suwałki",
+      "city_slug": "suwalki",
+      "category": "kultura",
+      "start_at": "2026-12-04T18:00:00+01:00",
+      "end_at": null,
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "anonymous_read": true,
+      "public_api_status": 200,
+      "page_status": 200,
+      "marker_count": 1,
+      "location_id": "c80d6adb-9d38-48e3-8d11-2e26af01d1e2",
+      "coordinates_confirmed": true,
+      "description_confirmed": true,
+      "source_confirmed": true,
+      "sitemap": true,
+      "canonical": true,
+      "cover": "EventVisual"
+    },
+    {
+      "id": "8ac722cd-5607-4c3d-8243-620f456e809f",
+      "title": "Wspomnienie o Mieczysławie Foggu — Kabaret Literacki Rozłogi",
+      "url": "https://mapaimprez.pl/koncerty/suwalki/curated-wspomnienie-o-mieczyslawie-foggu-kabaret-literacki-rozlogi-suwalki-2026-11-27-45afc8c6c84d",
+      "source_url": "https://soksuwalki.eu/class/kabaret-literacki-rozlogi-wspomnienia-wspomnienie-o-mieczyslawie-foggu/",
+      "city": "Suwałki",
+      "city_slug": "suwalki",
+      "category": "koncerty",
+      "start_at": "2026-11-27T18:00:00+01:00",
+      "end_at": null,
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "anonymous_read": true,
+      "public_api_status": 200,
+      "page_status": 200,
+      "marker_count": 1,
+      "location_id": "4e4cf87a-3890-49e7-ab42-5dbdb0853940",
+      "coordinates_confirmed": true,
+      "description_confirmed": true,
+      "source_confirmed": true,
+      "sitemap": true,
+      "canonical": true,
+      "cover": "EventVisual"
+    },
+    {
+      "id": "9b926740-a6e7-45b4-afbc-d3d3abfa5b7f",
+      "title": "Suwalski Trzepak — spotkanie z Pawłem Górniakiem",
+      "url": "https://mapaimprez.pl/kultura/suwalki/curated-suwalski-trzepak-spotkanie-z-pawlem-gorniakiem-suwalki-2026-12-04-039622e693bf",
+      "source_url": "https://soksuwalki.eu/class/suwalski-trzepak-spotkanie-z-pawlem-gorniakiem/",
+      "city": "Suwałki",
+      "city_slug": "suwalki",
+      "category": "kultura",
+      "start_at": "2026-12-04T19:00:00+01:00",
+      "end_at": null,
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "anonymous_read": true,
+      "public_api_status": 200,
+      "page_status": 200,
+      "marker_count": 1,
+      "location_id": "20273e91-687b-4057-a6a8-6fa44946c2c3",
+      "coordinates_confirmed": true,
+      "description_confirmed": true,
+      "source_confirmed": true,
+      "sitemap": true,
+      "canonical": true,
+      "cover": "EventVisual"
+    },
+    {
+      "id": "27d318ae-b809-40ab-9655-bcc332e3e884",
+      "title": "Twórcza Sobota — ozdoby bożonarodzeniowe dla dzieci",
+      "url": "https://mapaimprez.pl/rodzinne/suwalki/curated-tworcza-sobota-ozdoby-bozonarodzeniowe-dla-dzieci-suwalki-2026-12-12-6a9619792d91",
+      "source_url": "https://soksuwalki.eu/class/tworcza-sobota-ozdoby-bozonarodzeniowe/",
+      "city": "Suwałki",
+      "city_slug": "suwalki",
+      "category": "rodzinne",
+      "start_at": "2026-12-12T11:00:00+01:00",
+      "end_at": "2026-12-12T13:00:00+01:00",
+      "price_type": "paid",
+      "price_min": 20,
+      "price_max": 20,
+      "anonymous_read": true,
+      "public_api_status": 200,
+      "page_status": 200,
+      "marker_count": 1,
+      "location_id": "14f064e1-7e64-46af-84ea-7f3e437922bf",
+      "coordinates_confirmed": true,
+      "description_confirmed": true,
+      "source_confirmed": true,
+      "sitemap": true,
+      "canonical": true,
+      "cover": "EventVisual"
+    },
+    {
+      "id": "284d971f-127d-4765-992e-5ffa8d7e0cb0",
+      "title": "Salsa cubana z Ruggiero Palombellą w Zamościu",
+      "url": "https://mapaimprez.pl/sport/zamosc/curated-salsa-cubana-z-ruggiero-palombella-w-zamosciu-zamosc-2026-12-04-7feb2b89bf98",
+      "source_url": "https://zdk.zamosc.pl/news/2998/salsa-z-ruggiero-palombella-w-zamosciu.html",
+      "city": "Zamość",
+      "city_slug": "zamosc",
+      "category": "sport",
+      "start_at": "2026-12-04T17:00:00+01:00",
+      "end_at": "2026-12-04T19:00:00+01:00",
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "anonymous_read": true,
+      "public_api_status": 200,
+      "page_status": 200,
+      "marker_count": 1,
+      "location_id": "42ba9002-269a-46dc-ab41-43f0d5e7a71c",
+      "coordinates_confirmed": true,
+      "description_confirmed": true,
+      "source_confirmed": true,
+      "sitemap": true,
+      "canonical": true,
+      "cover": "EventVisual"
+    },
+    {
+      "id": "c512eb55-9d11-4e17-9943-b5efc57dada8",
+      "title": "Krąg Wielopokoleniowy — spotkanie o komunikacji i emocjach",
+      "url": "https://mapaimprez.pl/kultura/zamosc/curated-krag-wielopokoleniowy-spotkanie-o-komunikacji-i-emocjach-zamosc-2026-12-01-5515f1c086cf",
+      "source_url": "https://zdk.zamosc.pl/news/3010/krag-wielopokoleniowy.html",
+      "city": "Zamość",
+      "city_slug": "zamosc",
+      "category": "kultura",
+      "start_at": "2026-12-01T17:00:00+01:00",
+      "end_at": null,
+      "price_type": "free",
+      "price_min": 0,
+      "price_max": 0,
+      "anonymous_read": true,
+      "public_api_status": 200,
+      "page_status": 200,
+      "marker_count": 1,
+      "location_id": "42ba9002-269a-46dc-ab41-43f0d5e7a71c",
+      "coordinates_confirmed": true,
+      "description_confirmed": true,
+      "source_confirmed": true,
+      "sitemap": true,
+      "canonical": true,
+      "cover": "EventVisual"
+    },
+    {
+      "id": "4dd86869-09e7-4add-a4a5-3eeada0e4949",
+      "title": "Kalendarz adwentowy — warsztaty bożonarodzeniowe dla dzieci",
+      "url": "https://mapaimprez.pl/rodzinne/zamosc/curated-kalendarz-adwentowy-warsztaty-bozonarodzeniowe-dla-dzieci-zamosc-2026-12-01-41f895836e64",
+      "source_url": "https://zdk.zamosc.pl/news/3008/warsztaty-bozonarodzeniowe-dla-dzieci.html",
+      "city": "Zamość",
+      "city_slug": "zamosc",
+      "category": "rodzinne",
+      "start_at": "2026-12-01T16:00:00+01:00",
+      "end_at": null,
+      "price_type": "paid",
+      "price_min": 20,
+      "price_max": 20,
+      "anonymous_read": true,
+      "public_api_status": 200,
+      "page_status": 200,
+      "marker_count": 1,
+      "location_id": "42ba9002-269a-46dc-ab41-43f0d5e7a71c",
+      "coordinates_confirmed": true,
+      "description_confirmed": true,
+      "source_confirmed": true,
+      "sitemap": true,
+      "canonical": true,
+      "cover": "EventVisual"
+    },
+    {
+      "id": "376ddc74-41a2-4ea5-8a7b-9ab05ddd980b",
+      "title": "Stroik z choinką — rodzinne warsztaty w Zamościu",
+      "url": "https://mapaimprez.pl/rodzinne/zamosc/curated-stroik-z-choinka-rodzinne-warsztaty-w-zamosciu-zamosc-2026-12-08-907d10b5db87",
+      "source_url": "https://zdk.zamosc.pl/news/3009/familijne-warsztaty-bozonarodzeniowe.html",
+      "city": "Zamość",
+      "city_slug": "zamosc",
+      "category": "rodzinne",
+      "start_at": "2026-12-08T16:00:00+01:00",
+      "end_at": null,
+      "price_type": "paid",
+      "price_min": 30,
+      "price_max": 30,
+      "anonymous_read": true,
+      "public_api_status": 200,
+      "page_status": 200,
+      "marker_count": 1,
+      "location_id": "42ba9002-269a-46dc-ab41-43f0d5e7a71c",
+      "coordinates_confirmed": true,
+      "description_confirmed": true,
+      "source_confirmed": true,
+      "sitemap": true,
+      "canonical": true,
+      "cover": "EventVisual"
+    },
+    {
+      "id": "805f0056-7a3a-449b-b9ee-3710f395564d",
+      "title": "Mikołajkowa Giełda Kolekcjonerska w Zamościu",
+      "url": "https://mapaimprez.pl/targi/zamosc/curated-mikolajkowa-gielda-kolekcjonerska-w-zamosciu-zamosc-2026-12-06-a29f6d359255",
+      "source_url": "https://zdk.zamosc.pl/news/3005/gielda-kolekcjonerska.html",
+      "city": "Zamość",
+      "city_slug": "zamosc",
+      "category": "targi",
+      "start_at": "2026-12-06T08:00:00+01:00",
+      "end_at": "2026-12-06T12:00:00+01:00",
+      "price_type": "paid",
+      "price_min": 5,
+      "price_max": 5,
+      "anonymous_read": true,
+      "public_api_status": 200,
+      "page_status": 200,
+      "marker_count": 1,
+      "location_id": "e3b1c7e3-d4a7-4c7a-915f-fc522c3fa7c2",
+      "coordinates_confirmed": true,
+      "description_confirmed": true,
+      "source_confirmed": true,
+      "sitemap": true,
+      "canonical": true,
+      "cover": "EventVisual"
+    },
+    {
+      "id": "dc007d23-b785-43c9-bf44-0da75f58bca2",
+      "title": "Trik Patricka — spektakl Teatru im. Bogusławskiego w Pile",
+      "url": "https://mapaimprez.pl/kultura/pila/curated-trik-patricka-spektakl-teatru-im-boguslawskiego-w-pile-pila-2026-11-29-2b10c3c2b1c3",
+      "source_url": "https://rck.pila.pl/component/content/article/2960-trik-patricka.html?catid=278&Itemid=435",
+      "city": "Piła",
+      "city_slug": "pila",
+      "category": "kultura",
+      "start_at": "2026-11-29T19:00:00+01:00",
+      "end_at": "2026-11-29T20:15:00+01:00",
+      "price_type": "paid",
+      "price_min": 60,
+      "price_max": 60,
+      "anonymous_read": true,
+      "public_api_status": 200,
+      "page_status": 200,
+      "marker_count": 1,
+      "location_id": "b89c2e29-2179-406b-b9b3-d1e7c33993e3",
+      "coordinates_confirmed": true,
+      "description_confirmed": true,
+      "source_confirmed": true,
+      "sitemap": true,
+      "canonical": true,
+      "cover": "EventVisual"
+    }
+  ],
+  "apply": {
+    "mode": "apply",
+    "checked_at": "2026-11-24T19:17:05.000Z",
+    "results": [
+      {
+        "title": "Bez choinki nie ma świąt! — rozświetlenie choinki w Suwałkach",
+        "source_url": "https://soksuwalki.eu/class/rozswietlenie-choinki-miejskiej-bez-choinki-nie-ma-swiat",
+        "outcome": "inserted_and_published",
+        "event_id": "f0787430-1c77-4c44-8dbb-f791bc62fb85",
+        "slug": "curated-bez-choinki-nie-ma-swiat-rozswietlenie-choinki-w-suwalkach-suwalki-2026-12-06-885314eace62"
+      },
+      {
+        "title": "Małomiasteczkowi — wernisaż malarstwa Bernardy Nikitorowicz",
+        "source_url": "https://soksuwalki.eu/class/wystawa-malarstwa-bernarda-nikitorowicz-malomiasteczkowi",
+        "outcome": "inserted_and_published",
+        "event_id": "0c0bc150-8881-41d8-a883-d7e49acdb26e",
+        "slug": "curated-malomiasteczkowi-wernisaz-malarstwa-bernardy-nikitorowicz-suwalki-2026-12-04-6e9bbb273be3"
+      },
+      {
+        "title": "Wspomnienie o Mieczysławie Foggu — Kabaret Literacki Rozłogi",
+        "source_url": "https://soksuwalki.eu/class/kabaret-literacki-rozlogi-wspomnienia-wspomnienie-o-mieczyslawie-foggu",
+        "outcome": "inserted_and_published",
+        "event_id": "8ac722cd-5607-4c3d-8243-620f456e809f",
+        "slug": "curated-wspomnienie-o-mieczyslawie-foggu-kabaret-literacki-rozlogi-suwalki-2026-11-27-45afc8c6c84d"
+      },
+      {
+        "title": "Suwalski Trzepak — spotkanie z Pawłem Górniakiem",
+        "source_url": "https://soksuwalki.eu/class/suwalski-trzepak-spotkanie-z-pawlem-gorniakiem",
+        "outcome": "inserted_and_published",
+        "event_id": "9b926740-a6e7-45b4-afbc-d3d3abfa5b7f",
+        "slug": "curated-suwalski-trzepak-spotkanie-z-pawlem-gorniakiem-suwalki-2026-12-04-039622e693bf"
+      },
+      {
+        "title": "Twórcza Sobota — ozdoby bożonarodzeniowe dla dzieci",
+        "source_url": "https://soksuwalki.eu/class/tworcza-sobota-ozdoby-bozonarodzeniowe",
+        "outcome": "inserted_and_published",
+        "event_id": "27d318ae-b809-40ab-9655-bcc332e3e884",
+        "slug": "curated-tworcza-sobota-ozdoby-bozonarodzeniowe-dla-dzieci-suwalki-2026-12-12-6a9619792d91"
+      },
+      {
+        "title": "Salsa cubana z Ruggiero Palombellą w Zamościu",
+        "source_url": "https://zdk.zamosc.pl/news/2998/salsa-z-ruggiero-palombella-w-zamosciu.html",
+        "outcome": "inserted_and_published",
+        "event_id": "284d971f-127d-4765-992e-5ffa8d7e0cb0",
+        "slug": "curated-salsa-cubana-z-ruggiero-palombella-w-zamosciu-zamosc-2026-12-04-7feb2b89bf98"
+      },
+      {
+        "title": "Krąg Wielopokoleniowy — spotkanie o komunikacji i emocjach",
+        "source_url": "https://zdk.zamosc.pl/news/3010/krag-wielopokoleniowy.html",
+        "outcome": "inserted_and_published",
+        "event_id": "c512eb55-9d11-4e17-9943-b5efc57dada8",
+        "slug": "curated-krag-wielopokoleniowy-spotkanie-o-komunikacji-i-emocjach-zamosc-2026-12-01-5515f1c086cf"
+      },
+      {
+        "title": "Kalendarz adwentowy — warsztaty bożonarodzeniowe dla dzieci",
+        "source_url": "https://zdk.zamosc.pl/news/3008/warsztaty-bozonarodzeniowe-dla-dzieci.html",
+        "outcome": "inserted_and_published",
+        "event_id": "4dd86869-09e7-4add-a4a5-3eeada0e4949",
+        "slug": "curated-kalendarz-adwentowy-warsztaty-bozonarodzeniowe-dla-dzieci-zamosc-2026-12-01-41f895836e64"
+      },
+      {
+        "title": "Stroik z choinką — rodzinne warsztaty w Zamościu",
+        "source_url": "https://zdk.zamosc.pl/news/3009/familijne-warsztaty-bozonarodzeniowe.html",
+        "outcome": "inserted_and_published",
+        "event_id": "376ddc74-41a2-4ea5-8a7b-9ab05ddd980b",
+        "slug": "curated-stroik-z-choinka-rodzinne-warsztaty-w-zamosciu-zamosc-2026-12-08-907d10b5db87"
+      },
+      {
+        "title": "Mikołajkowa Giełda Kolekcjonerska w Zamościu",
+        "source_url": "https://zdk.zamosc.pl/news/3005/gielda-kolekcjonerska.html",
+        "outcome": "inserted_and_published",
+        "event_id": "805f0056-7a3a-449b-b9ee-3710f395564d",
+        "slug": "curated-mikolajkowa-gielda-kolekcjonerska-w-zamosciu-zamosc-2026-12-06-a29f6d359255"
+      },
+      {
+        "title": "Trik Patricka — spektakl Teatru im. Bogusławskiego w Pile",
+        "source_url": "https://rck.pila.pl/component/content/article/2960-trik-patricka.html?Itemid=435&catid=278",
+        "outcome": "inserted_and_published",
+        "event_id": "dc007d23-b785-43c9-bf44-0da75f58bca2",
+        "slug": "curated-trik-patricka-spektakl-teatru-im-boguslawskiego-w-pile-pila-2026-11-29-2b10c3c2b1c3"
+      }
+    ]
+  },
+  "post_import_duplicates": [
+    {
+      "id": "f0787430-1c77-4c44-8dbb-f791bc62fb85",
+      "outcome": "existing_published",
+      "duplicate_id": null
+    },
+    {
+      "id": "0c0bc150-8881-41d8-a883-d7e49acdb26e",
+      "outcome": "existing_published",
+      "duplicate_id": null
+    },
+    {
+      "id": "8ac722cd-5607-4c3d-8243-620f456e809f",
+      "outcome": "existing_published",
+      "duplicate_id": null
+    },
+    {
+      "id": "9b926740-a6e7-45b4-afbc-d3d3abfa5b7f",
+      "outcome": "existing_published",
+      "duplicate_id": null
+    },
+    {
+      "id": "27d318ae-b809-40ab-9655-bcc332e3e884",
+      "outcome": "existing_published",
+      "duplicate_id": null
+    },
+    {
+      "id": "284d971f-127d-4765-992e-5ffa8d7e0cb0",
+      "outcome": "existing_published",
+      "duplicate_id": null
+    },
+    {
+      "id": "c512eb55-9d11-4e17-9943-b5efc57dada8",
+      "outcome": "existing_published",
+      "duplicate_id": null
+    },
+    {
+      "id": "4dd86869-09e7-4add-a4a5-3eeada0e4949",
+      "outcome": "existing_published",
+      "duplicate_id": null
+    },
+    {
+      "id": "376ddc74-41a2-4ea5-8a7b-9ab05ddd980b",
+      "outcome": "existing_published",
+      "duplicate_id": null
+    },
+    {
+      "id": "805f0056-7a3a-449b-b9ee-3710f395564d",
+      "outcome": "existing_published",
+      "duplicate_id": null
+    },
+    {
+      "id": "dc007d23-b785-43c9-bf44-0da75f58bca2",
+      "outcome": "existing_published",
+      "duplicate_id": null
+    }
+  ],
+  "production_recovery": {
+    "previous_failure": "HTTP 402 DEPLOYMENT_DISABLED, 23.11.2026",
+    "current_status": 200,
+    "prior_batch": "data/content-supply/2026-11-23.json",
+    "prior_confirmed_count": 10,
+    "verification": {
+      "verified_at": "2026-11-24T19:11:57.793Z",
+      "events": [
+        {
+          "id": "1d9dcf62-a16a-401c-9053-a16ce296e8fa",
+          "title": "Lista przebojów street artu — spotkanie z Proembrionem",
+          "url": "https://mapaimprez.pl/kultura/olsztyn/curated-lista-przebojow-street-artu-spotkanie-z-proembrionem-olsztyn-2026-11-25-38f42b367052",
+          "source_url": "https://mok.olsztyn.pl/wydarzenia/lista-przebojow-street-artu/",
+          "city": "Olsztyn",
+          "city_slug": "olsztyn",
+          "category": "kultura",
+          "start_at": "2026-11-25T18:00:00+01:00",
+          "end_at": null,
+          "price_type": "free",
+          "price_min": 0,
+          "price_max": 0,
+          "anonymous_read": true,
+          "public_api_status": 200,
+          "page_status": 200,
+          "marker_count": 1,
+          "location_id": "ebccc0d6-0ad0-4fb5-b7e4-ac3110cf9104",
+          "coordinates_confirmed": true,
+          "description_confirmed": true,
+          "source_confirmed": true,
+          "sitemap": true,
+          "canonical": true,
+          "cover": "EventVisual"
+        },
+        {
+          "id": "32171c99-94c1-42ef-8fdc-244a3522e10f",
+          "title": "Barstukowy Plac Budowy — rodzinne warsztaty w Amfiteatrze",
+          "url": "https://mapaimprez.pl/rodzinne/olsztyn/curated-barstukowy-plac-budowy-rodzinne-warsztaty-w-amfiteatrze-olsztyn-2026-11-28-e067200098fa",
+          "source_url": "https://mok.olsztyn.pl/wydarzenia/barstukowy-plac-budowy-odslona-pierwsza/",
+          "city": "Olsztyn",
+          "city_slug": "olsztyn",
+          "category": "rodzinne",
+          "start_at": "2026-11-28T12:00:00+01:00",
+          "end_at": "2026-11-28T15:00:00+01:00",
+          "price_type": "free",
+          "price_min": 0,
+          "price_max": 0,
+          "anonymous_read": true,
+          "public_api_status": 200,
+          "page_status": 200,
+          "marker_count": 1,
+          "location_id": "edcb3396-8da0-4bbe-9bd1-4233b0610bad",
+          "coordinates_confirmed": true,
+          "description_confirmed": true,
+          "source_confirmed": true,
+          "sitemap": true,
+          "canonical": true,
+          "cover": "EventVisual"
+        },
+        {
+          "id": "f25107df-5313-46b2-ac6a-d7e4cd9510e4",
+          "title": "Odpalamy Święta 2026 — rozświetlenie choinki w Olsztynie",
+          "url": "https://mapaimprez.pl/rodzinne/olsztyn/curated-odpalamy-swieta-2026-rozswietlenie-choinki-w-olsztynie-olsztyn-2026-12-06-6d5f2992c929",
+          "source_url": "https://mok.olsztyn.pl/wydarzenia/odpalamy-swieta-2026/",
+          "city": "Olsztyn",
+          "city_slug": "olsztyn",
+          "category": "rodzinne",
+          "start_at": "2026-12-06T16:30:00+01:00",
+          "end_at": null,
+          "price_type": "free",
+          "price_min": 0,
+          "price_max": 0,
+          "anonymous_read": true,
+          "public_api_status": 200,
+          "page_status": 200,
+          "marker_count": 1,
+          "location_id": "ebccc0d6-0ad0-4fb5-b7e4-ac3110cf9104",
+          "coordinates_confirmed": true,
+          "description_confirmed": true,
+          "source_confirmed": true,
+          "sitemap": true,
+          "canonical": true,
+          "cover": "EventVisual"
+        },
+        {
+          "id": "9699f10b-e1f1-4afc-8a54-f39510814ae3",
+          "title": "Warmiński Jarmark Świąteczny 2026 w Olsztynie",
+          "url": "https://mapaimprez.pl/targi/olsztyn/curated-warminski-jarmark-swiateczny-2026-w-olsztynie-olsztyn-2026-12-10-951b6f524e38",
+          "source_url": "https://mok.olsztyn.pl/wydarzenia/warminski-jarmark-swiateczny-2026-dzien-1/",
+          "city": "Olsztyn",
+          "city_slug": "olsztyn",
+          "category": "targi",
+          "start_at": "2026-12-10T13:00:00+01:00",
+          "end_at": "2026-12-13T18:00:00+01:00",
+          "price_type": "free",
+          "price_min": 0,
+          "price_max": 0,
+          "anonymous_read": true,
+          "public_api_status": 200,
+          "page_status": 200,
+          "marker_count": 1,
+          "location_id": "6fbba432-6c2d-4634-8299-38d9637f3c64",
+          "coordinates_confirmed": true,
+          "description_confirmed": true,
+          "source_confirmed": true,
+          "sitemap": true,
+          "canonical": true,
+          "cover": "EventVisual"
+        },
+        {
+          "id": "dee734d9-b75c-4239-a8bb-d3bc3ecc4e44",
+          "title": "Familijny Spektakl Iluzji — Łukasz Ogonowski w Giżycku",
+          "url": "https://mapaimprez.pl/rodzinne/gizycko/curated-familijny-spektakl-iluzji-lukasz-ogonowski-w-gizycku-gizycko-2026-12-06-4b962de239ca",
+          "source_url": "https://gck.gizycko.pl/familijny-spektakl-iluzji-lukasz-ogonowski-6-grudnia/",
+          "city": "Giżycko",
+          "city_slug": "gizycko",
+          "category": "rodzinne",
+          "start_at": "2026-12-06T15:30:00+01:00",
+          "end_at": null,
+          "price_type": "unknown",
+          "price_min": null,
+          "price_max": null,
+          "anonymous_read": true,
+          "public_api_status": 200,
+          "page_status": 200,
+          "marker_count": 1,
+          "location_id": "6fc2438f-c4dd-49ca-a2fc-ecb73ac477a7",
+          "coordinates_confirmed": true,
+          "description_confirmed": true,
+          "source_confirmed": true,
+          "sitemap": true,
+          "canonical": true,
+          "cover": "EventVisual"
+        },
+        {
+          "id": "5bd3f3e6-0000-4d30-90db-20ec5846159c",
+          "title": "Spanish Night — hiszpańskie rytmy z Filharmonią Opolską",
+          "url": "https://mapaimprez.pl/koncerty/opole/curated-spanish-night-hiszpanskie-rytmy-z-filharmonia-opolska-opole-2026-11-27-5b74264cdba7",
+          "source_url": "https://filharmonia.opole.pl/wydarzenia/spanish-night/",
+          "city": "Opole",
+          "city_slug": "opole",
+          "category": "koncerty",
+          "start_at": "2026-11-27T19:00:00+01:00",
+          "end_at": null,
+          "price_type": "paid",
+          "price_min": 39,
+          "price_max": 69,
+          "anonymous_read": true,
+          "public_api_status": 200,
+          "page_status": 200,
+          "marker_count": 1,
+          "location_id": "d9c6edb7-a46a-442e-844d-20d595e91a39",
+          "coordinates_confirmed": true,
+          "description_confirmed": true,
+          "source_confirmed": true,
+          "sitemap": true,
+          "canonical": true,
+          "cover": "EventVisual"
+        },
+        {
+          "id": "6c4bce7a-d4b8-46ef-8321-75438305ef5e",
+          "title": "Gruzińska dusza — Magdalena Bojanowicz i Filharmonia Opolska",
+          "url": "https://mapaimprez.pl/koncerty/opole/curated-gruzinska-dusza-magdalena-bojanowicz-i-filharmonia-opolska-opole-2026-12-11-24fba1634532",
+          "source_url": "https://filharmonia.opole.pl/wydarzenia/koncert-symfoniczny-6/",
+          "city": "Opole",
+          "city_slug": "opole",
+          "category": "koncerty",
+          "start_at": "2026-12-11T19:00:00+01:00",
+          "end_at": null,
+          "price_type": "paid",
+          "price_min": 33,
+          "price_max": 59,
+          "anonymous_read": true,
+          "public_api_status": 200,
+          "page_status": 200,
+          "marker_count": 1,
+          "location_id": "d9c6edb7-a46a-442e-844d-20d595e91a39",
+          "coordinates_confirmed": true,
+          "description_confirmed": true,
+          "source_confirmed": true,
+          "sitemap": true,
+          "canonical": true,
+          "cover": "EventVisual"
+        },
+        {
+          "id": "3ef63697-5e34-4082-8ead-c83a28925359",
+          "title": "Koncert relaksacyjny Filharmonii Opolskiej — Lexus Opole",
+          "url": "https://mapaimprez.pl/koncerty/opole/curated-koncert-relaksacyjny-filharmonii-opolskiej-lexus-opole-opole-2026-12-16-e4ae57f5e0ef",
+          "source_url": "https://filharmonia.opole.pl/wydarzenia/koncert-relaksacyjny-3/",
+          "city": "Opole",
+          "city_slug": "opole",
+          "category": "koncerty",
+          "start_at": "2026-12-16T19:00:00+01:00",
+          "end_at": null,
+          "price_type": "paid",
+          "price_min": 50,
+          "price_max": 50,
+          "anonymous_read": true,
+          "public_api_status": 200,
+          "page_status": 200,
+          "marker_count": 1,
+          "location_id": "23e5954b-80e8-46b8-a7ee-f08f45836587",
+          "coordinates_confirmed": true,
+          "description_confirmed": true,
+          "source_confirmed": true,
+          "sitemap": true,
+          "canonical": true,
+          "cover": "EventVisual"
+        },
+        {
+          "id": "66f51fb6-2527-47b8-8119-69d577b766bb",
+          "title": "Bohdan Luts — zwycięzca Konkursu Wieniawskiego w Opolu",
+          "url": "https://mapaimprez.pl/koncerty/opole/curated-bohdan-luts-zwyciezca-konkursu-wieniawskiego-w-opolu-opole-2026-12-18-a6c5e8c43650",
+          "source_url": "https://filharmonia.opole.pl/wydarzenia/zwyciezca-konkursu-wieniawskiego/",
+          "city": "Opole",
+          "city_slug": "opole",
+          "category": "koncerty",
+          "start_at": "2026-12-18T19:00:00+01:00",
+          "end_at": null,
+          "price_type": "paid",
+          "price_min": 39,
+          "price_max": 69,
+          "anonymous_read": true,
+          "public_api_status": 200,
+          "page_status": 200,
+          "marker_count": 1,
+          "location_id": "d9c6edb7-a46a-442e-844d-20d595e91a39",
+          "coordinates_confirmed": true,
+          "description_confirmed": true,
+          "source_confirmed": true,
+          "sitemap": true,
+          "canonical": true,
+          "cover": "EventVisual"
+        },
+        {
+          "id": "630c4174-d73a-43eb-94a6-51bd6b4046d7",
+          "title": "PSC Jazz Trio — przedpremierowy koncert Try This w Nowej Soli",
+          "url": "https://mapaimprez.pl/koncerty/nowa-sol/curated-psc-jazz-trio-przedpremierowy-koncert-try-this-w-nowej-soli-nowa-sol-2026-11-27-33a1524168c2",
+          "source_url": "https://nowosolski.bilety24.pl/kup-bilety/?id=1023371",
+          "city": "Nowa Sól",
+          "city_slug": "nowa-sol",
+          "category": "koncerty",
+          "start_at": "2026-11-27T18:00:00+01:00",
+          "end_at": null,
+          "price_type": "paid",
+          "price_min": 43,
+          "price_max": 43,
+          "anonymous_read": true,
+          "public_api_status": 200,
+          "page_status": 200,
+          "marker_count": 1,
+          "location_id": "2c79ba95-ac8f-44a3-ad8b-c0a963a6d25e",
+          "coordinates_confirmed": true,
+          "description_confirmed": true,
+          "source_confirmed": true,
+          "sitemap": true,
+          "canonical": true,
+          "cover": "EventVisual"
+        }
+      ],
+      "errors": []
+    },
+    "prior_reimported": false
+  },
+  "mobile": [
+    {
+      "width": 390,
+      "title": "Bez choinki nie ma świąt! — rozświetlenie choinki w Suwałkach",
+      "city": "Suwałki",
+      "date": "6 gru 2026 · 17:00",
+      "lines": 4,
+      "clamp": 5,
+      "titleFits": true,
+      "footerFits": true,
+      "photoLoaded": null,
+      "url": "https://mapaimprez.pl/rodzinne/suwalki/curated-bez-choinki-nie-ma-swiat-rozswietlenie-choinki-w-suwalkach-suwalki-2026-12-06-885314eace62",
+      "batch": "2026-11-24",
+      "matches": true
+    },
+    {
+      "width": 390,
+      "title": "Małomiasteczkowi — wernisaż malarstwa Bernardy Nikitorowicz",
+      "city": "Suwałki",
+      "date": "4 gru 2026 · 18:00",
+      "lines": 4,
+      "clamp": 5,
+      "titleFits": true,
+      "footerFits": true,
+      "photoLoaded": null,
+      "url": "https://mapaimprez.pl/kultura/suwalki/curated-malomiasteczkowi-wernisaz-malarstwa-bernardy-nikitorowicz-suwalki-2026-12-04-6e9bbb273be3",
+      "batch": "2026-11-24",
+      "matches": true
+    },
+    {
+      "width": 390,
+      "title": "Salsa cubana z Ruggiero Palombellą w Zamościu",
+      "city": "Zamość",
+      "date": "4 gru 2026 · 17:00",
+      "lines": 3,
+      "clamp": 5,
+      "titleFits": true,
+      "footerFits": true,
+      "photoLoaded": null,
+      "url": "https://mapaimprez.pl/sport/zamosc/curated-salsa-cubana-z-ruggiero-palombella-w-zamosciu-zamosc-2026-12-04-7feb2b89bf98",
+      "batch": "2026-11-24",
+      "matches": true
+    },
+    {
+      "width": 390,
+      "title": "Stroik z choinką — rodzinne warsztaty w Zamościu",
+      "city": "Zamość",
+      "date": "8 gru 2026 · 16:00",
+      "lines": 3,
+      "clamp": 5,
+      "titleFits": true,
+      "footerFits": true,
+      "photoLoaded": true,
+      "url": "https://mapaimprez.pl/rodzinne/zamosc/curated-stroik-z-choinka-rodzinne-warsztaty-w-zamosciu-zamosc-2026-12-08-907d10b5db87",
+      "batch": "2026-11-24",
+      "matches": true
+    },
+    {
+      "width": 390,
+      "title": "Mikołajkowa Giełda Kolekcjonerska w Zamościu",
+      "city": "Zamość",
+      "date": "6 gru 2026 · 08:00",
+      "lines": 3,
+      "clamp": 5,
+      "titleFits": true,
+      "footerFits": true,
+      "photoLoaded": null,
+      "url": "https://mapaimprez.pl/targi/zamosc/curated-mikolajkowa-gielda-kolekcjonerska-w-zamosciu-zamosc-2026-12-06-a29f6d359255",
+      "batch": "2026-11-24",
+      "matches": true
+    },
+    {
+      "width": 390,
+      "title": "Trik Patricka — spektakl Teatru im. Bogusławskiego w Pile",
+      "city": "Piła",
+      "date": "29 lis 2026 · 19:00",
+      "lines": 4,
+      "clamp": 5,
+      "titleFits": true,
+      "footerFits": true,
+      "photoLoaded": null,
+      "url": "https://mapaimprez.pl/kultura/pila/curated-trik-patricka-spektakl-teatru-im-boguslawskiego-w-pile-pila-2026-11-29-2b10c3c2b1c3",
+      "batch": "2026-11-24",
+      "matches": true
+    },
+    {
+      "width": 390,
+      "title": "Warmiński Jarmark Świąteczny 2026 w Olsztynie",
+      "city": "Olsztyn",
+      "date": "10 gru 2026 · 13:00",
+      "lines": 3,
+      "clamp": 5,
+      "titleFits": true,
+      "footerFits": true,
+      "photoLoaded": null,
+      "url": "https://mapaimprez.pl/targi/olsztyn/curated-warminski-jarmark-swiateczny-2026-w-olsztynie-olsztyn-2026-12-10-951b6f524e38",
+      "batch": "2026-11-23",
+      "matches": true
+    },
+    {
+      "width": 390,
+      "title": "Koncert relaksacyjny Filharmonii Opolskiej — Lexus Opole",
+      "city": "Opole",
+      "date": "16 gru 2026 · 19:00",
+      "lines": 3,
+      "clamp": 5,
+      "titleFits": true,
+      "footerFits": true,
+      "photoLoaded": true,
+      "url": "https://mapaimprez.pl/koncerty/opole/curated-koncert-relaksacyjny-filharmonii-opolskiej-lexus-opole-opole-2026-12-16-e4ae57f5e0ef",
+      "batch": "2026-11-23",
+      "matches": true
+    }
+  ],
+  "prior_events_review": {
+    "selected_events": 73,
+    "source_urls": 69,
+    "accessible_pages": 66,
+    "events_with_accessible_source": 70,
+    "new_cancellations": [
+      {
+        "verified_at": "2026-11-24T19:15:21.373Z",
+        "id": "ac991e1f-b3d2-48da-be70-bd10c45c7669",
+        "title": "Kodak Black — koncert w Warszawie",
+        "source_url": "https://progresja.com/wydarzenie/kodak-black-richie-wess-yung-dred-2026",
+        "source_checked_at": "2026-11-24T19:12:39Z",
+        "action": "is_cancelled=true",
+        "before_is_cancelled": false,
+        "after_is_cancelled": true,
+        "fields_unchanged_except": [
+          "is_cancelled",
+          "updated_at"
+        ],
+        "anonymous_active_result_count": 0,
+        "production_api_status": 404,
+        "marker_count": 0,
+        "updated_at": "2026-11-16T16:32:14.867341+00:00"
+      }
+    ],
+    "new_date_changes": [],
+    "availability_notes": [
+      "Bracia Figo Fagot 27.11 nadal wyprzedani.",
+      "Diamenty to węgiel, który wziął się do roboty: brak miejsc 28 i 29.11, komunikat znany z 23.11."
+    ],
+    "blocked": [
+      {
+        "url": "https://zok.com.pl/katarzyna-groniec-blizej",
+        "reason": "robots.txt",
+        "checked_at": "2026-11-24T19:12:36Z",
+        "events": [
+          {
+            "id": "b098bee8-e608-4a37-bdde-71cacf758248",
+            "title": "Katarzyna Groniec — Bliżej",
+            "start_at": "2026-11-29T18:00:00+00:00"
+          }
+        ]
+      },
+      {
+        "url": "https://prezeroarenagliwice.pl/events/kwalifikacje-do-mistrzostw-swiata-w-koszykowce-mezczyzn-2027-polska-chorwacja",
+        "reason": "robots.txt",
+        "checked_at": "2026-11-24T19:12:37Z",
+        "events": [
+          {
+            "id": "b5030d93-367a-4280-aac5-5746c2a7b324",
+            "title": "Polska – Chorwacja: kwalifikacje MŚ w koszykówce mężczyzn 2027",
+            "start_at": "2026-11-27T19:45:00+00:00"
+          }
+        ]
+      },
+      {
+        "url": "https://prezeroarenagliwice.pl/events/ultra-fest-one-retro-edm-music",
+        "reason": "robots.txt",
+        "checked_at": "2026-11-24T19:12:37Z",
+        "events": [
+          {
+            "id": "daa0d8f9-63b7-42f1-be3d-06017f67530a",
+            "title": "Ultra Fest One — Retro & EDM Music w Gliwicach",
+            "start_at": "2026-11-28T19:00:00+00:00"
+          }
+        ]
+      }
+    ],
+    "source_checks": [
+      {
+        "url": "https://zok.com.pl/katarzyna-groniec-blizej",
+        "status": 0,
+        "checked_at": "2026-11-24T19:12:36Z",
+        "blocked": "robots.txt"
+      },
+      {
+        "url": "https://wydarzenia.gliwice.eu/8061-gliwice-mita-gra-dobro",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:36Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.stodola.pl/koncerty/ira-137016.html",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:36Z",
+        "blocked": null
+      },
+      {
+        "url": "https://sok.slupsk.pl/index.php/kino-rejs/aktualnosci-rejs-top/5274-21-edycja-miejsce-kobiet-2026",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:36Z",
+        "blocked": null
+      },
+      {
+        "url": "https://opera.bydgoszcz.pl/spektakle/balet/dziadek-do-orzechow.html",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://sapik.szczecinek.pl/kalendarz-wydarzen/rafal-rutkowski-stand-up-.html",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://bilet.swiatowid.elblag.pl/index.php/kup-bilet/mlody-sherlock-z-orkiestra-ludwika-sarskiego-2026-12-01-19-30",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://prezeroarenagliwice.pl/events/kwalifikacje-do-mistrzostw-swiata-w-koszykowce-mezczyzn-2027-polska-chorwacja",
+        "status": 0,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": "robots.txt"
+      },
+      {
+        "url": "https://prezeroarenagliwice.pl/events/ultra-fest-one-retro-edm-music",
+        "status": 0,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": "robots.txt"
+      },
+      {
+        "url": "https://www.mnki.pl/index.php/pl/aktualnosci/pomiedzy-wiara-rozumem-wystawa-rzezb-krzesimira-wiatera",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://dkwesterplatte.pl/wydarzenia/spoleczne/konwent-wieza-cisnien/61",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://mnki.pl/index.php/pl/aktualnosci/harmonogram-niedziela-w-muzeum-2026",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.targislubne.pl/kielce-bilety",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://promocjachojnice.pl/calendar-inline",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://craftticket.pl/produkt/targi-rzeczy-wyjatkowych-szczecin-11-2026",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://halastulecia.pl/wydarzenie/accantus-live",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.targikielce.pl/wystawa-psow/zwiedzajacy",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://starakopalnia.pl/wydarzenia/iii-edycja-vintagecraft",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://tfk.artus.torun.pl/wydarzenie/pawel-soltys",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://bck.bielsko-biala.pl/chcemisie-sobota-pelna-dobrych-chwil",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://dok.pl/dok/wydarzenia/pulapka",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.filharmonia.com.pl/repertuar/2776-Muzyka-bez-granic",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://ckmuza.eu/27-11-29-11-2026-kosci-zostaly-rzucone-czyli-33-weekend-z-grami-bez-pradu",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.kupbilecik.pl/pl/event/215681/swietochlowice/duo-elvisy",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://rck.pila.pl/component/content/article/3028-young-stage-18.html?Itemid=435&catid=266",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://mok.olsztyn.pl/wydarzenia/lista-przebojow-street-artu",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.stodola.pl/koncerty/klimakterium-2-czyli-menopauzy-szal-137020.html",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://dabrowskiego.rdk.rzeszow.pl/16-30-listopada-2026-wystawa-fotografii-damiana-budziwojskiego-kiedy-nikt-nie-patrzy",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:37Z",
+        "blocked": null
+      },
+      {
+        "url": "https://halastulecia.pl/wydarzenie/kabaret-neo-nowka-pokolenie-dna",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://sapik.szczecinek.pl/kalendarz-wydarzen/krolewski-balet-klasyczny-dziadek-do-orzechow-.html",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://filharmonia.opole.pl/wydarzenia/spanish-night",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://tfk.artus.torun.pl/wydarzenie/antonina-tosiek",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://mck.mragowo.pl/pl/news/info/3715/teatr-piasku-tetiany-galitsyny-opowiesc-wigilijna.html",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://teatr.walbrzych.pl/spektakl/diamenty-to-wegiel-ktory-wzial-sie-do-roboty",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://gck.gizycko.pl/cebula-spektakl-o-milosci-emocjach-i-probie-zrozumienia-drugiego-czlowieka",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://ergoarena.pl/wydarzenia-lista/pge-wybrzeze-gdansk-vfl-gummersbach",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://mok.olsztyn.pl/wydarzenia/barstukowy-plac-budowy-odslona-pierwsza",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://soksuwalki.eu/class/jubileusz-75-lecia-zpitsuwalszczyzna-na-bis",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://kartuskiecentrum.bilety24.pl/b24-do-wydarzenia-2?id=964803",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://progresja.com/wydarzenie/muna",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://nowosolski.bilety24.pl/kup-bilety?id=1023371",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://ackkultura.pl/rzezba-typu-ludowego-spotkanie-ze-sztuka-ludowa-naszego-regionu",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.filharmonia.com.pl/repertuar/2782-WIECZOR-UNIWERSYTECKI",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.stodola.pl/koncerty/t-love-137003.html",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.ndk.nysa.pl/wydarzenie-1647-parostatkiem_w_piekny_rejs_koncert-szczegoly-65041.html",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:38Z",
+        "blocked": null
+      },
+      {
+        "url": "https://tfk.artus.torun.pl/wydarzenie/grzegorz-kasdepke",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:39Z",
+        "blocked": null
+      },
+      {
+        "url": "https://filharmoniakoszalinska.pl/wydarzenie/familijny-park-sztuki-sekrety-pana-dyrygenta",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:39Z",
+        "blocked": null
+      },
+      {
+        "url": "https://amfiteatr.radom.pl/wydarzenia/spotkania-z-nauka-naturalne-ataki-z-kosmosu-co-sie-dzieje-gdy-planetoida-uderza-w-ziemie-dr-anna-losiak",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:39Z",
+        "blocked": null
+      },
+      {
+        "url": "https://teatr.polanica.pl/wydarzenie/koncert-andrzejkowy-scena-pod-regalem",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:39Z",
+        "blocked": null
+      },
+      {
+        "url": "https://mok.olsztyn.pl/wydarzenia/listopadowe-wspomnienia-kiermasy-na-warmii",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:39Z",
+        "blocked": null
+      },
+      {
+        "url": "https://ergoarena.pl/wydarzenia-lista/hype-rap-fest-ii",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:39Z",
+        "blocked": null
+      },
+      {
+        "url": "https://progresja.com/wydarzenie/kodak-black-richie-wess-yung-dred-2026",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:39Z",
+        "blocked": null
+      },
+      {
+        "url": "https://twierdza.gizycko.pl/andrzejkowa-gra-terenowa-29-11-2026",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:39Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.stodola.pl/koncerty/kasia-kowalska-137012.html",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:39Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.mdk.zgorzelec.eu/2026/11/20/spoko-loko-koncert-dla-najmlodszych",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:40Z",
+        "blocked": null
+      },
+      {
+        "url": "https://filharmoniapoznanska.pl/koncerty/przeboje-symfoniki-xvii-maltanski-koncert-charytatywny",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:40Z",
+        "blocked": null
+      },
+      {
+        "url": "https://tfk.artus.torun.pl/wydarzenie/lukasz-wierzbicki",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:40Z",
+        "blocked": null
+      },
+      {
+        "url": "https://muzeumgdynia.pl/wydarzenie/swiatlo-gdyni-fotografie-boleslawy-i-edmunda-zdanowskich-1945-1970-oprowadzanie-z-przewodnikiem-po-wystawie-3",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:40Z",
+        "blocked": null
+      },
+      {
+        "url": "https://progresja.com/wydarzenie/bracia-figo-fagot-urodziny-progresji-2026",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:40Z",
+        "blocked": null
+      },
+      {
+        "url": "https://idkielce.pl/targi-hurty-detale-vol-5",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:40Z",
+        "blocked": null
+      },
+      {
+        "url": "https://ackkultura.pl/czy-wizyta-w-muzeum-kojarzy-wam-sie-z-kilometrami-korytarzy-obrazami-zawieszonymi-zbyt-wysoko-dla-dzieciecego-wzroku-i-poczuciem-ze-jako-dorosli-musicie-zamienic-sie-w-encyklopedie-sztuki",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:40Z",
+        "blocked": null
+      },
+      {
+        "url": "https://mok.siedlce.pl/pl/repertuar/danse-danse-paris-show-inspirowane-moulin-rouge",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:41Z",
+        "blocked": null
+      },
+      {
+        "url": "https://tfk.artus.torun.pl/wydarzenie/bartek-kiezun",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:41Z",
+        "blocked": null
+      },
+      {
+        "url": "https://progresja.com/wydarzenie/polyphia",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:41Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.mdk.zgorzelec.eu/2026/11/04/koncert-jestem-stad-dr-kazimierza-pichlaka-i-jacek-szreniawa-band",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:41Z",
+        "blocked": null
+      },
+      {
+        "url": "https://ackkultura.pl/warsztat-z-ozdabiania-kurtki-jeansowej",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:42Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.mok.siedlce.pl/pl/repertuar/koncert-niekompletni-na-ludowo",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:43Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.mdk.zgorzelec.eu/2026/11/04/nadprzyrodzone-w-sztuce-rekonstrukcja-wystawy-obrazow-malarza-i-mistyka-bo-yin-ra",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:43Z",
+        "blocked": null
+      },
+      {
+        "url": "https://www.mok.siedlce.pl/pl/repertuar/k-pop-koncert-taneczna-mikolajkowa-misja-pt-lowcy-gwiazd",
+        "status": 200,
+        "checked_at": "2026-11-24T19:12:45Z",
+        "blocked": null
+      }
+    ]
+  },
+  "omissions": [
+    {
+      "title": "Grudniowy program MDK Łomża / Gniezno / Kalisz",
+      "reason": "Miasta nie występują w istniejącym katalogu; nie dodawano nowych miast."
+    },
+    {
+      "title": "200 lat kolei — Piła, 30.11",
+      "reason": "Potwierdzono dzień, godzinę 17:00 i Salę Cesarską dworca Piła Główna, ale nie ustalono jednoznacznych zasad wstępu i otwartego charakteru spotkania."
+    },
+    {
+      "title": "Ekspozycja Małomiasteczkowi — koniec wystawy",
+      "reason": "Źródło zawiera sprzeczny rok końca 28.02.2026. Dodano wyłącznie jednoznaczny przyszły wernisaż 4.12.2026."
+    },
+    {
+      "title": "Paczka seasonal-draft z 23.11: Kraków, Łódź, Szczecin",
+      "reason": "Osobny projekt dokumentuje oczekiwanie na akceptację. Nie zmieniano ani nie publikowano jego rekordów w tym przebiegu."
+    }
+  ],
+  "media": {
+    "main_image_url": null,
+    "new_ai_images": 0,
+    "official_images_republished": 0,
+    "source_poster_viewed": "Plakat Giełdy Kolekcjonerskiej obejrzano wyłącznie jako dowód adresu, terminu i ceny, bez publikacji.",
+    "cover": "Istniejący EventVisual: lokalne licencjonowane zdjęcia tematyczne albo typografia."
+  },
+  "collection_note": "W ZDK wykryto Crawl-delay:10. Pierwsza grupa odczytów użyła starszego pomocnika z krótszym odstępem. Przygotowano scratch/content-supply/2026-11-24-fetch.mjs respektujący deklarowany odstęp dla kolejnych odczytów; brak dalszego pobierania kart ZDK w tym przebiegu.",
+  "evidence_prefix": "scratch/content-supply/2026-11-24-"
+}

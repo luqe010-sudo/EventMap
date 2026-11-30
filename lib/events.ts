@@ -9,6 +9,7 @@ import { isPromotionActive } from "@/lib/promotion";
 import { slugify } from "@/lib/slugify";
 import type { DateFilter, PriceFilterMode } from "@/lib/filters";
 import { comparePublicSearchItems, distanceBetweenCoordinates, hasLocationCoordinates, matchesPublicEventQuery, publicEventSearchTerms, radiusBoundingBox, type Coordinates, type PublicEventSort } from "./event-search";
+import { PUBLIC_DISCOVERY_TAG_SELECT, readDiscoveryTagSlugs, type DiscoveryTagJoin } from "./discovery-tags";
 export { hasLocationCoordinates } from "./event-search";
 
 type Tables = Database["public"]["Tables"];
@@ -102,6 +103,7 @@ export type KnownLocation = {
   label: string;
   aliases: string[];
   slug?: string;
+  voivodeship?: string | null;
   latitude: number | null;
   longitude: number | null;
 };
@@ -137,8 +139,10 @@ export type PublicEventSearchOptions = {
   categorySlug?: string;
   cityId?: string;
   citySlug?: string;
+  voivodeship?: readonly string[];
   location?: Pick<KnownLocation, "latitude" | "longitude">;
   radiusKm?: number | null;
+  fallbackToCityOnly?: boolean;
   priceMode?: PriceFilterMode;
   maxPrice?: number | null;
   featuredOnly?: boolean;
@@ -220,6 +224,30 @@ type SupabaseEventMarkerRecord = Pick<EventRow, "id" | "title" | "slug" | "start
 type PublicSearchRecord = SupabaseEventMarkerRecord & {
   location: (NonNullable<SupabaseEventMarkerRecord["location"]> & Pick<LocationRow, "id">) | null;
 };
+
+export type PublicRankedEventCandidate = Pick<EventItem,
+  "id" | "title" | "categorySlug" | "start_at" | "end_at" | "is_all_day" | "updated_at" |
+  "price_type" | "price_min" | "price_max" | "currency" | "is_verified" | "short_description" |
+  "main_image_url" | "latitude" | "longitude" | "citySlug" | "tags"
+> & {
+  venueName: string | null;
+  venueAddress: string | null;
+  confidence_score: number | null;
+  source_quality_score: number | null;
+  sources: Array<Pick<EventSourceSummary, "source_url" | "last_seen_at">>;
+};
+
+type PublicRankedSearchRecord = PublicSearchRecord & Pick<PublicRankedEventCandidate,
+  "end_at" | "is_all_day" | "price_type" | "price_min" | "price_max" | "currency" |
+  "is_verified" | "short_description" | "main_image_url" | "updated_at"
+> & {
+  confidence_score?: number | null;
+  source_quality_score?: number | null;
+  sources?: PublicRankedEventCandidate["sources"] | null;
+  classificationTags?: DiscoveryTagJoin[] | null;
+};
+
+const PUBLIC_RANKED_EVENT_SELECT = ", end_at, is_all_day, price_type, price_min, price_max, currency, is_verified, short_description, main_image_url, updated_at, sources:event_sources(source_url, last_seen_at)";
 
 type PublicMarkerInventoryRecord = PublicSearchRecord & Pick<
   EventRow, "end_at" | "category_id" | "price_type" | "price_min" | "price_max"
@@ -415,6 +443,81 @@ export async function searchPublicEvents(options: PublicEventSearchOptions = {})
   };
 }
 
+/** Rank the entire matching candidate pool, then hydrate only the requested results. */
+export async function rankPublicEvents<T>(
+  options: PublicEventSearchOptions,
+  rank: (candidate: PublicRankedEventCandidate, origin?: Coordinates) => T | null,
+  compare: (left: T, right: T) => number
+): Promise<{ results: Array<{ event: EventItem; match: T }>; totalCount: number }> {
+  const context = await resolvePublicSearchContext(options);
+  if (!context) return { results: [], totalCount: 0 };
+  const maxResults = clampPublicInteger(options.maxResults, PUBLIC_EVENTS_MAX_RESULTS, 1, 10000);
+  const limit = clampPublicInteger(options.pageSize, PUBLIC_EVENTS_PAGE_SIZE, 1, maxResults);
+  const records = await readPublicRankedCandidates(context);
+  const ranked = records.flatMap(record => {
+    const candidate = mapPublicRankedCandidate(record);
+    const match = rank(candidate, context.origin);
+    return match === null ? [] : [{ record, match, candidate }];
+  });
+  ranked.sort((left, right) => compare(left.match, right.match) || comparePublicSearchItems(
+    { id: left.record.id, startDate: left.record.start_at, ...getSearchRecordCoordinates(left.record) },
+    { id: right.record.id, startDate: right.record.start_at, ...getSearchRecordCoordinates(right.record) }
+  ));
+  const selected = ranked.slice(0, limit);
+  const events = await readPublicSearchPage(context, selected.map(item => item.record));
+  const results = events.map((event, index) => {
+    const { record, match, candidate } = selected[index];
+    if (event.updated_at !== record.updated_at) {
+      throw new Error("Katalog wydarzeń zmienił się podczas wyszukiwania. Spróbuj ponownie.");
+    }
+    return { event: { ...event, tags: candidate.tags }, match };
+  });
+  return { results, totalCount: ranked.length };
+}
+
+export async function listPublicEventRankCandidates(options: PublicEventSearchOptions): Promise<PublicRankedEventCandidate[]> {
+  const context = await resolvePublicSearchContext(options);
+  return context ? (await readPublicRankedCandidates(context)).map(mapPublicRankedCandidate) : [];
+}
+
+async function readPublicRankedCandidates(context: PublicSearchContext): Promise<PublicRankedSearchRecord[]> {
+  const optionalSelect = `, confidence_score, source_quality_score, ${PUBLIC_DISCOVERY_TAG_SELECT}`;
+  try {
+    return await collectPublicSearchRecords<PublicRankedSearchRecord>(context, PUBLIC_RANKED_EVENT_SELECT + optionalSelect);
+  } catch (error) {
+    // Existing projects can grant anonymous access to event cards without granting access to all classification fields.
+    if (!(error instanceof Error) || (error.cause as { code?: string } | undefined)?.code !== "42501") throw error;
+    return collectPublicSearchRecords<PublicRankedSearchRecord>(context, PUBLIC_RANKED_EVENT_SELECT);
+  }
+}
+
+function mapPublicRankedCandidate(record: PublicRankedSearchRecord): PublicRankedEventCandidate {
+  return {
+    id: record.id,
+    title: record.title,
+    categorySlug: toPluralCategorySlug(record.category?.slug ?? ""),
+    start_at: record.start_at,
+    end_at: record.end_at,
+    is_all_day: record.is_all_day,
+    updated_at: record.updated_at,
+    price_type: record.price_type,
+    price_min: record.price_min,
+    price_max: record.price_max,
+    currency: record.currency,
+    is_verified: record.is_verified,
+    short_description: record.short_description,
+    main_image_url: record.main_image_url,
+    citySlug: record.location?.city?.slug ?? "",
+    venueName: record.location?.name ?? null,
+    venueAddress: record.location?.address ?? null,
+    confidence_score: record.confidence_score ?? null,
+    source_quality_score: record.source_quality_score ?? null,
+    sources: record.sources ?? [],
+    ...getSearchRecordCoordinates(record),
+    tags: readDiscoveryTagSlugs(record.classificationTags)
+  };
+}
+
 export async function searchPublicEventMarkers(
   options: PublicEventSearchOptions = {},
   readInventory?: () => Promise<PublicMarkerInventory | null>
@@ -549,7 +652,8 @@ async function resolvePublicSearchContext(options: PublicEventSearchOptions): Pr
   // A canonical city's centre is authoritative; an arbitrary point must not replace missing city data.
   const centre = city ?? options.location;
   const origin = hasLocationCoordinates(centre) ? { latitude: centre.latitude, longitude: centre.longitude } : undefined;
-  const radiusRequested = options.radiusKm != null;
+  const cityWithoutCoordinates = Boolean(options.fallbackToCityOnly && city && !origin && Number.isFinite(options.radiusKm));
+  const radiusRequested = options.radiusKm != null && !cityWithoutCoordinates;
   if (radiusRequested && (!origin || !Number.isFinite(options.radiusKm))) {
     throw new PublicSearchInputError("Nie można wyznaczyć promienia: brak poprawnych współrzędnych miejsca.");
   }
@@ -578,6 +682,12 @@ function buildPublicSearchQuery(context: PublicSearchContext, select: string) {
   if (context.dateRange.dateTo) query = query.lt("start_at", context.dateRange.dateTo);
   if (context.categoryId) query = query.eq("category_id", context.categoryId);
   if (context.cityId) query = query.eq("location.city_id", context.cityId);
+  if (context.options.voivodeship?.length) {
+    query = query.eq("location.city.is_active", true).or(
+      context.options.voivodeship.map((name) => `voivodeship.ilike.${name}`).join(","),
+      { referencedTable: "location.city" },
+    );
+  }
   for (const term of publicEventSearchTerms(context.options.query)) {
     // Terms contain only letters and digits, so PostgREST delimiters and LIKE wildcards cannot enter the expression.
     query = term.slug
@@ -597,7 +707,7 @@ function buildPublicSearchQuery(context: PublicSearchContext, select: string) {
 
 type PublicRowsResponse<T> = {
   data: T[] | null;
-  error: { message: string } | null;
+  error: { message: string; code?: string } | null;
   count: number | null;
 };
 
@@ -609,7 +719,7 @@ async function readAllPublicRows<T extends { id: string }>(
   let expectedCount: number | undefined;
   while (true) {
     const { data, error, count } = await fetchPage(records.length, records.length + PUBLIC_EVENT_FETCH_BATCH_SIZE - 1);
-    if (error) throw new Error(`Nie udalo sie pobrac wydarzen: ${error.message}`);
+    if (error) throw new Error(`Nie udalo sie pobrac wydarzen: ${error.message}`, { cause: error });
     if (count == null || !Number.isSafeInteger(count) || count < 0) {
       throw new Error("Nie udało się potwierdzić pełnej liczby wydarzeń.");
     }
@@ -640,13 +750,18 @@ function getSearchRecordCoordinates(record: PublicSearchRecord) {
   return { latitude: record.location?.latitude ?? null, longitude: record.location?.longitude ?? null };
 }
 
-async function collectPublicSearchRecords(context: PublicSearchContext) {
-  const select = context.cityId || context.radiusKm != null ? PUBLIC_SEARCH_SELECT_WITH_INNER_LOCATION : PUBLIC_SEARCH_SELECT;
-  const records = await readAllPublicRows((from, to) => buildPublicSearchQuery(context, select)
-    .range(from, to).returns<PublicSearchRecord[]>());
+async function collectPublicSearchRecords<T extends PublicSearchRecord = PublicSearchRecord>(context: PublicSearchContext, extraSelect = "") {
+  const select = publicLocationSelect(context, PUBLIC_SEARCH_SELECT, PUBLIC_SEARCH_SELECT_WITH_INNER_LOCATION);
+  const records = await readAllPublicRows((from, to) => buildPublicSearchQuery(context, select + extraSelect)
+    .range(from, to).returns<T[]>());
   return context.radiusKm == null ? records : records.filter(record =>
     distanceBetweenCoordinates(context.origin, getSearchRecordCoordinates(record)) <= context.radiusKm!
   );
+}
+
+function publicLocationSelect(context: PublicSearchContext, select: string, innerLocationSelect: string) {
+  if (context.options.voivodeship?.length) return innerLocationSelect.replace("city:cities(", "city:cities!inner(");
+  return context.cityId || context.radiusKm != null ? innerLocationSelect : select;
 }
 
 export async function readPublicMarkerInventory(dateFrom: string): Promise<PublicMarkerInventory> {
@@ -664,7 +779,7 @@ async function filterPublicMarkerInventory(
   readInventory: () => Promise<PublicMarkerInventory | null>
 ) {
   const { options, dateRange, categoryId, cityId, origin, radiusKm } = context;
-  if (!dateRange.dateFrom || options.includeCancelled || options.featuredOnly) return null;
+  if (!dateRange.dateFrom || options.includeCancelled || options.featuredOnly || options.voivodeship?.length) return null;
 
   const from = toAppDate(dateRange.dateFrom);
   const to = dateRange.dateTo ? toAppDate(dateRange.dateTo) : null;
@@ -692,7 +807,7 @@ async function filterPublicMarkerInventory(
 async function readPublicSearchPage(context: PublicSearchContext, selectedRecords: PublicSearchRecord[]) {
   const selectedIds = selectedRecords.map(record => record.id);
   if (!selectedIds.length) return [];
-  const select = context.cityId || context.radiusKm != null ? EVENT_SELECT_WITH_INNER_LOCATION : EVENT_SELECT;
+  const select = publicLocationSelect(context, EVENT_SELECT, EVENT_SELECT_WITH_INNER_LOCATION);
   const records: SupabaseEventRecord[] = [];
   // Keep IN filters short enough for the PostgREST URL even for an internal large page request.
   for (let offset = 0; offset < selectedIds.length; offset += 100) {
@@ -1182,6 +1297,7 @@ export async function resolveCityLocation(citySlug: string): Promise<KnownLocati
         label: city.name,
         aliases: [city.slug],
         slug: city.slug,
+        voivodeship: city.voivodeship,
         ...getCityCoordinates(city)
       };
     }

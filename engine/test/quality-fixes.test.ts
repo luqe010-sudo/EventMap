@@ -1,11 +1,18 @@
+import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import type { Database } from "../../database.types.ts";
 import { upsertCandidate } from "../src/agents/ingest.ts";
+import type { Services } from "../src/agents/types.ts";
+import { loadConfig } from "../src/config.ts";
 import { writeDescriptions } from "../src/content.ts";
 import { openDb } from "../src/db.ts";
 import { mergeDailySeries } from "../src/extract/series.ts";
 import type { EventFacts } from "../src/facts.ts";
 import { assessQuality, classifyCategory, fallbackCategory } from "../src/quality.ts";
-import { getSource, registerSource } from "../src/sources.ts";
+import { claim, enqueue } from "../src/queue.ts";
+import { createRuntime } from "../src/runtime.ts";
+import { getSource, registerSource, updateSource } from "../src/sources.ts";
+import { insertEvent } from "../src/supabase.ts";
 
 const base: EventFacts = {
   externalId: "1", title: "Wystawa „Szopki krakowskie”", startAt: "2026-12-07T09:00:00.000Z", endAt: null, isAllDay: false,
@@ -83,6 +90,62 @@ describe("categories", () => {
   });
 });
 
+describe("discovery during ingestion", () => {
+  it("stores the automated score and observation time without setting manual verification", async () => {
+    const written: Record<string, unknown> = {};
+    const client = createClient<Database>("https://supabase.example", "fixture-key", {
+      auth: { persistSession: false },
+      global: { fetch: async (input, init) => {
+        const table = new URL(String(input)).pathname.split("/").at(-1);
+        if (table === "locations") return Response.json([{ id: "location", name: base.venueName, address: base.address }]);
+        if (table !== "events" && table !== "event_sources") throw new Error("unexpected table");
+        written[table] = JSON.parse(String(init?.body));
+        return Response.json({ id: table, updated_at: now.toISOString() });
+      } }
+    });
+    const result = await insertEvent(client, {
+      sourceId: 1, sourceName: "Fixture", cityId: "radom", cityName: "Radom", categoryId: "kultura", facts: base,
+      shortDescription: "Wystawa", description: "Wystawa", publish: false, checkedAt: now.toISOString(), confidenceScore: 0.85
+    });
+    expect(written.events).toMatchObject({ confidence_score: 0.85, is_verified: false, status: "pending_review" });
+    expect(written.event_sources).toMatchObject({ last_seen_at: now.toISOString(), source_type: "engine" });
+    expect(result.status).toBe("pending_review");
+  });
+
+  it("records supported intents in the quality job and simulates updates without a write key", async () => {
+    const db = openDb(":memory:");
+    try {
+      const { id: sourceId } = registerSource(db, { url: "https://resursa.example.pl", discoveredVia: "test" })!;
+      updateSource(db, sourceId, { status: "active" });
+      const { id } = upsertCandidate(db, getSource(db, sourceId)!, {
+        ...base, title: "Koncert dla dzieci w plenerze", keywords: ["Z psem"]
+      }, null, now);
+      db.prepare("UPDATE candidates SET city_id = ?, city_name = ?, status = 'geo_ok' WHERE id = ?").run("radom", "Radom", id);
+      const services: Services = {
+        publicDb: null, serviceDb: null, geocode: async () => null, notify: async () => undefined,
+        catalog: async () => ({ categories: new Map([["koncerty", "muzyka"], ["rodzinne", "rodzina"]]), cities: [], loadedAt: 0 })
+      };
+      const runtime = createRuntime(db, loadConfig({ ENGINE_PUBLISH_MODE: "dry_run" }), {
+        get: async () => { throw new Error("network disabled in tests"); }, robotsAllows: async () => true
+      }, services, { now: () => now });
+      const runJob = async (agent: string, type: string) => {
+        const jobId = enqueue(db, agent, type, { candidateId: id }, { runAfter: now });
+        await runtime.runJob(claim(db, [agent], "test", 1000, now)!);
+        return JSON.parse((db.prepare("SELECT result FROM jobs WHERE id = ?").get(jobId) as { result: string }).result);
+      };
+      expect(await runJob("quality", "quality.check")).toMatchObject({
+        category: "rodzinne",
+        discovery: { audiences: ["family", "children"], moods: ["music", "culture", "outdoor"], features: ["with-dog"] }
+      });
+      db.prepare("UPDATE candidates SET status = 'ready', supabase_event_id = ? WHERE id = ?").run("existing", id);
+      expect(await runJob("publisher", "publish.candidate")).toEqual({ dryRun: true, wouldUpdate: true });
+      expect(db.prepare("SELECT status FROM candidates WHERE id = ?").get(id)).toMatchObject({ status: "ready" });
+    } finally {
+      db.close();
+    }
+  });
+});
+
 describe("quality guards", () => {
   const blocking = (facts: Partial<EventFacts>) => assessQuality({ ...base, ...facts }, { cityId: "c", categorySlug: "kultura", now }).issues.filter(issue => issue.blocking).map(issue => issue.code);
   it("blocks closed events, announcements and venues abroad", () => {
@@ -157,5 +220,30 @@ describe("prices and tours found in the 300-limit run", () => {
   it("sends implausible prices to moderation and treats guided tours as culture", () => {
     expect(assessQuality({ ...base, priceType: "paid", priceMin: 14000, priceMax: 14000 }, { cityId: "c", categorySlug: "kultura", now }).score).toBeLessThan(0.85);
     expect(classifyCategory({ ...base, title: "Zwiedzanie Filharmonii w języku niemieckim" }, slugs)).toBe("kultura");
+  });
+});
+
+describe("raw item retention", () => {
+  it("keeps pages that are still waiting for extraction when a burst of detail pages arrives", async () => {
+    const { openDb: open } = await import("../src/db.ts");
+    const { storeRaw } = await import("../src/agents/ingest.ts");
+    const db = open(":memory:");
+    try {
+      const { id: sourceId } = registerSource(db, { url: "https://club.example.pl", discoveredVia: "test" })!;
+      updateSource(db, sourceId, { status: "active", integration_type: "jsonld" });
+      const page = (n: number) => `<script type="application/ld+json">{"@type":"Event","name":"Koncert ${n}","startDate":"2026-12-${10 + n}T19:00:00+01:00","location":{"@type":"Place","name":"Klub","address":"ul. Długa 1, 00-001 Warszawa"}}</script>`;
+      const ids = Array.from({ length: 8 }, (_, n) => storeRaw(db, sourceId, `https://club.example.pl/e/${n}`, "text/html", page(n)));
+      const services: Services = { publicDb: null, serviceDb: null, geocode: async () => null, notify: async () => undefined, catalog: async () => null };
+      const runtime = createRuntime(db, loadConfig({ ENGINE_ENV: "development" }), { get: async () => { throw new Error("network disabled"); }, robotsAllows: async () => true }, services, { now: () => now });
+      for (const rawItemId of ids) {
+        enqueue(db, "extraction", "extract.raw", { rawItemId, listing: false }, { runAfter: now });
+        await runtime.runJob(claim(db, ["extraction"], "test", 1000, now)!);
+      }
+      expect(db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'dead'").get()).toMatchObject({ n: 0 });
+      expect(db.prepare("SELECT COUNT(*) AS n FROM candidates WHERE source_id = ?").get(sourceId)).toMatchObject({ n: 8 });
+      expect(db.prepare("SELECT COUNT(*) AS n FROM raw_items WHERE source_id = ?").get(sourceId)).toMatchObject({ n: 5 });
+    } finally {
+      db.close();
+    }
   });
 });

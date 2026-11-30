@@ -1,10 +1,40 @@
 # Deployment
 
+## Manifest mobilny
+
+Produkcja korzysta z `dpl_AXG9S9WKrPRZ6jioGFaHU3qhAxyv` zbudowanego z commita `37ea2e8b8d6038aae9d8ae0c85da60826c6ef933` na gałęzi `codex/discovery-release-2026-11-28`. Poprzednie wydanie to `dpl_4mAroLXJChvPrRnzV4SpyHdTHEei`. Po publikacji potwierdzono manifest, przekierowanie `/wroclaw/w-weekend` i wspólny wariant kart na listach tematycznych i sezonowych.
+
+Po wdrożeniu sprawdź, czy `/manifest.webmanifest` zawiera `"display":"browser"`. Jeśli urządzenie nadal uruchamia wcześniej dodaną ikonę w osobnym oknie, sprawdź otwarcie strony bezpośrednio w przeglądarce. Przy ponownym dodawaniu skrótu w Safari wybierz otwieranie w przeglądarce.
+
+## Spójne obrysy po filtrowaniu — 2026-11-28
+
+- Domena `mapaimprez.pl` wskazuje wydanie `dpl_4mAroLXJChvPrRnzV4SpyHdTHEei`, zbudowane z lokalnego commita `ebd40863ebacbdd6be6e9c1236999eea61a88a92` na gałęzi `codex/discovery-release-2026-11-28`. Wydanie do ewentualnego wycofania to `dpl_bbduQvYR72Hfv3kcyuHn23vcRKcZ`.
+- Przeszło 694 testy i build Vercel. Na telefonie sprawdzono filtrowanie i przejście na stronę miasta, a na komputerze fokus sortowania. Po publikacji potwierdzono nowe style na domenie oraz działanie list, regulaminu i kreatora.
+
+## Odkrywanie wydarzeń na produkcji — 2026-11-28
+
+- MapaImprez.pl i `www.mapaimprez.pl` wskazują gotowe wydanie `dpl_bbduQvYR72Hfv3kcyuHn23vcRKcZ`. Domena `www` przekierowuje do głównej kodem 307 z zachowaniem ścieżki i parametrów. Poprzednie wdrożenie do ewentualnego wycofania to `dpl_FTouaw8DyXJN2SfRecuBirUjFnNs`. [Wydanie w Vercel](https://vercel.com/luqe010-1961s-projects/event-map/bbduQvYR72Hfv3kcyuHn23vcRKcZ).
+- Źródła wydania zapisano lokalnie w `3a4f56ba2c6571000fab59405fb23146e17cfa1d` na gałęzi `codex/discovery-release-2026-11-28`. Bazą był produkcyjny commit `3a5008d` ze zmianą wyglądu kart. Vercel zbudował 311 plików z eksportu commita. Wydanie aplikacji korzysta z istniejącej bazy i konfiguracji. Runtime Event Engine oraz GitHub pozostają osobnymi ścieżkami wdrożenia. [Procedura Vercel](https://vercel.com/docs/cli/deploy).
+- Przeszły 694 testy i TypeScript. Podgląd oraz domena produkcyjna przeszły po 17 prób HTTP i odbiór w Chromium na szerokości 390 px. W czasie odbioru mapa witryny tematów zwracała 28 adresów, a kreator zwracał osiem z dziesięciu dopasowanych bezpłatnych wydarzeń w promieniu 25 km od Wrocławia w bieżący weekend. [Kreator](https://mapaimprez.pl/co-dzis-robimy) · [Mapa witryny tematów](https://mapaimprez.pl/sitemap-odkrywaj.xml).
+
+## Publikacja wydarzeń zatrzymana — 28.11.2026
+
+Profil lokalnego pilota engine/deploy/env/local-pilot.env ma ENGINE_PUBLISH_MODE=off; Publisher jest również wstrzymany w trwałym stanie SQLite. Zachowaj oba ustawienia przy uruchamianiu lub aktualizacji pilota, dopóki właściciel wyraźnie nie zleci wznowienia. Harmonogram Codex eventmap-codzienne-uzupe-nianie-wydarze jest PAUSED. Ta zmiana operacyjna została wykonana lokalnie.
+
+## Odkrywanie wydarzeń — 2026-11-27
+
+- Frontend używa obecnej publicznej konfiguracji Supabase. Zmiana nie wymaga migracji, nowych sekretów ani klucza do modelu AI. Zbuduj aplikację w trybie izolowanym tak jak w `checks.yml`.
+- Na podglądzie sprawdź HTML tematu miejskiego, temat bez wyników, mapę witryny i kreator na telefonie. Użyj anonimowej sesji w docelowej konfiguracji, aby potwierdzić aktualne uprawnienia odczytu publicznych wydarzeń, źródeł i tagów. Sprawdź opóźnienie oraz ruch odczytu w Vercel i Supabase przy rzeczywistej wielkości katalogu.
+- Frontend i Event Engine wdraża się osobno. Moduł klasyfikacji współdzielony z frontendem jest pakowany wraz z kodem Engine. [Runbook Engine](event-engine/RUNBOOK.md).
+- Po udostępnieniu stron można obserwować ruch i konwersje w dotychczasowej usłudze GA4 oraz filtrować raport Search Console według URL-i intencji. [Analityka odkrywania](discovery.md) · [Raport Search Console](search-console.md).
+
 ## Event Engine — 2026-11-26 (przygotowane, niewdrożone)
 
 - Nowe opcjonalne zmienne Vercel (serwerowe, nie `NEXT_PUBLIC_*`): `ENGINE_CONTROL_URL`, `ENGINE_CONTROL_TOKEN`. Bez nich `/admin/engine` pokazuje instrukcję, reszta aplikacji działa bez zmian.
 - Silnik wdraża się osobno na VPS: `engine/deploy/bootstrap-vps.sh`, potem `engine/deploy/update.sh` (build z tagiem commita, test dymny, healthcheck, automatyczny rollback). Klucz serwisowy Supabase tylko w `engine/deploy/secrets/publisher.env` na VPS. Instrukcja: [event-engine/RUNBOOK.md](event-engine/RUNBOOK.md).
 - `npm run typecheck` sprawdza też `engine/tsconfig.json`; testy silnika są w `engine/test` (vitest).
+- Moduł AI silnika (2026-11-27): zmienne `ENGINE_AI_*` tylko w env silnika (nie w Vercel). `ENGINE_AI_PROVIDER=codex` działa wyłącznie na maszynie z zalogowanym Codex CLI (lokalny pilotaż); obraz Docker go nie zawiera, więc na VPS zostaje `off`. Szczegóły: [event-engine/ai-module.md](event-engine/ai-module.md).
+- Lokalny pilotaż silnika (2026-11-28): autostart po zalogowaniu przez zadanie Windows „MapaImprez Event Engine” (`engine/deploy/windows/`), limit `ENGINE_PUBLISH_DAILY_CAP=1000`. Obsługa: [event-engine/RUNBOOK.md](event-engine/RUNBOOK.md) §11.
 
 ## Płatne polecanie z datą końca — 2026-11-23
 
