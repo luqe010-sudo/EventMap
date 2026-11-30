@@ -1,5 +1,9 @@
 # Regularne uzupełnianie katalogu wydarzeń
 
+## Zatrzymanie na polecenie właściciela — 28.11.2026
+
+Właściciel odwołał zgodę na dalszą automatyczną publikację: „Nie publikuj więcej automatycznie”. Harmonogram Codex eventmap-codzienne-uzupe-nianie-wydarze ma status PAUSED. Publisher Event Engine jest trwale wstrzymany w lokalnej bazie, a profil pilota ma ENGINE_PUBLISH_MODE=off. Wcześniejsze instrukcje codziennego zapisu i publikacji są nieaktywne do nowego wyraźnego polecenia właściciela. Przerwany research z 27.11 nie został w tym czacie zaimportowany ani opublikowany.
+
 ## Stan mediów produkcyjnych — 1.11.2026
 
 Właściciel wyraźnie zatwierdził przesłanie przygotowanego kodu i licencjonowanych zdjęć do istniejącego projektu Vercel `event-map` oraz publikację na `mapaimprez.pl`. Wdrożenie `dpl_5FdEtNHdYRV7e2WtEbc7kHg2wHUm` działa na domenie głównej i www. Potwierdzono okładki EventVisual, osiem lokalnych zdjęć z SHA-256, podpisy ilustracyjne, zachowanie całego plakatu oraz odbiór mobilny i desktopowy.

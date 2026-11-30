@@ -123,11 +123,6 @@
   text-decoration: none;
 }
 
-.seasonalEventList {
-  display: grid;
-  gap: 14px;
-}
-
 .seasonalTips,
 .seasonalRelated {
   max-width: 860px;

@@ -11,9 +11,10 @@ import { mergeDailySeries, unionSeries } from "../extract/series.ts";
 import { parseTribe } from "../extract/tribe.ts";
 import { type EventFacts, occurrenceFingerprint, sha256 } from "../facts.ts";
 import { FetchRefused } from "../net/fetcher.ts";
+import { looksLikeNetworkError, OFFLINE_RETRY_MS } from "../net/connectivity.ts";
 import { getSource, type SourceRow, updateSource } from "../sources.ts";
 import { bumpMetric, recall, remember, resolveIncidents } from "../store.ts";
-import { type AgentContext, type AgentDefinition, DAY, HOUR, PermanentError } from "./types.ts";
+import { type AgentContext, type AgentDefinition, DAY, DeferError, HOUR, PermanentError } from "./types.ts";
 
 const MAX_DETAIL_PAGES_PER_CRAWL = 30;
 const RAW_BODY_LIMIT = 2_000_000;
@@ -49,7 +50,7 @@ export function extractFromBody(integration: string, body: string, url: string, 
   return { events: future(result.events), detailLinks: result.events.length ? [] : eventDetailLinks(body, url), skipped: result.skipped };
 }
 
-function storeRaw(db: Db, sourceId: number, url: string, contentType: string | null, body: string): number {
+export function storeRaw(db: Db, sourceId: number, url: string, contentType: string | null, body: string): number {
   const result = db.prepare("INSERT INTO raw_items (source_id, url, content_type, content_hash, bytes, body, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
     .run(sourceId, url, contentType, sha256(body), Buffer.byteLength(body), body.slice(0, RAW_BODY_LIMIT), nowIso());
   return Number(result.lastInsertRowid);
@@ -185,6 +186,9 @@ export const crawlerAgent: AgentDefinition = {
         return { rawItemId: rawId, bytes: response.bytes };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
+        if (!(error instanceof FetchRefused) && looksLikeNetworkError(message) && ctx.services.networkUp && !(await ctx.services.networkUp())) {
+          throw new DeferError(`Brak internetu na komputerze silnika (${message}); źródło bez kary.`, OFFLINE_RETRY_MS);
+        }
         const failures = source.consecutive_failures + 1;
         updateSource(ctx.db, source.id, {
           last_crawl_at: started.toISOString(), consecutive_failures: failures, last_error: message.slice(0, 500),
@@ -231,6 +235,12 @@ export const extractionAgent: AgentDefinition = {
       if (!raw) throw new PermanentError("Brak surowego rekordu.");
       const source = getSource(ctx.db, raw.source_id);
       if (!source) throw new PermanentError("Źródło nie istnieje.");
+      if (source.integration_type === "ai_html") {
+        // Plain-HTML source read by the AI module (only when the owner enabled that task).
+        ctx.db.prepare("UPDATE raw_items SET status = 'processed' WHERE id = ?").run(raw.id);
+        ctx.enqueue("ai.extract_page", { rawItemId: raw.id }, { dedupeKey: `ai:page:${source.id}`, priority: 65 });
+        return { ai: true };
+      }
       const extraction = extractFromBody(job.payload.listing ? source.integration_type : "jsonld", raw.body, raw.url, quirksFor(ctx.db, source.domain), ctx.now());
       let fresh = 0;
       let changed = 0;
@@ -258,8 +268,9 @@ export const extractionAgent: AgentDefinition = {
       } else if (fresh) {
         ctx.db.prepare("UPDATE sources SET events_found_total = events_found_total + ? WHERE id = ?").run(fresh, source.id);
       }
-      // Keep only the last 5 raw items per source as diagnostic fixtures.
-      ctx.db.prepare("DELETE FROM raw_items WHERE source_id = ? AND id NOT IN (SELECT id FROM raw_items WHERE source_id = ? ORDER BY id DESC LIMIT 5)").run(source.id, source.id);
+      // Keep only the last 5 raw items per source as diagnostic fixtures; never drop one still waiting for extraction.
+      ctx.db.prepare("DELETE FROM raw_items WHERE source_id = ? AND (status = 'processed' OR fetched_at < ?) AND id NOT IN (SELECT id FROM raw_items WHERE source_id = ? ORDER BY id DESC LIMIT 5)")
+        .run(source.id, new Date(ctx.now().getTime() - 2 * DAY).toISOString(), source.id);
       bumpMetric(ctx.db, "events_extracted", fresh);
       bumpMetric(ctx.db, "events_changed", changed - fresh);
       return { events: extraction.events.length, fresh, changed, detailLinks: extraction.detailLinks.length };

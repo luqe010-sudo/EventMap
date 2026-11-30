@@ -3,6 +3,7 @@
 // records heartbeats. All state is in SQLite, so a restart resumes where it stopped.
 
 import { randomUUID } from "node:crypto";
+import { aiAgent } from "./agents/ai.ts";
 import { contentAgent, geoAgent, publisherAgent, qualityAgent } from "./agents/pipeline.ts";
 import { discoveryAgent } from "./agents/discovery.ts";
 import { crawlerAgent, extractionAgent, integrationAgent } from "./agents/ingest.ts";
@@ -11,13 +12,14 @@ import { financeAgent, growthAgent, maintenanceAgent, supervisorAgent } from "./
 import { type AgentContext, type AgentDefinition, DeferError, PermanentError, type Services } from "./agents/types.ts";
 import { type EngineConfig, roleRunsAgent } from "./config.ts";
 import { type Db, nowIso } from "./db.ts";
+import { looksLikeNetworkError, OFFLINE_RETRY_MS } from "./net/connectivity.ts";
 import type { Fetcher } from "./net/fetcher.ts";
 import { claim, complete, defer, enqueue, extendLease, fail, type Job, requeueExpired } from "./queue.ts";
 import { ensureAgent, heartbeat, isAgentPaused, killState, log, recordAgentRun } from "./store.ts";
 
 export const AGENTS: AgentDefinition[] = [
   supervisorAgent, discoveryAgent, legalAgent, integrationAgent, crawlerAgent, extractionAgent,
-  geoAgent, qualityAgent, contentAgent, publisherAgent, maintenanceAgent, growthAgent, financeAgent
+  geoAgent, qualityAgent, contentAgent, publisherAgent, maintenanceAgent, growthAgent, financeAgent, aiAgent
 ];
 
 export function agentForJob(type: string): AgentDefinition | null {
@@ -35,6 +37,9 @@ export function registerAgents(db: Db): void {
 }
 
 export type Runtime = { tick(): Promise<void>; start(): void; stop(): Promise<void>; runJob(job: Job): Promise<void>; idle(): Promise<void> };
+
+const WAKE_GAP_MS = 2 * 60_000;
+const WAKE_HOLD_MS = 60_000;
 
 export function createRuntime(db: Db, config: EngineConfig, fetcher: Fetcher, services: Services, options: { now?: () => Date } = {}): Runtime {
   const now = options.now ?? (() => new Date());
@@ -83,7 +88,13 @@ export function createRuntime(db: Db, config: EngineConfig, fetcher: Fetcher, se
       recordAgentRun(db, agent.name, true);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      if (error instanceof DeferError) {
+      const offline = !(error instanceof DeferError) && !(error instanceof PermanentError) && looksLikeNetworkError(message)
+        && services.networkUp !== undefined && !(await services.networkUp());
+      if (offline) {
+        // This computer is offline (e.g. just woke from sleep): retry later without using up an attempt.
+        defer(db, job.id, OFFLINE_RETRY_MS, `Brak internetu: ${message}`);
+        recordAgentRun(db, agent.name, true);
+      } else if (error instanceof DeferError) {
         defer(db, job.id, error.delayMs, message);
         recordAgentRun(db, agent.name, true);
         log(db, "info", agent.name, `Odłożono ${job.type}: ${message}`);
@@ -122,7 +133,19 @@ export function createRuntime(db: Db, config: EngineConfig, fetcher: Fetcher, se
     async idle() { while (running.size) await Promise.allSettled([...running]); },
     start() {
       log(db, "info", "supervisor", `Start ${workerId} (rola ${config.role}, agenci: ${mine.map(agent => agent.name).join(", ")})`);
-      timer = setInterval(() => { tick().catch(error => log(db, "error", "supervisor", `tick: ${error instanceof Error ? error.message : String(error)}`)); }, 1000);
+      let lastBeat = Date.now();
+      let holdUntil = 0;
+      timer = setInterval(() => {
+        const current = Date.now();
+        // A long gap between one-second beats means the computer slept; Wi-Fi and DNS need a moment.
+        if (current - lastBeat > WAKE_GAP_MS) {
+          holdUntil = current + WAKE_HOLD_MS;
+          log(db, "info", "supervisor", `Wznowienie po ${Math.round((current - lastBeat) / 60_000)} min przerwy (uśpienie komputera?) — start pracy za ${WAKE_HOLD_MS / 1000} s.`);
+        }
+        lastBeat = current;
+        if (current < holdUntil) return;
+        tick().catch(error => log(db, "error", "supervisor", `tick: ${error instanceof Error ? error.message : String(error)}`));
+      }, 1000);
     },
     async stop() {
       stopping = true;

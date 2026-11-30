@@ -1,34 +1,42 @@
 /* ===================================================
-   Design System Tokens — EventMap Discovery Theme
+   Global design tokens
    =================================================== */
 :root {
-  --bg: #faf9f7;
-  --bg-soft: #f3f1ed;
-  --bg-card: #ffffff;
-  --bg-card-hover: #fefefe;
-  --ink: #1a1a1a;
-  --ink-secondary: #6b7280;
-  --ink-muted: #9ca3af;
-  --border: rgba(0, 0, 0, 0.08);
-  --border-strong: rgba(0, 0, 0, 0.15);
-  --brand: #d95d39;
-  --brand-light: #fef2ee;
-  --brand-dark: #b83d1c;
-  --brand-gradient: linear-gradient(135deg, #d95d39 0%, #e88c52 100%);
-  --green: #16a34a;
-  --green-light: #dcfce7;
+  color-scheme: dark;
+  --bg: #0d121a;
+  --bg-soft: #11171e;
+  --bg-card: #131a20;
+  --bg-card-hover: #172028;
+  --dark-page: #0d121a;
+  --dark-hero-card: #151a21;
+  --dark-hero-tile: #13181f;
+  --dark-search: #11171e;
+  --dark-search-control: #11171d;
+  --dark-block: #131a20;
+  --dark-accent-dot: #fa5907;
+  --ink: #f4f7fb;
+  --ink-secondary: #c7d1df;
+  --ink-muted: #8e9cad;
+  --border: rgba(139, 159, 179, 0.24);
+  --border-strong: rgba(153, 173, 192, 0.34);
+  --brand: #fa5907;
+  --brand-light: rgba(250, 89, 7, 0.15);
+  --brand-dark: #ff7a45;
+  --brand-gradient: linear-gradient(135deg, #fa5907 0%, #f04418 100%);
+  --green: #68d16f;
+  --green-light: rgba(104, 209, 111, 0.15);
   --purple: #8b5cf6;
-  --shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
-  --shadow-md: 0 4px 12px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.04);
-  --shadow-lg: 0 12px 40px rgba(0,0,0,0.12), 0 4px 12px rgba(0,0,0,0.06);
-  --shadow-xl: 0 24px 60px rgba(0,0,0,0.15);
-  --radius-sm: 10px;
-  --radius-md: 16px;
-  --radius-lg: 24px;
-  --radius-xl: 32px;
+  --shadow-sm: 0 12px 34px rgba(0, 0, 0, 0.26);
+  --shadow-md: 0 18px 52px rgba(0, 0, 0, 0.32);
+  --shadow-lg: 0 26px 74px rgba(0, 0, 0, 0.42);
+  --shadow-xl: 0 34px 96px rgba(0, 0, 0, 0.54);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 18px;
   --font-title: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-body: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --max-width: 1400px;
+  --max-width: 1260px;
   --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -6878,63 +6886,13 @@ a.edSourceItem:hover .edSourceArrow {
 /* ===================================================
    EventMap 1:1 mockup pass
    =================================================== */
-:root {
-  --bg: #fcfbf8;
-  --bg-soft: #f7f3ee;
-  --bg-card: #fffefb;
-  --ink: #272322;
-  --ink-secondary: #6f6b67;
-  --ink-muted: #a29d98;
-  --border: rgba(63, 52, 45, 0.105);
-  --border-strong: rgba(63, 52, 45, 0.155);
-  --brand: #ee4b22;
-  --brand-dark: #c93614;
-  --brand-light: #fff1ec;
-  --green: #2ea043;
-  --shadow-sm: 0 3px 14px rgba(43, 35, 29, 0.055);
-  --shadow-md: 0 16px 38px rgba(43, 35, 29, 0.08);
-  --shadow-lg: 0 22px 58px rgba(43, 35, 29, 0.12);
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 18px;
-  --max-width: 1260px;
-}
-
 body {
-  background:
-    linear-gradient(180deg, #fffefd 0, #fcfbf8 48%, #fff 100%);
   font-size: 14px;
 }
 
 .mainContent {
   position: relative;
   overflow: hidden;
-}
-
-.mainContent::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 520px;
-  pointer-events: none;
-  background-image:
-    url("/background-mobile.webp"),
-    radial-gradient(circle at 20% 12%, rgba(238, 75, 34, 0.18), transparent 34%),
-    linear-gradient(180deg, rgba(255, 248, 241, 0.9), rgba(255, 255, 255, 0));
-  background-position: center top;
-  background-repeat: no-repeat;
-  background-size: cover;
-  filter: brightness(0.92) contrast(1.08) saturate(1.14);
-  opacity: 0.65;
-  mask-image: linear-gradient(180deg, #000 0%, #000 65%, transparent 100%);
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 65%, transparent 100%);
-}
-
-@media (min-width: 761px) {
-  .mainContent::before {
-    background-image: url("/background.png");
-  }
 }
 
 .homePage {
@@ -8606,16 +8564,6 @@ select {
     overflow-x: clip;
   }
 
-  .mainContent::before {
-    height: 430px;
-    background-position: center top;
-    background-size: cover;
-    filter: none;
-    opacity: 0.65;
-    mask-image: linear-gradient(180deg, #000 0%, #000 65%, transparent 100%);
-    -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 65%, transparent 100%);
-  }
-
   .navbar {
     padding: 0 18px;
   }
@@ -9262,103 +9210,9 @@ select {
 }
 
 /* ===================================================
-   Theme toggle
+   Dark surfaces and controls
    =================================================== */
-.themeToggle {
-  position: relative;
-  display: inline-grid;
-  width: 42px;
-  height: 42px;
-  min-height: 42px;
-  place-items: center;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg-card);
-  color: var(--ink);
-  box-shadow: none;
-  transition: transform var(--transition), border-color var(--transition), background var(--transition), color var(--transition), box-shadow var(--transition);
-}
-
-.themeToggle:hover {
-  transform: translateY(-1px);
-}
-
-.themeToggleIcon {
-  position: absolute;
-  transition: opacity 180ms ease, transform 180ms ease;
-}
-
-.themeToggleMoon {
-  opacity: 1;
-  transform: scale(1) rotate(0deg);
-}
-
-.themeToggleSun {
-  opacity: 0;
-  transform: scale(0.62) rotate(-40deg);
-}
-
-.navMobileThemeBtn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.92rem;
-  font-weight: 800;
-}
-
-@media (max-width: 1024px) {
-  .themeToggle {
-    display: none;
-  }
-}
-
-/* ===================================================
-   Dark mode
-   =================================================== */
-html[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0d121a;
-  --bg-soft: #11171e;
-  --bg-card: #131a20;
-  --bg-card-hover: #172028;
-  --dark-page: #0d121a;
-  --dark-hero-card: #151a21;
-  --dark-hero-tile: #13181f;
-  --dark-search: #11171e;
-  --dark-search-control: #11171d;
-  --dark-block: #131a20;
-  --dark-accent-dot: #fa5907;
-  --ink: #f4f7fb;
-  --ink-secondary: #c7d1df;
-  --ink-muted: #8e9cad;
-  --border: rgba(139, 159, 179, 0.24);
-  --border-strong: rgba(153, 173, 192, 0.34);
-  --brand: #fa5907;
-  --brand-light: rgba(250, 89, 7, 0.15);
-  --brand-dark: #ff7a45;
-  --brand-gradient: linear-gradient(135deg, #fa5907 0%, #f04418 100%);
-  --green: #68d16f;
-  --green-light: rgba(104, 209, 111, 0.15);
-  --shadow-sm: 0 12px 34px rgba(0, 0, 0, 0.26);
-  --shadow-md: 0 18px 52px rgba(0, 0, 0, 0.32);
-  --shadow-lg: 0 26px 74px rgba(0, 0, 0, 0.42);
-  --shadow-xl: 0 34px 96px rgba(0, 0, 0, 0.54);
-}
-
-html[data-theme="dark"],
-html[data-theme="dark"] body {
-  background: var(--dark-page);
-}
-
-html[data-theme="dark"] body {
+html:root body {
   color: var(--ink);
   background:
     radial-gradient(circle at 82% 34%, rgba(250, 89, 7, 0.08), transparent 30%),
@@ -9366,122 +9220,112 @@ html[data-theme="dark"] body {
     linear-gradient(180deg, var(--dark-page) 0%, #0d141d 46%, #0b1017 100%);
 }
 
-html[data-theme="dark"] .mainContent {
+html:root .mainContent {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.018) 0, transparent 110px),
     radial-gradient(circle at 50% 0%, rgba(116, 146, 178, 0.1), transparent 28%),
     linear-gradient(180deg, rgba(13, 18, 26, 0.78) 0%, rgba(13, 18, 26, 0.96) 48%, var(--dark-page) 100%);
 }
 
-html[data-theme="dark"] .mainContent::before {
-  background-image:
-    linear-gradient(180deg, rgba(13, 18, 26, 0.52) 0%, rgba(13, 18, 26, 0.38) 52%, rgba(13, 18, 26, 0) 100%),
-    url("/backround_dark.png");
-  filter: none;
-  opacity: 0.72;
-  mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 100%);
-}
-
-html[data-theme="dark"] .navbar {
+html:root .navbar {
   background: rgba(6, 10, 15, 0.95);
   border-bottom-color: rgba(139, 159, 179, 0.16);
   box-shadow: 0 14px 38px rgba(0, 0, 0, 0.24);
 }
 
-html[data-theme="dark"] .navLogo,
-html[data-theme="dark"] .footerLogo,
-html[data-theme="dark"] .navLink:hover,
-html[data-theme="dark"] .navLink.navLinkActive,
-html[data-theme="dark"] .heroTitle,
-html[data-theme="dark"] .featuredTitle,
-html[data-theme="dark"] .mainEventsHeader h2,
-html[data-theme="dark"] .sidebarSectionHeader h3,
-html[data-theme="dark"] .citySecHeader h2,
-html[data-theme="dark"] .internalLinksSec h3,
-html[data-theme="dark"] .seoTextCard h2,
-html[data-theme="dark"] .managementSubsection h2,
-html[data-theme="dark"] .eventCardHTitle,
-html[data-theme="dark"] .featuredCardTitle,
-html[data-theme="dark"] .sidebarUpcomingTitle,
-html[data-theme="dark"] .edHeroInfo h1,
-html[data-theme="dark"] .edDescSection h2,
-html[data-theme="dark"] .edMapSection h2,
-html[data-theme="dark"] .edOrgSection h2,
-html[data-theme="dark"] .edSourcesSection h2,
-html[data-theme="dark"] .edRelatedSection h2,
-html[data-theme="dark"] .edMoreLinksSection h2 {
+html:root .navLogo,
+html:root .footerLogo,
+html:root .navLink:hover,
+html:root .navLink.navLinkActive,
+html:root .heroTitle,
+html:root .featuredTitle,
+html:root .mainEventsHeader h2,
+html:root .sidebarSectionHeader h3,
+html:root .citySecHeader h2,
+html:root .internalLinksSec h3,
+html:root .seoTextCard h2,
+html:root .managementSubsection h2,
+html:root .eventCardHTitle,
+html:root .featuredCardTitle,
+html:root .sidebarUpcomingTitle,
+html:root .edHeroInfo h1,
+html:root .edDescSection h2,
+html:root .edMapSection h2,
+html:root .edOrgSection h2,
+html:root .edSourcesSection h2,
+html:root .edRelatedSection h2,
+html:root .edMoreLinksSection h2 {
   color: var(--ink);
 }
 
-html[data-theme="dark"] .heroTitle {
+html:root .heroTitle {
   text-shadow: 0 12px 36px rgba(0, 0, 0, 0.36);
 }
 
-html[data-theme="dark"] .heroTitleAccent {
+html:root .heroTitleAccent {
   background: none;
   color: var(--dark-accent-dot);
   -webkit-text-fill-color: var(--dark-accent-dot);
 }
 
-html[data-theme="dark"] .navLink,
-html[data-theme="dark"] .heroSubtitle,
-html[data-theme="dark"] .featuredSubtitle,
-html[data-theme="dark"] .citySecHeader p,
-html[data-theme="dark"] .seoTextCard,
-html[data-theme="dark"] .eventCardHDesc,
-html[data-theme="dark"] .eventCardHLocation,
-html[data-theme="dark"] .eventCardHDate,
-html[data-theme="dark"] .featuredCardInfo,
-html[data-theme="dark"] .sidebarUpcomingMeta,
-html[data-theme="dark"] .sidebarNotifContent p,
-html[data-theme="dark"] .footerColumn a,
-html[data-theme="dark"] .footerBrand p,
-html[data-theme="dark"] .footerNewsletter p,
-html[data-theme="dark"] .footerBottom,
-html[data-theme="dark"] .edInfoSub,
-html[data-theme="dark"] .edSourceText small,
-html[data-theme="dark"] .edRelatedCardDate,
-html[data-theme="dark"] .edRelatedCardLocation,
-html[data-theme="dark"] .panelMutedText,
-html[data-theme="dark"] .formHint,
-html[data-theme="dark"] .tableSubtext,
-html[data-theme="dark"] .qualityChecklist p {
+html:root .navLink,
+html:root .heroSubtitle,
+html:root .featuredSubtitle,
+html:root .citySecHeader p,
+html:root .seoTextCard,
+html:root .eventCardHDesc,
+html:root .eventCardHLocation,
+html:root .eventCardHDate,
+html:root .featuredCardInfo,
+html:root .sidebarUpcomingMeta,
+html:root .sidebarNotifContent p,
+html:root .footerColumn a,
+html:root .footerBrand p,
+html:root .footerNewsletter p,
+html:root .footerBottom,
+html:root .edInfoSub,
+html:root .edSourceText small,
+html:root .edRelatedCardDate,
+html:root .edRelatedCardLocation,
+html:root .panelMutedText,
+html:root .formHint,
+html:root .tableSubtext,
+html:root .qualityChecklist p {
   color: var(--ink-secondary);
 }
 
-html[data-theme="dark"] .searchRadiusLabels,
-html[data-theme="dark"] .searchPriceLabels,
-html[data-theme="dark"] .searchActiveFiltersEmpty,
-html[data-theme="dark"] .mainEventsCount,
-html[data-theme="dark"] .breadcrumbs,
-html[data-theme="dark"] .emptyState,
-html[data-theme="dark"] .accountEmptyState {
+html:root .searchRadiusLabels,
+html:root .searchPriceLabels,
+html:root .searchActiveFiltersEmpty,
+html:root .mainEventsCount,
+html:root .breadcrumbs,
+html:root .emptyState,
+html:root .accountEmptyState {
   color: var(--ink-muted);
 }
 
-html[data-theme="dark"] .heroRight .heroCard,
-html[data-theme="dark"] .searchPanel,
-html[data-theme="dark"] .featuredMapCard,
-html[data-theme="dark"] .sidebar,
-html[data-theme="dark"] .eventsList,
-html[data-theme="dark"] .valueGrid,
-html[data-theme="dark"] .seoTextCard,
-html[data-theme="dark"] .internalLinkCard,
-html[data-theme="dark"] .cityTileCard,
-html[data-theme="dark"] .accountOverviewGrid > section,
-html[data-theme="dark"] .accountSavedSection,
-html[data-theme="dark"] .accountSummaryPanel,
-html[data-theme="dark"] .accountSavedCard,
-html[data-theme="dark"] .loginPanel,
-html[data-theme="dark"] .managementPanel,
-html[data-theme="dark"] .managementStat,
-html[data-theme="dark"] .qualityChecklist,
-html[data-theme="dark"] .cookieBanner,
-html[data-theme="dark"] .edContentCard,
-html[data-theme="dark"] .edOrganizerCard,
-html[data-theme="dark"] .edSourcesCard,
-html[data-theme="dark"] .edRelatedCard {
+html:root .heroRight .heroCard,
+html:root .searchPanel,
+html:root .featuredMapCard,
+html:root .sidebar,
+html:root .eventsList,
+html:root .valueGrid,
+html:root .seoTextCard,
+html:root .internalLinkCard,
+html:root .cityTileCard,
+html:root .accountOverviewGrid > section,
+html:root .accountSavedSection,
+html:root .accountSummaryPanel,
+html:root .accountSavedCard,
+html:root .loginPanel,
+html:root .managementPanel,
+html:root .managementStat,
+html:root .qualityChecklist,
+html:root .cookieBanner,
+html:root .edContentCard,
+html:root .edOrganizerCard,
+html:root .edSourcesCard,
+html:root .edRelatedCard {
   border-color: var(--border);
   background: var(--dark-block);
   box-shadow:
@@ -9489,269 +9333,249 @@ html[data-theme="dark"] .edRelatedCard {
     inset 0 1px 0 rgba(255, 255, 255, 0.026);
 }
 
-html[data-theme="dark"] .searchPanel {
+html:root .searchPanel {
   background: var(--dark-search);
 }
 
-html[data-theme="dark"] .heroRight .heroCard {
+html:root .heroRight .heroCard {
   background: var(--dark-hero-card);
 }
 
-html[data-theme="dark"] .featuredMapCard,
-html[data-theme="dark"] .sidebar {
+html:root .featuredMapCard,
+html:root .sidebar {
   background: var(--dark-block);
 }
 
-html[data-theme="dark"] .featuredCard,
-html[data-theme="dark"] .eventCardH,
-html[data-theme="dark"] .sidebarNotifContent,
-html[data-theme="dark"] .accountSavedCard,
-html[data-theme="dark"] .cityTileCard,
-html[data-theme="dark"] .internalLinkCard {
+html:root .featuredCard,
+html:root .eventCardH,
+html:root .sidebarNotifContent,
+html:root .accountSavedCard,
+html:root .cityTileCard,
+html:root .internalLinkCard {
   border-color: rgba(139, 159, 179, 0.2);
   background: var(--dark-block);
   color: var(--ink);
 }
 
-html[data-theme="dark"] .featuredCard:hover,
-html[data-theme="dark"] .eventCardH:hover,
-html[data-theme="dark"] .accountSavedCard:hover,
-html[data-theme="dark"] .cityTileCard:hover,
-html[data-theme="dark"] .internalLinkCard:hover {
+html:root .featuredCard:hover,
+html:root .eventCardH:hover,
+html:root .accountSavedCard:hover,
+html:root .cityTileCard:hover,
+html:root .internalLinkCard:hover {
   background: #172028;
 }
 
-html[data-theme="dark"] .heroQuickTile,
-html[data-theme="dark"] .autocompleteContainer,
-html[data-theme="dark"] .searchCapsule,
-html[data-theme="dark"] .catPill,
-html[data-theme="dark"] .searchActiveFiltersBox,
-html[data-theme="dark"] .searchActiveFilterChip,
-html[data-theme="dark"] .featuredSeeAll,
-html[data-theme="dark"] .sidebarCategoryChip,
-html[data-theme="dark"] .sidebarUpcomingDate,
-html[data-theme="dark"] .footerNewsletterInput,
-html[data-theme="dark"] .navProfileTrigger,
-html[data-theme="dark"] .navLoginBtn,
-html[data-theme="dark"] .themeToggle,
-html[data-theme="dark"] .navMobileThemeBtn,
-html[data-theme="dark"] .managementForm input,
-html[data-theme="dark"] .managementForm select,
-html[data-theme="dark"] .managementForm textarea,
-html[data-theme="dark"] .adminFiltersGrid input,
-html[data-theme="dark"] .adminFiltersGrid select,
-html[data-theme="dark"] .tableActions button,
-html[data-theme="dark"] .tableActions a,
-html[data-theme="dark"] .iconSelectTrigger,
-html[data-theme="dark"] .iconSelectDropdown {
+html:root .heroQuickTile,
+html:root .autocompleteContainer,
+html:root .searchCapsule,
+html:root .catPill,
+html:root .searchActiveFiltersBox,
+html:root .searchActiveFilterChip,
+html:root .featuredSeeAll,
+html:root .sidebarCategoryChip,
+html:root .sidebarUpcomingDate,
+html:root .footerNewsletterInput,
+html:root .navProfileTrigger,
+html:root .navLoginBtn,
+html:root .managementForm input,
+html:root .managementForm select,
+html:root .managementForm textarea,
+html:root .adminFiltersGrid input,
+html:root .adminFiltersGrid select,
+html:root .tableActions button,
+html:root .tableActions a,
+html:root .iconSelectTrigger,
+html:root .iconSelectDropdown {
   border-color: rgba(139, 159, 179, 0.24) !important;
   background: var(--dark-search-control) !important;
   color: var(--ink) !important;
 }
 
-html[data-theme="dark"] .searchInlineInputLabel input {
+html:root .searchInlineInputLabel input {
   border-color: rgba(139, 159, 179, 0.24) !important;
   background: var(--dark-search-control) !important;
   color: var(--ink) !important;
 }
 
-html[data-theme="dark"] .heroQuickTile {
+html:root .heroQuickTile {
   background: var(--dark-hero-tile) !important;
 }
 
-html[data-theme="dark"] .heroQuickTile:hover,
-html[data-theme="dark"] .catPill:hover,
-html[data-theme="dark"] .featuredSeeAll:hover,
-html[data-theme="dark"] .navProfileTrigger:hover,
-html[data-theme="dark"] .navLoginBtn:hover,
-html[data-theme="dark"] .themeToggle:hover {
+html:root .heroQuickTile:hover,
+html:root .catPill:hover,
+html:root .featuredSeeAll:hover,
+html:root .navProfileTrigger:hover,
+html:root .navLoginBtn:hover {
   border-color: rgba(250, 89, 7, 0.48) !important;
   background: rgba(250, 89, 7, 0.1) !important;
 }
 
-html[data-theme="dark"] .capsuleItem,
-html[data-theme="dark"] .capsuleText {
+html:root .capsuleItem,
+html:root .capsuleText {
   color: #b9c4d2;
 }
 
-html[data-theme="dark"] .capsuleItemActive,
-html[data-theme="dark"] .capsuleTextActive,
-html[data-theme="dark"] .catPillActive,
-html[data-theme="dark"] .adminSectionTabActive {
+html:root .capsuleItemActive,
+html:root .capsuleTextActive,
+html:root .catPillActive,
+html:root .adminSectionTabActive {
   border-color: rgba(250, 89, 7, 0.48) !important;
   background: rgba(250, 89, 7, 0.16) !important;
   color: #ff7a45 !important;
   box-shadow: none;
 }
 
-html[data-theme="dark"] .searchSlider::-webkit-slider-thumb {
+html:root .searchSlider::-webkit-slider-thumb {
   border-color: var(--dark-page) !important;
   box-shadow: 0 0 0 3px rgba(250, 89, 7, 0.16) !important;
 }
 
-html[data-theme="dark"] .searchSlider::-moz-range-thumb {
+html:root .searchSlider::-moz-range-thumb {
   border-color: var(--dark-page) !important;
   box-shadow: 0 0 0 3px rgba(250, 89, 7, 0.16) !important;
 }
 
-html[data-theme="dark"] .searchLabel,
-html[data-theme="dark"] .searchInlineInputLabel,
-html[data-theme="dark"] .searchActiveFiltersLabel,
-html[data-theme="dark"] .heroCardTitle,
-html[data-theme="dark"] .heroQuickTileLabel,
-html[data-theme="dark"] .sidebarNotifContent h3,
-html[data-theme="dark"] .managementStat span,
-html[data-theme="dark"] .organizerEventList strong,
-html[data-theme="dark"] .organizerPlainList strong,
-html[data-theme="dark"] .managementForm label,
-html[data-theme="dark"] .managementFormLabel,
-html[data-theme="dark"] .adminFiltersGrid label,
-html[data-theme="dark"] .edInfoText strong,
-html[data-theme="dark"] .edSourceText strong,
-html[data-theme="dark"] .edOrgInfo strong,
-html[data-theme="dark"] .edRelatedCardBody h3 {
+html:root .searchLabel,
+html:root .searchInlineInputLabel,
+html:root .searchActiveFiltersLabel,
+html:root .heroCardTitle,
+html:root .heroQuickTileLabel,
+html:root .sidebarNotifContent h3,
+html:root .managementStat span,
+html:root .organizerEventList strong,
+html:root .organizerPlainList strong,
+html:root .managementForm label,
+html:root .managementFormLabel,
+html:root .adminFiltersGrid label,
+html:root .edInfoText strong,
+html:root .edSourceText strong,
+html:root .edOrgInfo strong,
+html:root .edRelatedCardBody h3 {
   color: var(--ink);
 }
 
-html[data-theme="dark"] .autocompleteContainer:focus-within,
-html[data-theme="dark"] .searchInlineInputLabel input:focus,
-html[data-theme="dark"] .managementForm input:focus,
-html[data-theme="dark"] .managementForm select:focus,
-html[data-theme="dark"] .managementForm textarea:focus {
+html:root .autocompleteContainer:focus-within,
+html:root .searchInlineInputLabel input:focus,
+html:root .managementForm input:focus,
+html:root .managementForm select:focus,
+html:root .managementForm textarea:focus {
   border-color: rgba(250, 89, 7, 0.7) !important;
   box-shadow: 0 0 0 3px rgba(250, 89, 7, 0.16) !important;
 }
 
-html[data-theme="dark"] .autocompleteDropdown,
-html[data-theme="dark"] .locationPickerSuggestions,
-html[data-theme="dark"] .navProfileDropdown,
-html[data-theme="dark"] .navMobileMenu {
+html:root .autocompleteDropdown,
+html:root .locationPickerSuggestions,
+html:root .navProfileDropdown,
+html:root .navMobileMenu {
   border-color: var(--border);
   background: rgba(17, 23, 30, 0.98);
   box-shadow: 0 22px 70px rgba(0, 0, 0, 0.52);
 }
 
-html[data-theme="dark"] .autocompleteItem,
-html[data-theme="dark"] .locationPickerSuggestionItem,
-html[data-theme="dark"] .iconOptionRow {
+html:root .autocompleteItem,
+html:root .locationPickerSuggestionItem,
+html:root .iconOptionRow {
   color: var(--ink);
 }
 
-html[data-theme="dark"] .autocompleteItem.highlighted,
-html[data-theme="dark"] .autocompleteItem:hover,
-html[data-theme="dark"] .locationPickerSuggestionItem:hover,
-html[data-theme="dark"] .iconOptionRow:hover,
-html[data-theme="dark"] .iconOptionRow.isSelected,
-html[data-theme="dark"] .navDropdownLogout:hover,
-html[data-theme="dark"] .navMobileLogoutBtn:hover {
+html:root .autocompleteItem.highlighted,
+html:root .autocompleteItem:hover,
+html:root .locationPickerSuggestionItem:hover,
+html:root .iconOptionRow:hover,
+html:root .iconOptionRow.isSelected,
+html:root .navDropdownLogout:hover,
+html:root .navMobileLogoutBtn:hover {
   background: rgba(250, 89, 7, 0.14);
   color: var(--brand-dark);
 }
 
-html[data-theme="dark"] .searchActiveFilters,
-html[data-theme="dark"] .eventCardH + .eventCardH,
-html[data-theme="dark"] .sidebarSection:not(:last-child),
-html[data-theme="dark"] .sidebarNotifSection,
-html[data-theme="dark"] .footerBottom,
-html[data-theme="dark"] .managementTable th,
-html[data-theme="dark"] .managementTable td,
-html[data-theme="dark"] .managementSubsection,
-html[data-theme="dark"] .organizerEventList li,
-html[data-theme="dark"] .organizerPlainList li,
-html[data-theme="dark"] .adminSectionNav,
-html[data-theme="dark"] .edInfoBarHeader,
-html[data-theme="dark"] .edInfoItem {
+html:root .searchActiveFilters,
+html:root .eventCardH + .eventCardH,
+html:root .sidebarSection:not(:last-child),
+html:root .sidebarNotifSection,
+html:root .footerBottom,
+html:root .managementTable th,
+html:root .managementTable td,
+html:root .managementSubsection,
+html:root .organizerEventList li,
+html:root .organizerPlainList li,
+html:root .adminSectionNav,
+html:root .edInfoBarHeader,
+html:root .edInfoItem {
   border-color: rgba(139, 159, 179, 0.18);
 }
 
-html[data-theme="dark"] .eventCardH > .eventCardHFav,
-html[data-theme="dark"] .featuredCardFav,
-html[data-theme="dark"] .mobileMapPreviewClose {
+html:root .eventCardH > .eventCardHFav,
+html:root .featuredCardFav,
+html:root .mobileMapPreviewClose {
   background: rgba(13, 18, 26, 0.78);
   color: var(--ink);
 }
 
-html[data-theme="dark"] .featuredCardFree,
-html[data-theme="dark"] .eventCardHPriceFree {
+html:root .featuredCardFree,
+html:root .eventCardHPriceFree {
   color: var(--green);
 }
 
-html[data-theme="dark"] .sidebarMapWrap,
-html[data-theme="dark"] .featuredMapWrap,
-html[data-theme="dark"] .locationPickerMap {
+html:root .sidebarMapWrap,
+html:root .featuredMapWrap,
+html:root .locationPickerMap {
   border-color: rgba(139, 159, 179, 0.24);
   background: var(--bg-soft);
 }
 
-html[data-theme="dark"] .sidebarMapPlaceholder {
+html:root .sidebarMapPlaceholder {
   color: var(--ink);
   background:
     linear-gradient(135deg, rgba(19, 26, 32, 0.94), rgba(17, 23, 30, 0.96)),
     radial-gradient(circle at 30% 24%, rgba(250, 89, 7, 0.16), transparent 32%);
 }
 
-html[data-theme="dark"] .valueIcon {
+html:root .valueIcon {
   background: rgba(250, 89, 7, 0.16);
   color: var(--brand-dark);
 }
 
-html[data-theme="dark"] .siteFooter {
+html:root .siteFooter {
   border-top-color: rgba(139, 159, 179, 0.16);
   background: rgba(13, 18, 26, 0.98);
   color: var(--ink-secondary);
 }
 
-html[data-theme="dark"] .footerNewsletter,
-html[data-theme="dark"] .emptyState,
-html[data-theme="dark"] .accountEmptyState,
-html[data-theme="dark"] .mobileMapPreview,
-html[data-theme="dark"] .mobileMapEmpty,
-html[data-theme="dark"] .mobileMapCount,
-html[data-theme="dark"] .schemaNotice {
+html:root .footerNewsletter,
+html:root .emptyState,
+html:root .accountEmptyState,
+html:root .mobileMapPreview,
+html:root .mobileMapEmpty,
+html:root .mobileMapCount,
+html:root .schemaNotice {
   border-color: var(--border);
   background: var(--dark-block);
   color: var(--ink-secondary);
 }
 
-html[data-theme="dark"] .mobileMapView,
-html[data-theme="dark"] .mobileEventView {
+html:root .mobileMapView,
+html:root .mobileEventView {
   background: var(--dark-page);
 }
 
-html[data-theme="dark"] .formError {
+html:root .formError {
   border-color: rgba(248, 113, 113, 0.35);
   background: rgba(127, 29, 29, 0.24);
   color: #fecaca;
 }
 
-html[data-theme="dark"] .successPill,
-html[data-theme="dark"] .statusPill,
-html[data-theme="dark"] .warningPill {
+html:root .successPill,
+html:root .statusPill,
+html:root .warningPill {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-html[data-theme="dark"] .themeToggleMoon {
-  opacity: 0;
-  transform: scale(0.62) rotate(40deg);
-}
-
-html[data-theme="dark"] .themeToggleSun {
-  opacity: 1;
-  transform: scale(1) rotate(0deg);
-}
-
 @media (max-width: 760px) {
-  html[data-theme="dark"] .mainContent::before {
-    background-image:
-      linear-gradient(180deg, rgba(13, 18, 26, 0.56) 0%, rgba(13, 18, 26, 0.4) 58%, rgba(13, 18, 26, 0) 100%),
-      url("/background-dark-mobile.webp");
-    opacity: 0.66;
-  }
-
-  html[data-theme="dark"] .searchSectionLoc,
-  html[data-theme="dark"] .searchSectionRadius,
-  html[data-theme="dark"] .searchSectionDate,
-  html[data-theme="dark"] .searchSectionPrice {
+  html:root .searchSectionLoc,
+  html:root .searchSectionRadius,
+  html:root .searchSectionDate,
+  html:root .searchSectionPrice {
     border-bottom-color: rgba(139, 159, 179, 0.18) !important;
   }
 }

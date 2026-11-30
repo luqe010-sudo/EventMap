@@ -63,6 +63,7 @@ export const supervisorAgent: AgentDefinition = {
         "",
         "## Wymaga uwagi",
         `- otwarte decyzje właściciela: ${decisions}`,
+        `- decyzje AI o źródłach: zatwierdzone ${m("ai_decisions_approved")}, odrzucone ${m("ai_decisions_rejected")}`,
         ...incidents.map(incident => `- [${incident.severity}] ${incident.kind}: ${incident.message}`),
         ...agents.filter(agent => agent.paused).map(agent => `- agent ${agent.name} wstrzymany: ${agent.paused_reason ?? ""}`)
       ].join("\n");
@@ -190,10 +191,12 @@ export const growthAgent: AgentDefinition = {
       const focus = gaps.filter(gap => gap.gap > 0).slice(0, 4).map(gap => gap.name);
       for (const region of focus) ctx.db.prepare("UPDATE sources SET priority = MIN(priority, 40) WHERE status = 'discovered' AND voivodeship = ?").run(region);
       remember(ctx.db, "growth", "focus_regions", { regions: focus, at: nowIso() });
-      // Missing cities are an owner action (cities are never created by the engine).
+      // Cities the engine could not verify itself (geo.verify_city) are an owner action; one open item at a time.
       const missing = Object.values(recall<Record<string, { name: string; voivodeship: string | null; count: number }>>(ctx.db, "geo", "missing_cities", {}))
         .filter(item => item.count >= 3).sort((a, b) => b.count - a.count).slice(0, 50);
-      if (missing.length) requestDecision(ctx.db, "missing_cities", "cities", warsawDay().slice(0, 7), `Brakujące miasta w tabeli cities (${missing.length})`, { cities: missing, hint: "Dodaj miasta w /admin/cities — silnik ich nie tworzy." });
+      const month = warsawDay().slice(0, 7);
+      ctx.db.prepare("UPDATE decisions SET status = 'expired', resolved_by = 'ops', resolution_note = 'Zastąpione listą z bieżącego miesiąca.', resolved_at = ? WHERE kind = 'missing_cities' AND status = 'open' AND subject_id <> ?").run(nowIso(), month);
+      if (missing.length) requestDecision(ctx.db, "missing_cities", "cities", month, `Brakujące miasta w tabeli cities (${missing.length})`, { cities: missing, hint: "Silnik dodaje sam tylko miasta potwierdzone w Nominatim; te dodaj w /admin/cities." });
       return { events: events.length, focus };
     }
   }

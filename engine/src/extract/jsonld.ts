@@ -1,7 +1,7 @@
 // schema.org Event extraction from JSON-LD embedded by organisers. Only factual
 // fields are read; `description` and `image` are deliberately ignored.
 
-import { type EventFacts, canonicalUrl, cleanText, parseFlexibleDate } from "../facts.ts";
+import { type EventFacts, canonicalUrl, cleanText, decodeEntities, parseFlexibleDate, warsawLocalToIso } from "../facts.ts";
 import { parseLocationString } from "./common.ts";
 
 export type DomainQuirks = {
@@ -9,7 +9,20 @@ export type DomainQuirks = {
   treatUtcAsLocal?: boolean;
   /** endDate is a template default, not a real end (e.g. TAURON Arena, ERGO ARENA). */
   ignoreEndDate?: boolean;
+  /**
+   * JSON-LD gives only the date, but the detail page states the start time next to this
+   * label, e.g. "Rozpoczęcie wydarzenia: 19:00" (Stodoła). Used only on single-event pages.
+   */
+  startTimeLabel?: string;
 };
+
+/** "<b>Label:</b> 19:00" → { hour: 19, minute: 0 }. Tags and whitespace between label and time are allowed. */
+export function labelledTime(html: string, label: string): { hour: number; minute: number } | null {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = String.raw`\s*:?\s*(?:<[^>]{0,200}>\s*){0,4}(?:godz\.?\s*)?([01]?\d|2[0-3])[:.]([0-5]\d)(?!\d)`;
+  const match = new RegExp(escaped + pattern, "i").exec(decodeEntities(html));
+  return match ? { hour: Number(match[1]), minute: Number(match[2]) } : null;
+}
 
 const EVENT_TYPES = new Set([
   "event", "musicevent", "theaterevent", "sportsevent", "festival", "exhibitionevent", "comedyevent", "childrensevent",
@@ -119,12 +132,19 @@ export function extractJsonLdEvents(html: string, pageUrl: string, quirks: Domai
   const events: EventFacts[] = [];
   let skipped = 0;
   const seen = new Set<string>();
-  for (const node of extractJsonLdBlocks(html).flatMap(block => flatten(block))) {
+  const eventNodes = extractJsonLdBlocks(html).flatMap(block => flatten(block)).filter(node => types(node).some(t => EVENT_TYPES.has(t)));
+  // A labelled start time can only belong to the page's one event.
+  const pageTime = quirks.startTimeLabel && eventNodes.length === 1 ? labelledTime(html, quirks.startTimeLabel) : null;
+  for (const node of eventNodes) {
     const nodeTypes = types(node);
-    if (!nodeTypes.some(t => EVENT_TYPES.has(t))) continue;
     const title = text(node.name, 300);
-    const start = parseFlexibleDate(applyQuirks(node.startDate, quirks));
-    if (!title || !start) { skipped += 1; continue; }
+    const dated = parseFlexibleDate(applyQuirks(node.startDate, quirks));
+    if (!title || !dated) { skipped += 1; continue; }
+    let start = dated;
+    const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(node.startDate ?? "").trim());
+    if (dated.allDay && pageTime && day) {
+      start = { iso: warsawLocalToIso(Number(day[1]), Number(day[2]), Number(day[3]), pageTime.hour, pageTime.minute), allDay: false };
+    }
     const place = placeFacts(node.location);
     const attendance = String(node.eventAttendanceMode ?? "");
     if (place.online || /OnlineEventAttendanceMode/i.test(attendance) || place.venueName === "__foreign__") { skipped += 1; continue; }
@@ -134,7 +154,8 @@ export function extractJsonLdEvents(html: string, pageUrl: string, quirks: Domai
     let url = pageUrl;
     try { const raw = text(node.url, 2000) ?? text(first(node.sameAs as string | string[] | undefined), 2000); if (raw) url = canonicalUrl(new URL(raw, pageUrl).toString()); } catch { /* keep page URL */ }
     const organizer = first(node.organizer as Node | Node[] | string | undefined);
-    const externalId = text(node["@id"], 500) ?? `${url}|${start.iso}`;
+    // Identity uses the date as published in JSON-LD, so adding a page time updates the record instead of duplicating it.
+    const externalId = text(node["@id"], 500) ?? `${url}|${dated.iso}`;
     if (seen.has(`${externalId}|${start.iso}`)) continue;
     seen.add(`${externalId}|${start.iso}`);
     const { online: _online, ...placeOnly } = place;

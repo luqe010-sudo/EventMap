@@ -115,8 +115,8 @@
 
 .promotionPriceMeta { color: var(--ink); font-weight: 600; }
 
-html[data-theme="dark"] .promotionTableNote,
-html[data-theme="dark"] .promotionPriceCard { color: var(--ink); }
+html:root .promotionTableNote,
+html:root .promotionPriceCard { color: var(--ink); }
 
 @media (max-width: 640px) {
   .promotionOffer { flex-direction: column; gap: 10px; }

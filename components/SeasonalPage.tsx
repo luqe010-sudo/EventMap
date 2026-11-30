@@ -119,8 +119,8 @@ export default async function SeasonalPage({ slug }: { slug: SeasonSlug }) {
             <h2 id={`${cityAnchor(group.citySlug)}-title`}>{season.cityHeading(formatInCity(group.city))}</h2>
             {group.citySlug ? <Link href={`/${group.citySlug}`}>Wszystkie imprezy {formatInCity(group.city)} →</Link> : null}
           </div>
-          <div className="seasonalEventList">
-            {group.events.map((event) => <EventCard key={event.id} event={event} distanceKm={Number.NaN} />)}
+          <div className="eventsList">
+            {group.events.map((event) => <EventCard key={event.id} event={event} distanceKm={Number.NaN} listing />)}
           </div>
         </section>
       ))}

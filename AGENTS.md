@@ -86,7 +86,7 @@ Najważniejsze relacje:
 
 ## Event Engine
 
-Autonomiczny system pozyskiwania wydarzeń (VPS, Docker, SQLite, 13 agentów) jest w `engine/`, panel w `/admin/engine`. Przed pracą przy nim przeczytaj `docs/event-engine/AGENTS.md` i `docs/event-engine/STATE.md`; po pracy zaktualizuj `STATE.md`.
+Autonomiczny system pozyskiwania wydarzeń (VPS, Docker, SQLite, 14 agentów, opcjonalny moduł AI na lokalnym Codex) jest w `engine/`, panel w `/admin/engine`. Przed pracą przy nim przeczytaj `docs/event-engine/AGENTS.md` i `docs/event-engine/STATE.md`; po pracy zaktualizuj `STATE.md`.
 
 ## Instrukcja dla kolejnych sesji AI
 

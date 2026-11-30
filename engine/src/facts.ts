@@ -27,7 +27,8 @@ export type EventFacts = {
   organizerName: string | null;
   /** Free-text keywords used only for category classification; never published. */
   keywords: string[];
-  method: "ics" | "jsonld" | "rss" | "json_api";
+  /** "ai_html": read by the AI module from plain page text, verified against it; never auto-published. */
+  method: "ics" | "jsonld" | "rss" | "json_api" | "ai_html";
 };
 
 export function normalizeText(value: unknown): string {

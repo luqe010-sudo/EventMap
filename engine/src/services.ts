@@ -2,12 +2,29 @@
 // notifications and the rate-limited, cached geocoder.
 
 import type { Services } from "./agents/types.ts";
+import { createAiProvider } from "./ai/provider.ts";
+import type { NominatimPlace } from "./cities.ts";
 import { recordCost } from "./budget.ts";
 import type { EngineConfig } from "./config.ts";
 import { type Db, nowIso } from "./db.ts";
+import { createConnectivityProbe } from "./net/connectivity.ts";
 import type { Fetcher } from "./net/fetcher.ts";
 import { log, recall, remember } from "./store.ts";
 import { type Catalog, loadCatalog, publicClient, serviceClient } from "./supabase.ts";
+
+/**
+ * Nominatim's structured search does not understand Polish street prefixes or flat numbers:
+ * "ul. Franciszkańska 18" fails, "Franciszkańska 18" works; "19/01" → "19".
+ */
+export function streetForGeocoding(street: string): string {
+  return street.trim()
+    .replace(/^(ul\.|ulica)\s*/i, "")
+    .replace(/^al\.\s*/i, "Aleja ")
+    .replace(/^pl\.\s*/i, "Plac ")
+    .replace(/^os\.\s*/i, "Osiedle ")
+    .replace(/(\d+[a-z]?)\s*\/\s*\d+[a-z]?(?![\p{L}\d])/iu, "$1")
+    .replace(/\s+/g, " ");
+}
 
 export function createServices(db: Db, config: EngineConfig, fetcher: Fetcher, options: { withServiceKey: boolean }): Services {
   const publicDb = publicClient(config);
@@ -43,7 +60,12 @@ export function createServices(db: Db, config: EngineConfig, fetcher: Fetcher, o
   async function geocode(query: { venue: string | null; street: string | null; city: string; postalCode: string | null }) {
     if (!config.nominatimUrl) return null;
     const attempts: Array<Record<string, string>> = [];
-    if (query.street) attempts.push({ street: query.street, city: query.city, ...(query.postalCode ? { postalcode: query.postalCode } : {}) });
+    if (query.street) {
+      const street = streetForGeocoding(query.street);
+      attempts.push({ street, city: query.city, ...(query.postalCode ? { postalcode: query.postalCode } : {}) });
+      // Some organisers give a wrong postal code; retry with street and city only.
+      if (query.postalCode) attempts.push({ street, city: query.city });
+    }
     if (query.venue) attempts.push({ q: `${query.venue}, ${query.city}` });
     for (const params of attempts) {
       const key = JSON.stringify(params).toLowerCase();
@@ -80,8 +102,8 @@ export function createServices(db: Db, config: EngineConfig, fetcher: Fetcher, o
   return {
     publicDb,
     serviceDb,
-    async catalog() {
-      if (catalog && Date.now() - catalog.loadedAt < 6 * 3600_000) return catalog;
+    async catalog(options = {}) {
+      if (!options.fresh && catalog && Date.now() - catalog.loadedAt < 6 * 3600_000) return catalog;
       const client = publicDb ?? serviceDb;
       if (!client) return null;
       catalogPromise ??= loadCatalog(client).then(result => { catalog = result; return result; })
@@ -90,6 +112,31 @@ export function createServices(db: Db, config: EngineConfig, fetcher: Fetcher, o
       return catalogPromise;
     },
     notify,
-    geocode
+    geocode,
+    ai: createAiProvider(config),
+    networkUp: createConnectivityProbe(config.supabaseUrl),
+    async lookupCity(name: string): Promise<NominatimPlace[]> {
+      if (!config.nominatimUrl) return [];
+      const key = `city:${name.toLowerCase()}`;
+      const cached = recall<NominatimPlace[] | null>(db, "city_lookup", key, null);
+      if (cached) return cached;
+      const run = geocodeChain.then(async () => {
+        const url = new URL("/search", config.nominatimUrl as string);
+        url.searchParams.set("city", name);
+        url.searchParams.set("countrycodes", "pl");
+        url.searchParams.set("addressdetails", "1");
+        url.searchParams.set("format", "jsonv2");
+        url.searchParams.set("limit", "10");
+        const response = await fetcher.get(url.toString(), { accept: "application/json", skipRobots: true });
+        await new Promise(done => setTimeout(done, config.nominatimMinIntervalMs));
+        if (!response.ok) throw new Error(`Nominatim HTTP ${response.status}`);
+        return JSON.parse(response.body) as NominatimPlace[];
+      });
+      geocodeChain = run.catch(() => undefined);
+      const results = await run;
+      recordCost(db, { agent: "geo", category: "geocode", provider: new URL(config.nominatimUrl).host, amountPln: 0, units: 1 });
+      remember(db, "city_lookup", key, results);
+      return results;
+    }
   };
 }

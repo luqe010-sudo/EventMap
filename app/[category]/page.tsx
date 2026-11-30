@@ -16,6 +16,7 @@ import {
 import { appendPublicFilters, toPluralCategorySlug, toPluralCategoryName, toSlug, formatInCity } from "@/lib/slugs";
 import { parsePublicFilterParams } from "@/lib/filters";
 import { normalizeCitySearchFilters } from "@/lib/public-search-params";
+import { cityDiscoveryLinks } from "@/lib/discovery-themes";
 
 type Params = { category: string };
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -183,6 +184,7 @@ export default async function CategoryPage({
           initialEvents={eventSearch.events}
           initialEventSearch={eventSearch}
           initialLocation={cityLocation}
+          discoveryLinks={cityDiscoveryLinks(normalizedCitySlug)}
           categoryOptions={categoryRows}
           initialFilters={initialFilters}
           activeCityLocations={activeCityLocations}

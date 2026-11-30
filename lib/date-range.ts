@@ -44,3 +44,15 @@ export function resolveDateRange(dateFilter: DateFilter, customDate: string, now
   }
   return { start: toAppDate(`${from}T00:00:00`), end: to ? toAppDate(`${to}T00:00:00`) : null };
 }
+
+/** Saturday and Sunday following the weekend shown by the standard date filter. */
+export function resolveNextWeekendRange(now = new Date()): { start: Date; end: Date } {
+  const weekend = resolveDateRange("weekend", "", now);
+  const currentStart = getDateKeyInAppTimeZone(weekend.start);
+  const sunday = new Date(`${currentStart}T00:00:00Z`).getUTCDay() === 0;
+  const start = addDaysToDateKey(currentStart, sunday ? 6 : 7);
+  return {
+    start: toAppDate(`${start}T00:00:00`),
+    end: toAppDate(`${addDaysToDateKey(start, 2)}T00:00:00`),
+  };
+}

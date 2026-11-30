@@ -1,5 +1,6 @@
 {
   "progresja.com": { "treatUtcAsLocal": true },
+  "stodola.pl": { "startTimeLabel": "Rozpoczęcie wydarzenia" },
   "tauronarenakrakow.pl": { "ignoreEndDate": true },
   "ergoarena.pl": { "ignoreEndDate": true }
 }

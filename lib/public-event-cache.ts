@@ -36,6 +36,7 @@ export function revalidatePublicEventCache(): void {
   revalidatePath("/sitemap.xml");
   revalidatePath("/sitemap-main.xml");
   revalidatePath("/sitemap-events.xml");
+  revalidatePath("/sitemap-odkrywaj.xml");
   revalidatePath("/sitemap-cities.xml");
   revalidatePath("/sitemap-category-cities.xml");
   revalidatePath("/sitemap-categories.xml");

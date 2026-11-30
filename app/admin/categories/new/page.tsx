@@ -1,5 +1,4 @@
 import Link from "next/link";
-import AdminSectionNav from "@/components/AdminSectionNav";
 import CategoryEditorForm from "@/components/CategoryEditorForm";
 import { adminCreateCategoryAction } from "@/lib/admin-categories";
 import { requireAdmin } from "@/lib/auth";
@@ -19,7 +18,6 @@ export default async function AdminNewCategoryPage() {
         <Link href="/admin/categories" className="secondaryButton">Wróć do listy</Link>
       </div>
 
-      <AdminSectionNav active="categories" />
 
       <section className="managementPanel">
         <CategoryEditorForm

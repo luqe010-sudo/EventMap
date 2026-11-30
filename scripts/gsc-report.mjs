@@ -14,6 +14,7 @@ const help = `npm run seo:gsc -- [opcje]
   --country POL|all      Kod kraju ISO alpha-3 (domyślnie POL) lub wszystkie kraje
   --end-date RRRR-MM-DD   Koniec ostatnich 28 dni, w strefie PT (domyślnie dziś minus 4 dni)
   --limit N             Maks. stron i zapytań w raporcie, 1–25000 (domyślnie 25)
+  --page-regex RE2      Ogranicz wszystkie dane do pełnych URL-i pasujących do wzorca
   --json                JSON na stdout (z npm uruchom przez npm run --silent seo:gsc)
   --help                Pomoc
 
@@ -45,6 +46,7 @@ function parseOptions() {
         country: { type: "string", default: "POL" },
         "end-date": { type: "string" },
         limit: { type: "string", default: "25" },
+        "page-regex": { type: "string" },
         json: { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
@@ -71,13 +73,17 @@ function validateOptions(options) {
   if (!/^\d+$/.test(options.limit) || limit < 1 || limit > 25000) {
     throw new ReportError("Opcja --limit wymaga liczby całkowitej od 1 do 25000.");
   }
+  const pageRegex = options["page-regex"];
+  if (pageRegex !== undefined && (!pageRegex.trim() || pageRegex.length > 4096)) {
+    throw new ReportError("Opcja --page-regex wymaga wzorca RE2 o długości do 4096 znaków.");
+  }
   const today = todayInPacificTime();
   const endDate = options["end-date"] ?? shiftDate(today, -4);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || !Number.isFinite(Date.parse(endDate))
     || shiftDate(endDate, 0) !== endDate || endDate >= today) {
     throw new ReportError("Opcja --end-date wymaga prawidłowej daty wcześniejszej niż dzisiaj (PT).");
   }
-  return { site, country: country === "ALL" ? null : country, limit, endDate };
+  return { site, country: country === "ALL" ? null : country, limit, endDate, pageRegex };
 }
 
 async function requestJson(url, operation, init) {
@@ -167,7 +173,7 @@ function metrics(row) {
   };
 }
 
-async function fetchReport({ site, country, limit, endDate }, token) {
+async function fetchReport({ site, country, limit, endDate, pageRegex }, token) {
   const headers = { Authorization: `Bearer ${token}` };
   const { siteEntry = [] } = await requestJson(sitesEndpoint, "Sprawdzenie dostępu do usługi", { headers });
   const permission = siteEntry.find(entry => entry.siteUrl === site)?.permissionLevel;
@@ -177,15 +183,16 @@ async function fetchReport({ site, country, limit, endDate }, token) {
 
   const current = { startDate: shiftDate(endDate, -27), endDate };
   const previous = { startDate: shiftDate(endDate, -55), endDate: shiftDate(endDate, -28) };
-  const filters = country ? [{ groupType: "and", filters: [
-    { dimension: "country", operator: "equals", expression: country },
-  ] }] : [];
+  const filters = [];
+  if (country) filters.push({ dimension: "country", operator: "equals", expression: country });
+  if (pageRegex) filters.push({ dimension: "page", operator: "includingRegex", expression: pageRegex });
+  const dimensionFilterGroups = filters.length ? [{ groupType: "and", filters }] : [];
   const endpoint = `${sitesEndpoint}/${encodeURIComponent(site)}/searchAnalytics/query`;
   async function query(period, dimensions, rowLimit) {
     const body = await requestJson(endpoint, "Odczyt statystyk wyszukiwania", {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ ...period, dimensions, rowLimit, type: "web", dataState: "final", dimensionFilterGroups: filters }),
+      body: JSON.stringify({ ...period, dimensions, rowLimit, type: "web", dataState: "final", dimensionFilterGroups }),
     });
     return body.rows ?? [];
   }
@@ -196,7 +203,7 @@ async function fetchReport({ site, country, limit, endDate }, token) {
     query(current, ["page"], limit), query(current, ["query"], limit),
   ]);
   return {
-    site, permission, country, type: "web", dataState: "final", timeZone: "America/Los_Angeles",
+    site, permission, country, pageRegex, type: "web", dataState: "final", timeZone: "America/Los_Angeles",
     current: { ...current, totals: metrics(currentTotals[0]) },
     previous: { ...previous, totals: metrics(previousTotals[0]) },
     daily: dates.map(row => ({ date: row.keys[0], ...metrics(row) })),
@@ -208,6 +215,7 @@ async function fetchReport({ site, country, limit, endDate }, token) {
 function printReport(report) {
   const { current, previous } = report;
   console.log(`${report.site} · Google Web · ${report.country ?? "wszystkie kraje"} · daty PT`);
+  if (report.pageRegex) console.log(`Wzorzec adresu: ${report.pageRegex}`);
   console.table([current, previous].map(({ startDate, endDate, totals }) => ({ startDate, endDate, ...totals })));
   console.log(`Zmiana kliknięć: ${current.totals.clicks - previous.totals.clicks}`);
   console.log(`Dni z danymi: ${report.daily.length}/56`);

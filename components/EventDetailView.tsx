@@ -402,6 +402,7 @@ export default function EventDetailView({
                   <TrackedEventLink
                     eventId={event.id}
                     eventType="website_click"
+                    destination="organizer"
                     href={event.organizerUrl}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -433,6 +434,7 @@ export default function EventDetailView({
                       <TrackedEventLink
                         eventId={event.id}
                         eventType="website_click"
+                        destination="source"
                         key={`${source.source_type}-${source.source_url}`}
                         href={source.source_url}
                         target="_blank"

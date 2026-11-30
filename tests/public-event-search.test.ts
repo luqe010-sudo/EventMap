@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase", () => ({ createSupabaseServerClient: vi.fn() }));
 
 import { createSupabaseServerClient } from "../lib/supabase";
-import { getActiveCityLocations, listPublicEventsByIds, mapCityPageToLocation, readPublicMarkerInventory, resolveCityLocation, searchPublicEventCategoryCounts, searchPublicEventMarkers, searchPublicEvents, type CityPage } from "../lib/events";
+import { getActiveCityLocations, listPublicEventsByIds, mapCityPageToLocation, rankPublicEvents, readPublicMarkerInventory, resolveCityLocation, searchPublicEventCategoryCounts, searchPublicEventMarkers, searchPublicEvents, type CityPage } from "../lib/events";
 
 type Row = Record<string, unknown>;
 type Trace = { table: string; selection: string; methods: Array<[string, ...unknown[]]>; from: number; to: number };
@@ -29,7 +29,7 @@ function valueAt(row: Row, path: string): unknown {
 function mockDatabase(
   events: Row[],
   cities: Row[] = [city],
-  options: { maxRows?: number; count?: number | null; emptyAfter?: number; failedAfter?: number; hydrationMissing?: string; changedCountAfter?: number; duplicateAfter?: number; hydrationMoved?: boolean } = {}
+  options: { maxRows?: number; count?: number | null; emptyAfter?: number; failedAfter?: number; hydrationMissing?: string; changedCountAfter?: number; duplicateAfter?: number; hydrationMoved?: boolean; classificationBlocked?: boolean } = {}
 ) {
   const tables: Record<string, Row[]> = { events, cities, categories: [] };
   function from(table: string) {
@@ -57,7 +57,9 @@ function mockDatabase(
       if (options.hydrationMoved && trace.selection.includes("description")) {
         for (let index = 0; index < sliced.length; index++) sliced[index] = { ...sliced[index], location: { ...(sliced[index].location as Row), latitude: centre.latitude + 0.001 } };
       }
-      const error = options.failedAfter != null && trace.from >= options.failedAfter ? { message: "temporary unavailable" } : null;
+      const error = options.classificationBlocked && trace.selection.includes("classificationTags")
+        ? { code: "42501", message: "permission denied for table event_tags" }
+        : options.failedAfter != null && trace.from >= options.failedAfter ? { message: "temporary unavailable" } : null;
       return { data: single ? sliced[0] ?? null : sliced, error, count };
     }
     const builder = {
@@ -331,5 +333,38 @@ describe("missing city coordinates", () => {
     mockDatabase([event("a")], [{ ...city, latitude: null, longitude: null }]);
     await expect(searchPublicEvents({ citySlug: city.slug, sortBy: "nearest" })).rejects.toThrow("współrzędnych");
     await expect(searchPublicEvents({ sortBy: "nearest" })).rejects.toThrow("współrzędnych");
+  });
+});
+
+describe("ranked public search", () => {
+  it("ranks the whole candidate pool and hydrates only the winner", async () => {
+    const rated = [event("a", { confidence_score: 0.3 }), event("b", { confidence_score: 0.7 }),
+      event("c", { confidence_score: 0.9, classificationTags: [{ tag: { slug: "muzyka" } }] }),
+      event("cancelled", { confidence_score: 1, is_cancelled: true })];
+    mockDatabase(rated, [city], { maxRows: 1 });
+    const result = await rankPublicEvents({ dateFrom: "2026-10-01T00:00:00Z", pageSize: 1 },
+      candidate => candidate.confidence_score, (left, right) => right - left);
+    expect(result).toMatchObject({ totalCount: 3, results: [{ event: { id: "c", tags: ["muzyka"] }, match: 0.9 }] });
+    const hydration = traces.filter(trace => trace.methods.some(method => method[0] === "in" && method[1] === "id"));
+    expect(hydration).toHaveLength(1);
+    expect(hydration[0].methods).toContainEqual(["in", "id", ["c"]]);
+  });
+
+  it("passes the canonical centre to ranking and falls back to exact-city matching when opted in", async () => {
+    const eventRows = [event("inside"), event("neighbour", { location: { city_id: "other", latitude: 52.23, longitude: 21.02 } })];
+    const options = { citySlug: city.slug, radiusKm: 25, fallbackToCityOnly: true };
+    mockDatabase(eventRows);
+    const nearby = await rankPublicEvents(options, (_candidate, origin) => origin?.longitude ?? 0, () => 0);
+    expect(nearby).toMatchObject({ totalCount: 2, results: [{ match: city.longitude }, { match: city.longitude }] });
+    mockDatabase(eventRows, [{ ...city, latitude: null, longitude: null }]);
+    const local = await rankPublicEvents(options, (_candidate, origin) => origin?.longitude ?? 0, () => 0);
+    expect(local).toMatchObject({ totalCount: 1, results: [{ event: { id: "inside" }, match: 0 }] });
+  });
+
+  it("still returns ranked public events when classification grants are unavailable", async () => {
+    mockDatabase([event("visible"), event("hidden", { visibility: "private" })], [city], { classificationBlocked: true });
+    const result = await rankPublicEvents({}, candidate => candidate.tags.length, () => 0);
+    expect(result).toMatchObject({ totalCount: 1, results: [{ event: { id: "visible", tags: [] }, match: 0 }] });
+    expect(traces.filter(trace => trace.selection.includes("classificationTags"))).toHaveLength(1);
   });
 });

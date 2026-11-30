@@ -8,7 +8,7 @@
   font-family: var(--font-body);
   font-optical-sizing: auto;
 }
-html[data-theme="dark"] .siteWrapper:has(:is(.managementShell, .legalPage, .eventDetailPage, .seasonalPage)) {
+html:root .siteWrapper:has(:is(.managementShell, .legalPage, .eventDetailPage, .seasonalPage)) {
   --bg: #07121e;
   --bg-soft: #101e2d;
   --bg-card: #0d1926;
@@ -29,7 +29,7 @@ html[data-theme="dark"] .siteWrapper:has(:is(.managementShell, .legalPage, .even
 }
 
 /* Shared page rhythm and surfaces. */
-html[data-theme] .managementShell {
+html:root .managementShell {
   width: min(1212px, calc(100% - 64px));
   max-width: none;
   padding: 36px 0 64px;
@@ -48,7 +48,7 @@ html[data-theme] .managementShell {
 }
 .managementShell .managementHeader p { color: var(--ink-secondary); }
 .managementShell .eyebrow { color: var(--brand-dark); font-size: .75rem; letter-spacing: .055em; font-weight: 750; }
-html[data-theme] .managementShell :is(.managementPanel, .managementStat, .qualityChecklist) {
+html:root .managementShell :is(.managementPanel, .managementStat, .qualityChecklist) {
   border: 1px solid var(--border);
   border-radius: 20px;
   background: var(--subpage-surface);
@@ -78,7 +78,7 @@ html[data-theme] .managementShell :is(.managementPanel, .managementStat, .qualit
 }
 .managementShell .adminSectionTab:hover { border-color: var(--brand); color: var(--brand-dark); }
 .managementShell .adminSectionTabActive { box-shadow: inset 0 0 15px #ff79001a, var(--subpage-glow); }
-html[data-theme="dark"] .managementShell .adminSectionTabActive { --dark-search-control: #3d2518; }
+html:root .managementShell .adminSectionTabActive { --dark-search-control: #3d2518; }
 
 /* Account forms use the same softly lit controls as the compact search. */
 .managementShell :is(.managementForm, .adminFiltersGrid) label { color: var(--ink); font-size: .875rem; font-weight: 600; gap: 8px; }
@@ -143,9 +143,9 @@ html[data-theme="dark"] .managementShell .adminSectionTabActive { --dark-search-
 :is(.managementShell, .legalPage) .secondaryButton:hover { border-color: var(--brand); color: var(--brand-dark); }
 .managementShell button:disabled { cursor: wait; opacity: .65; }
 .managementShell :is(.formError, .formSuccess, .schemaNotice) { border-radius: 13px; line-height: 1.6; font-size: .875rem; font-weight: 500; }
-html[data-theme="dark"] .managementShell .formError { border-color: #f7797940; background: #cd383816; color: #ffb8b8; }
-html[data-theme="dark"] .managementShell .formSuccess { border-color: #40d69740; background: #18a36c18; color: #9fe6c5; }
-html[data-theme="dark"] .managementShell .schemaNotice { border-color: #ffb24c40; background: #ff9b2515; color: #ffd2a0; }
+html:root .managementShell .formError { border-color: #f7797940; background: #cd383816; color: #ffb8b8; }
+html:root .managementShell .formSuccess { border-color: #40d69740; background: #18a36c18; color: #9fe6c5; }
+html:root .managementShell .schemaNotice { border-color: #ffb24c40; background: #ff9b2515; color: #ffd2a0; }
 .managementShell .tableActions :is(button, a) { min-height: 40px; border-radius: 10px; font-weight: 600; }
 .managementShell .tableActions :is(button, a):hover { border-color: var(--brand); }
 .managementShell .tableActions .dangerButton { color: #f89191; border-color: #e56c6c66; }
@@ -153,13 +153,13 @@ html[data-theme="dark"] .managementShell .schemaNotice { border-color: #ffb24c40
 .managementShell .managementTable :is(th, td) { padding: 16px 12px; border-color: var(--border); }
 .managementShell .managementTable th { font-size: .72rem; font-weight: 650; letter-spacing: .04em; color: var(--ink-muted); }
 .managementShell .managementTable tbody tr:hover { background: color-mix(in srgb, var(--ink) 3%, transparent); }
-html[data-theme="dark"] .managementShell .statusPill { background: #7765f126; color: #c6baff; }
-html[data-theme="dark"] .managementShell .successPill { background: #20be8421; color: #a2edce; }
-html[data-theme="dark"] .managementShell .warningPill { background: #ffb43f20; color: #ffd394; }
+html:root .managementShell .statusPill { background: #7765f126; color: #c6baff; }
+html:root .managementShell .successPill { background: #20be8421; color: #a2edce; }
+html:root .managementShell .warningPill { background: #ffb43f20; color: #ffd394; }
 .managementShell :is(.statusPill, .successPill, .warningPill) { padding: 5px 10px; font-size: .75rem; }
 
 /* Authentication */
-html[data-theme] .managementShell .loginPanel { max-width: 470px; margin: 24px auto; padding: 34px; border-radius: 24px; }
+html:root .managementShell .loginPanel { max-width: 470px; margin: 24px auto; padding: 34px; border-radius: 24px; }
 .managementShell .loginPanel h1 { margin: 6px 0 12px; color: var(--ink); font-size: 2rem; font-weight: 800; line-height: 1.12; }
 .managementShell .loginPanel > .eyebrow { margin: 0; color: var(--brand-dark); }
 .managementShell .loginPanel .authOnboardingIntro { margin: 0 0 26px; color: var(--ink-secondary); font-size: .9375rem; line-height: 1.65; }
@@ -192,29 +192,29 @@ html[data-theme] .managementShell .loginPanel { max-width: 470px; margin: 24px a
 .statusPanel p { margin: 0 0 24px; color: var(--ink-secondary); line-height: 1.7; overflow-wrap: anywhere; }
 
 /* Saved events */
-html[data-theme] .managementShell .accountSavedCard { border-color: var(--border); border-radius: 16px; background: var(--subpage-surface); }
+html:root .managementShell .accountSavedCard { border-color: var(--border); border-radius: 16px; background: var(--subpage-surface); }
 .managementShell .accountSavedCardBody h3 { color: var(--ink); font-weight: 750; line-height: 1.3; }
 .managementShell .accountSavedCardBody p, .managementShell .accountSavedCardBody > span:last-child { color: var(--ink-secondary); }
 .managementShell .accountSavedCount { background: var(--brand-light); color: var(--brand-dark); }
 .managementShell .accountSavedRemove { min-height: 44px; color: var(--ink-secondary); font-size: .8125rem; }
 .managementShell .accountSavedRemove:hover { color: var(--brand-dark); }
-html[data-theme="dark"] .managementShell .promotionOffer {
+html:root .managementShell .promotionOffer {
   border-color: #9b5b2a;
   background: radial-gradient(ellipse at top left, #65351942, transparent 65%), var(--subpage-surface);
 }
 .managementShell .promotionOfferIcon { border-radius: 14px; background: var(--brand-gradient); box-shadow: var(--subpage-glow); }
 
 /* Informational pages and the seasonal calendar */
-html[data-theme] .legalPage { width: min(1050px, calc(100% - 64px)); padding: 30px 0 64px; }
+html:root .legalPage { width: min(1050px, calc(100% - 64px)); padding: 30px 0 64px; }
 .legalPage .legalHero { padding: 28px 0 32px; }
 .legalPage .legalHero h1 { max-width: 820px; font-size: clamp(2rem, 4.2vw, 3.6rem); font-weight: 800; line-height: 1.05; }
 .legalPage .legalHero p { font-size: 1rem; line-height: 1.7; }
 .legalPage .legalHero .legalEyebrow { margin: 0 0 12px; color: var(--brand-dark); font-size: .75rem; }
 .legalPage .legalHero span { border-radius: 999px; font-size: .8125rem; }
-html[data-theme] .legalPage .legalToc { border-radius: 16px; background: var(--subpage-surface); box-shadow: inset 0 1px 0 #ffffff08; }
+html:root .legalPage .legalToc { border-radius: 16px; background: var(--subpage-surface); box-shadow: inset 0 1px 0 #ffffff08; }
 .legalPage .legalToc a { min-height: 44px; border-radius: 11px; font-size: .875rem; font-weight: 600; }
-html[data-theme] .legalPage .legalDocument { border-radius: 20px; background: var(--subpage-surface); box-shadow: inset 0 1px 0 #ffffff08, 0 8px 24px #030b141a; }
-html[data-theme] .legalPage .legalDocumentHeader { background: color-mix(in srgb, var(--bg-soft) 65%, transparent); border-color: var(--border); padding: 30px; }
+html:root .legalPage .legalDocument { border-radius: 20px; background: var(--subpage-surface); box-shadow: inset 0 1px 0 #ffffff08, 0 8px 24px #030b141a; }
+html:root .legalPage .legalDocumentHeader { background: color-mix(in srgb, var(--bg-soft) 65%, transparent); border-color: var(--border); padding: 30px; }
 .legalPage .legalDocumentHeader h2 { font-size: 1.8rem; font-weight: 750; }
 .legalPage .legalSection { padding: 28px 30px; border-color: var(--border); }
 .legalPage .legalSection h2 { font-size: 1.2rem; font-weight: 750; }
@@ -227,7 +227,7 @@ html[data-theme] .legalPage .legalDocumentHeader { background: color-mix(in srgb
 .legalPage .legalSection strong { color: var(--ink); }
 .legalPage .promotionPriceCard { border-radius: 18px; padding: 28px; gap: 9px; background: radial-gradient(ellipse at top left, #ff790026, transparent 75%), var(--subpage-control); }
 .legalPage .promotionPriceAmount { color: var(--brand-dark); font-size: 3rem; letter-spacing: -.04em; }
-html[data-theme] .seasonalPage { padding-top: 28px; }
+html:root .seasonalPage { padding-top: 28px; }
 .seasonalPage .seasonalHero { max-width: 900px; padding-bottom: 30px; }
 .seasonalPage .seasonalHero h1 { font-size: clamp(2rem, 4vw, 3.35rem); font-weight: 800; line-height: 1.08; }
 .seasonalPage .seasonalHero p { font-size: 1rem; line-height: 1.75; }
@@ -236,10 +236,9 @@ html[data-theme] .seasonalPage { padding-top: 28px; }
 .seasonalPage :is(.seasonalTips, .seasonalRelated) { max-width: none; }
 .seasonalPage .seasonalTips { margin-top: 28px; padding: 26px; border-radius: 20px; background: var(--subpage-surface); }
 .seasonalPage .seasonalTips summary { min-height: 30px; font-size: .9375rem; }
-.seasonalPage .seasonalEventList { gap: 16px; }
 
 @media (max-width: 900px) {
-  html[data-theme] :is(.managementShell, .legalPage) { width: calc(100% - 36px); padding-top: 24px; }
+  html:root :is(.managementShell, .legalPage) { width: calc(100% - 36px); padding-top: 24px; }
   .managementShell .managementHeader { flex-wrap: wrap; }
   .managementShell .adminSectionNav { display: block; }
   .managementShell .adminSectionTabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 2px 6px; }
@@ -247,12 +246,12 @@ html[data-theme] .seasonalPage { padding-top: 28px; }
   .managementShell .adminSectionTab { flex: 0 0 auto; }
 }
 @media (max-width: 600px) {
-  html[data-theme] :is(.managementShell, .legalPage) { width: calc(100% - 28px); padding: 18px 0 32px; }
+  html:root :is(.managementShell, .legalPage) { width: calc(100% - 28px); padding: 18px 0 32px; }
   .managementShell .managementHeader { gap: 16px; margin-bottom: 24px; }
   .managementShell .managementHeader h1 { font-size: 1.85rem; }
   .managementShell .managementPanel { padding: 20px 16px; border-radius: 18px; }
   .managementShell .managementPanelHeader { margin-bottom: 18px; }
-  html[data-theme] .managementShell .loginPanel { margin: 8px auto; padding: 26px 20px; border-radius: 22px; }
+  html:root .managementShell .loginPanel { margin: 8px auto; padding: 26px 20px; border-radius: 22px; }
   .managementShell .loginPanel h1 { font-size: 1.8rem; }
   .managementShell .loginPanel .authOnboardingIntro { font-size: .875rem; margin-bottom: 24px; }
   .managementShell .managementActions { flex-wrap: wrap; }
@@ -271,7 +270,7 @@ html[data-theme] .seasonalPage { padding-top: 28px; }
   .legalPage :is(.legalSection, .legalDocumentHeader) { padding: 22px 18px; }
   .legalPage .legalDocumentHeader h2 { font-size: 1.5rem; }
   .legalPage .promotionPageActions { flex-direction: column; align-items: stretch; }
-  html[data-theme] .seasonalPage { padding-top: 18px; }
+  html:root .seasonalPage { padding-top: 18px; }
   .seasonalPage .seasonalHero { padding-top: 18px; }
   .seasonalPage .seasonalHero h1 { font-size: 2.1rem; }
   .seasonalPage .seasonalHero p { font-size: .9375rem; }
@@ -282,7 +281,7 @@ html[data-theme] .seasonalPage { padding-top: 28px; }
 }
 
 /* Event details use the same panels in the route and the mobile workspace. */
-html[data-theme] .eventDetailPage { width: calc(100% - clamp(32px, 5.8vw, 94px)); max-width: none; margin-inline: auto; padding: 13px 0 24px; }
+html:root .eventDetailPage { width: calc(100% - clamp(32px, 5.8vw, 94px)); max-width: none; margin-inline: auto; padding: 13px 0 24px; }
 :is(.eventDetailPage, .edShellEmbedded) {
   --ed-gap: clamp(14px, 1.35vw, 21px);
   --ed-panel: linear-gradient(#fff, #fff);
@@ -291,7 +290,7 @@ html[data-theme] .eventDetailPage { width: calc(100% - clamp(32px, 5.8vw, 94px))
   --ed-icon: var(--brand-dark);
   --ed-icon-bg: var(--brand-light);
 }
-html[data-theme="dark"] :is(.eventDetailPage, .edShellEmbedded) {
+html:root :is(.eventDetailPage, .edShellEmbedded) {
   --ed-panel: linear-gradient(145deg, #132231, #0e1926 65%, #0b1723);
   --ed-panel-end: #0e1926;
   --ed-control: linear-gradient(145deg, #172a3b, #0d1927);
@@ -416,7 +415,7 @@ html[data-theme="dark"] :is(.eventDetailPage, .edShellEmbedded) {
   text-align: left;
 }
 :is(.eventDetailPage, .edShellEmbedded) .edHeroInfo { min-width: 0; padding: 4px 0 0; gap: 15px; }
-html[data-theme] :is(.eventDetailPage, .edShellEmbedded) .edHeroInfo h1 {
+html:root :is(.eventDetailPage, .edShellEmbedded) .edHeroInfo h1 {
   font-size: clamp(1.75rem, 2.2vw, 2.25rem);
   font-weight: 800;
   line-height: 1.14;
@@ -457,7 +456,7 @@ html[data-theme] :is(.eventDetailPage, .edShellEmbedded) .edHeroInfo h1 {
   background: var(--ed-panel);
   box-shadow: inset 0 1px 0 #ffffff09;
 }
-html[data-theme] .edShell :is(.edDescSection, .edMapSection, .edOrgSection, .edSourcesSection, .edMoreLinksSection) h2 {
+html:root .edShell :is(.edDescSection, .edMapSection, .edOrgSection, .edSourcesSection, .edMoreLinksSection) h2 {
   margin: 0 0 12px;
   font-size: clamp(1.06rem, 1.28vw, 1.25rem);
   font-weight: 750;
@@ -484,7 +483,7 @@ html[data-theme] .edShell :is(.edDescSection, .edMapSection, .edOrgSection, .edS
 .edShell .edExpandContent { color: var(--ink); font-size: .91rem; line-height: 1.66; }
 .edShell .edExpandGradient { background: linear-gradient(transparent, var(--ed-panel-end)); }
 .edShell .edMapSection { gap: 6px; }
-html[data-theme] .edShell .edMapSection h2 { margin-bottom: 5px; }
+html:root .edShell .edMapSection h2 { margin-bottom: 5px; }
 .edShell .edMapContainer {
   height: clamp(125px, 9.2vw, 148px);
   border-radius: 11px;
@@ -517,7 +516,7 @@ html[data-theme] .edShell .edMapSection h2 { margin-bottom: 5px; }
 .edShell .edMoreLinkIcon svg { color: inherit; transform: none; }
 .edBottomGrid .edRelatedSection { grid-column: auto; scroll-margin-top: 76px; }
 .edRelatedSection .eventCarousel--discover .eventCarouselHeader { margin: 0 0 12px; }
-html[data-theme] .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0; gap: 8px; font-size: 1.16rem; line-height: 1.2; }
+html:root .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0; gap: 8px; font-size: 1.16rem; line-height: 1.2; }
 .edRelatedSection .eventCarousel--discover .eventCarouselHeader h2 svg { width: 23px; height: 23px; }
 .edRelatedSection .eventCarousel--discover .eventCarouselActions > :is(a, button) { color: var(--ed-icon); white-space: nowrap; }
 .edRelatedSection .eventCarousel--featured .eventCarouselTrack { margin: 0; padding: 1px 1px 3px; gap: 12px; }
@@ -530,8 +529,8 @@ html[data-theme] .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0;
 .edRelatedSection .eventCarouselPriceFree { color: #f8faff; }
 
 @media (min-width: 1100px) {
-  html[data-theme] .siteWrapper:has(.eventDetailPage) > :is(.navbar, .mainContent) { width: min(1480px, 93.2vw); }
-  html[data-theme] .siteWrapper:has(.eventDetailPage) > .navbar { margin-top: 5px; }
+  html:root .siteWrapper:has(.eventDetailPage) > :is(.navbar, .mainContent) { width: min(1480px, 93.2vw); }
+  html:root .siteWrapper:has(.eventDetailPage) > .navbar { margin-top: 5px; }
   .edShell .edHeroCta:has(.edTicketBtn) {
     display: grid;
     max-width: 510px;
@@ -548,7 +547,7 @@ html[data-theme] .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0;
   .edRelatedSection .eventCarouselCard--promoted .eventCarouselLocation { grid-column: 1 / -1; }
 }
 @media (min-width: 761px) {
-  html[data-theme] .edShell .edGoogleMapsLink { min-height: 36px; }
+  html:root .edShell .edGoogleMapsLink { min-height: 36px; }
 }
 @media (min-width: 761px) and (max-width: 1050px) {
   .eventDetailPage .edHero { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
@@ -558,8 +557,8 @@ html[data-theme] .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0;
   .edRelatedSection .eventCarousel--featured .eventCarouselCard { flex-basis: calc((100% - 12px) / 2); }
 }
 @media (max-width: 760px) {
-  html[data-theme] .eventDetailPage { width: calc(100% - 24px); padding: 4px 0 15px; }
-  html[data-theme] .mobileEventView { background: var(--bg); }
+  html:root .eventDetailPage { width: calc(100% - 24px); padding: 4px 0 15px; }
+  html:root .mobileEventView { background: var(--bg); }
   .mobileEventView .edShellEmbedded { padding: 10px 12px 0; }
   :is(.eventDetailPage, .edShellEmbedded) { --ed-gap: 10px; }
   .eventDetailPage .edBreadcrumbs { position: relative; gap: 8px; margin-bottom: 6px; font-size: .72rem; }
@@ -568,7 +567,7 @@ html[data-theme] .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0;
   :is(.eventDetailPage, .mobileEventView .edShellEmbedded) :is(.edHero, .edContentGrid, .edBottomGrid) { grid-template-columns: minmax(0, 1fr); }
   .mobileEventView .edShellEmbedded .edShell { gap: var(--ed-gap); }
   .mobileEventView .edShellEmbedded .edHero { display: grid; gap: var(--ed-gap); padding: 0; }
-  html[data-theme] .mobileEventView .edShellEmbedded :is(.edHeroInfo, .edImageActions, .edContentGrid, .edBottomGrid) { padding: 0; }
+  html:root .mobileEventView .edShellEmbedded :is(.edHeroInfo, .edImageActions, .edContentGrid, .edBottomGrid) { padding: 0; }
   :is(.eventDetailPage, .mobileEventView .edShellEmbedded) .edHeroImageWrap {
     border-radius: 13px;
     aspect-ratio: 2.48;
@@ -589,7 +588,7 @@ html[data-theme] .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0;
   .edShell .edImageActions svg { width: 19px; height: 19px; }
   .eventVisualDetailCaption { right: 9px; bottom: 8px; left: 9px; font-size: .66rem; }
   .eventVisualDetailCaption > span:last-child { font-size: .61rem; }
-  html[data-theme] :is(.eventDetailPage, .edShellEmbedded) .edHeroInfo h1 {
+  html:root :is(.eventDetailPage, .edShellEmbedded) .edHeroInfo h1 {
     font-size: clamp(1.35rem, 5.9vw, 1.75rem);
     line-height: 1.1;
     letter-spacing: -.04em;
@@ -610,7 +609,7 @@ html[data-theme] .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0;
     padding: 8px 11px;
     border-radius: 12px;
   }
-  html[data-theme] .edShell :is(.edDescSection, .edMapSection, .edOrgSection, .edSourcesSection, .edMoreLinksSection) h2 { margin-bottom: 6px; font-size: .98rem; }
+  html:root .edShell :is(.edDescSection, .edMapSection, .edOrgSection, .edSourcesSection, .edMoreLinksSection) h2 { margin-bottom: 6px; font-size: .98rem; }
   .edShell .edInfoBarHeader { padding: 0 0 3px; border: 0; }
   .edShell .edInfoBarHeader h2 { font-size: .98rem; }
   .edShell .edInfoItem { gap: 8px; padding: 0; border: 0; }
@@ -631,7 +630,7 @@ html[data-theme] .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0;
   .edShell .edInfoText strong { font-size: .74rem; }
   .edShell .edExpandContent { font-size: .81rem; line-height: 1.48; }
   .edShell .edMapSection { gap: 5px; }
-  html[data-theme] .edShell .edMapSection h2 { margin-bottom: 1px; }
+  html:root .edShell .edMapSection h2 { margin-bottom: 1px; }
   .edShell .edMapContainer { height: 92px; }
   .edShell .edMapAddress { font-size: .74rem; }
   .edShell .edGoogleMapsLink { font-size: .76rem; }
@@ -639,7 +638,7 @@ html[data-theme] .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0;
   .edShell .edOrgInfo strong { font-size: .79rem; }
   .edShell .edOrgInfo span { font-size: .72rem; }
   .edRelatedSection .eventCarousel--discover .eventCarouselHeader { flex-wrap: wrap; gap: 2px 6px; }
-  html[data-theme] .edShell .edRelatedSection .eventCarouselHeader h2 { font-size: .98rem; }
+  html:root .edShell .edRelatedSection .eventCarouselHeader h2 { font-size: .98rem; }
   .edRelatedSection .eventCarousel--featured .eventCarouselCard { flex-basis: min(86%, 300px); min-height: 179px; }
   .edRelatedSection .eventCarousel--featured .eventCarouselBody .eventCarouselTicketPrice { padding: 4px 8px; font-size: .73rem; }
 }
@@ -652,18 +651,18 @@ html[data-theme] .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0;
   --discovery-glass-shadow: inset 0 1px 0 #ffffff12, 0 4px 16px #1727380a;
 }
 
-html[data-theme="dark"] :is(.homePage, .siteWrapper > .siteFooter) {
+html:root :is(.homePage, .siteWrapper > .siteFooter) {
   --discovery-glass: linear-gradient(145deg, #132333, #0e1926 53%, #08121e);
   --discovery-glass-edge: #35495e;
   --discovery-glass-shadow: inset 0 1px 0 #ffffff0c, 0 4px 18px #030a1429;
 }
 
-html[data-theme] .homePage :is(.cityCategoriesSec, .internalLinksSec, .seoTextSec, .valueSection) {
+html:root .homePage :is(.cityCategoriesSec, .internalLinksSec, .seoTextSec, .valueSection) {
   min-width: 0;
   margin: 0;
 }
 
-html[data-theme] .homePage :is(.citySecHeader h2, .internalLinksSec h3, .seoTextCard h2) {
+html:root .homePage :is(.citySecHeader h2, .internalLinksSec h3, .seoTextCard h2) {
   margin: 0 0 8px;
   padding: 0;
   border: 0;
@@ -689,15 +688,15 @@ html[data-theme] .homePage :is(.citySecHeader h2, .internalLinksSec h3, .seoText
   color: var(--brand-dark);
 }
 
-html[data-theme] .homePage :is(.seoTextCard, .valueCard, .cityTileCard, .internalLinkCard, .cityTimeBtn),
-html[data-theme] .homePage:not(.homePageListing) :is(.emptyState, .resultsFeedback, .resultSkeletonCard) {
+html:root .homePage :is(.seoTextCard, .valueCard, .cityTileCard, .internalLinkCard, .cityTimeBtn),
+html:root .homePage:not(.homePageListing) :is(.emptyState, .resultsFeedback, .resultSkeletonCard) {
   border: 0;
   border-radius: 15px;
   background: var(--discovery-glass);
   box-shadow: var(--discovery-glass-shadow);
 }
 
-html[data-theme] .homePage :is(.cityTileCard, .internalLinkCard, .cityTimeBtn):hover {
+html:root .homePage :is(.cityTileCard, .internalLinkCard, .cityTimeBtn):hover {
   background: var(--bg-card-hover);
   transform: none;
 }
@@ -711,16 +710,16 @@ html[data-theme] .homePage :is(.cityTileCard, .internalLinkCard, .cityTimeBtn):h
 .homePage .internalLinksGrid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 178px), 1fr)); gap: 8px; }
 .homePage .internalLinkCard { min-height: 46px; padding: 9px 12px; gap: 8px; font-size: .83rem; }
 .homePage .internalLinkCard svg { flex: none; color: var(--brand-dark); }
-html[data-theme] .homePage .cityTimeBtn { min-height: 44px; border-radius: 999px; }
+html:root .homePage .cityTimeBtn { min-height: 44px; border-radius: 999px; }
 .homePage .cityTimeBtn svg { width: 16px; height: 16px; flex: none; color: var(--brand-dark); }
 
 .homePage .seoTextSec { position: relative; }
 .homePage .seoTextSec > svg { position: absolute; top: 20px; left: 20px; width: 21px; height: 21px; color: var(--brand-dark); }
-html[data-theme] .homePage .seoTextCard { padding: 18px 20px; color: var(--ink-secondary); font-size: .875rem; line-height: 1.65; }
-html[data-theme] .homePage .seoTextSec:has(> svg) .seoTextCard > h2:first-child { padding-inline-start: 30px; }
+html:root .homePage .seoTextCard { padding: 18px 20px; color: var(--ink-secondary); font-size: .875rem; line-height: 1.65; }
+html:root .homePage .seoTextSec:has(> svg) .seoTextCard > h2:first-child { padding-inline-start: 30px; }
 
-html[data-theme] .homePage .valueSection { margin-block: clamp(24px, 4vw, 48px) 10px; }
-html[data-theme] .homePage .valueGrid { padding: 0; gap: 12px; border: 0; }
+html:root .homePage .valueSection { margin-block: clamp(24px, 4vw, 48px) 10px; }
+html:root .homePage .valueGrid { padding: 0; gap: 12px; border: 0; }
 .homePage .valueCard { grid-template-columns: 34px minmax(0, 1fr); align-content: start; gap: 5px 10px; padding: 15px; }
 .homePage .valueCard .valueIcon { width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--brand) 13%, transparent); color: var(--brand-dark); }
 .homePage .valueCard .valueIcon svg { width: 19px; height: 19px; }
@@ -729,26 +728,26 @@ html[data-theme] .homePage .valueGrid { padding: 0; gap: 12px; border: 0; }
 .homePage .valueLink { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; margin: 0; color: var(--brand-dark); font-size: .82rem; font-weight: 700; }
 .homePage .valueLink:hover { text-decoration: underline; }
 
-html[data-theme] .homePage:not(.homePageListing) .mainEventsHeader h2 {
+html:root .homePage:not(.homePageListing) .mainEventsHeader h2 {
   color: var(--ink);
   font-size: clamp(1.1rem, 1.65vw, 1.38rem);
   font-weight: 800;
   letter-spacing: -.035em;
 }
 
-html[data-theme] .homePage:not(.homePageListing) .mainEvents :is(.mainEventsSortSelect, .showMoreBtn, .resultsAction) {
+html:root .homePage:not(.homePageListing) .mainEvents :is(.mainEventsSortSelect, .showMoreBtn, .resultsAction) {
   border-color: var(--discovery-glass-edge);
   border-radius: 12px;
   background: var(--discovery-glass);
   color: var(--ink);
 }
 
-html[data-theme] .homePage:not(.homePageListing) .mainEvents :is(.showMoreBtn, .resultsAction):hover {
+html:root .homePage:not(.homePageListing) .mainEvents :is(.showMoreBtn, .resultsAction):hover {
   border-color: var(--brand);
   color: var(--brand-dark);
 }
 
-html[data-theme] .homePage:not(.homePageListing) .mainEvents .resultsActionPrimary {
+html:root .homePage:not(.homePageListing) .mainEvents .resultsActionPrimary {
   border-color: var(--brand);
   background: var(--brand-light);
   color: var(--brand-dark);
@@ -757,7 +756,7 @@ html[data-theme] .homePage:not(.homePageListing) .mainEvents .resultsActionPrima
 .homePage :is(.cityTileCard, .internalLinkCard, .cityTimeBtn, .valueLink):focus-visible,
 .siteFooter a:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
 
-html[data-theme] .siteWrapper > .siteFooter {
+html:root .siteWrapper > .siteFooter {
   width: min(1340px, calc(100% - 32px));
   margin: 20px auto 0;
   padding: 26px clamp(18px, 4vw, 44px) 20px;
@@ -776,24 +775,24 @@ html[data-theme] .siteWrapper > .siteFooter {
 .siteFooter .footerColumn h3 { display: flex; align-items: center; gap: 7px; margin: 3px 0 7px; font-size: .92rem; font-weight: 750; }
 .siteFooter .footerColumn h3 svg { flex: none; color: var(--brand-dark); }
 .siteFooter .footerColumn ul { gap: 3px; }
-html[data-theme] .siteFooter :is(.footerBrand p, .footerColumn a, .footerBottom) { color: var(--ink-secondary); font-size: .82rem; }
+html:root .siteFooter :is(.footerBrand p, .footerColumn a, .footerBottom) { color: var(--ink-secondary); font-size: .82rem; }
 .siteFooter .footerColumn a { display: inline-flex; align-items: center; min-height: 32px; border-radius: 4px; overflow-wrap: anywhere; }
-html[data-theme] .siteFooter .footerColumn a:hover { color: var(--brand-dark); }
-html[data-theme] .siteFooter .footerBottom { margin-top: 16px; padding-top: 13px; border-color: var(--discovery-glass-edge); }
-html[data-theme] .siteFooter .cookieSettingsButton { min-height: 40px; border-color: var(--discovery-glass-edge); background: var(--discovery-glass); color: var(--ink); }
-html[data-theme] .siteFooter .cookieSettingsButton:hover { border-color: var(--brand); color: var(--brand-dark); }
+html:root .siteFooter .footerColumn a:hover { color: var(--brand-dark); }
+html:root .siteFooter .footerBottom { margin-top: 16px; padding-top: 13px; border-color: var(--discovery-glass-edge); }
+html:root .siteFooter .cookieSettingsButton { min-height: 40px; border-color: var(--discovery-glass-edge); background: var(--discovery-glass); color: var(--ink); }
+html:root .siteFooter .cookieSettingsButton:hover { border-color: var(--brand); color: var(--brand-dark); }
 .siteFooter .cookieSettingsButton:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
 
 @media (min-width: 1100px) {
-  html[data-theme] .siteWrapper > .siteFooter { width: min(1340px, 84.4vw); }
+  html:root .siteWrapper > .siteFooter { width: min(1340px, 84.4vw); }
 }
 
 @media (max-width: 1000px) {
-  html[data-theme] .homePage .valueGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:root .homePage .valueGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {
-  html[data-theme] .siteWrapper > .siteFooter {
+  html:root .siteWrapper > .siteFooter {
     width: calc(100% - 22px);
     padding: 16px 14px calc(16px + var(--mobile-switcher-clearance, 0px));
   }
@@ -803,7 +802,7 @@ html[data-theme] .siteFooter .cookieSettingsButton:hover { border-color: var(--b
   .siteFooter .footerBrand p { max-width: none; }
   .siteFooter .footerSeasons ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
   .siteFooter .footerColumn a { min-height: 44px; }
-  html[data-theme] .siteFooter .cookieSettingsButton { min-height: 44px; }
+  html:root .siteFooter .cookieSettingsButton { min-height: 44px; }
   .homePage .valueCard { grid-template-columns: 30px minmax(0, 1fr); padding: 11px 9px; gap: 5px 7px; }
   .homePage .valueCard .valueIcon { width: 30px; height: 30px; }
   .homePage .valueCard h3 { font-size: .86rem; }
@@ -816,17 +815,15 @@ html[data-theme] .siteFooter .cookieSettingsButton:hover { border-color: var(--b
 /* Discovery result cards and listing controls share a palette. */
 .homePage {
   --listing-card-surface: linear-gradient(150deg, var(--bg-soft), var(--bg-card) 75%);
-  --listing-card-edge: linear-gradient(180deg, var(--border-strong), var(--border));
   --listing-control: var(--bg-card);
   --listing-button: linear-gradient(180deg, #c64805, #a83200);
 }
-html[data-theme="dark"] .homePage {
+html:root .homePage {
   --listing-card-surface: linear-gradient(150deg, #142435, #0e1926 69%, #0b1722);
-  --listing-card-edge: linear-gradient(180deg, #52677e, #354759 54%, #293949);
   --listing-control: linear-gradient(155deg, #152639, #0d1926);
   --listing-button: linear-gradient(180deg, #cf4904, #b33700);
 }
-html[data-theme] .homePageListing .heroTitle { font-size: clamp(2rem, 2.45vw, 2.5rem); line-height: 1.08; overflow-wrap: anywhere; }
+html:root .homePageListing .heroTitle { font-size: clamp(2rem, 2.45vw, 2.5rem); line-height: 1.08; overflow-wrap: anywhere; }
 .homePageListing .heroTitleAccent { color: var(--brand); }
 .homePageListing .subpageBreadcrumbs { position: relative; z-index: 2; gap: 8px; margin: 0; padding: 8px 12px 0; font-size: .8125rem; }
 .homePageListing .subpageBreadcrumbs a { display: inline-flex; align-items: center; gap: 10px; }
@@ -840,13 +837,15 @@ html[data-theme] .homePageListing .heroTitle { font-size: clamp(2rem, 2.45vw, 2.
 .homePageListing .mainEventsSort, .homePageListing .listingToolbarFilters {
   position: relative;
   min-width: 0;
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: 13px;
-  background: var(--listing-control) padding-box, var(--listing-card-edge) border-box;
+  background: var(--listing-control);
   color: var(--ink);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .04);
 }
-html[data-theme] .homePageListing .mainEventsSortSelect {
+html:root .homePageListing :is(.mainEventsSort, .listingToolbarFilters) {
+  border-color: transparent;
+}
+html:root .homePageListing .mainEventsSortSelect {
   appearance: none;
   min-height: 34px;
   width: 100%;
@@ -859,12 +858,13 @@ html[data-theme] .homePageListing .mainEventsSortSelect {
   cursor: pointer;
 }
 .homePageListing .mainEventsSortSelect option { color: var(--ink); background: var(--bg-card); }
+.homePageListing .mainEventsSortSelect:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .homePageListing .mainEventsSort > svg { position: absolute; flex: none; pointer-events: none; }
 .homePageListing .mainEventsSort > svg:last-child { right: 11px; }
 .homePageListing .listingToolbar, .eventsList :is(.eventCardHDetails, .eventCardHCoverCategory) { display: none; }
 
-html[data-theme] .homePage .eventsList { gap: 11px; }
-html[data-theme] .eventsList .eventCardH {
+html:root .homePage .eventsList { gap: 11px; }
+html:root .eventsList .eventCardH {
   --listing-image-width: clamp(125px, 12vw, 185px);
   --listing-card-inset: 5px;
   --listing-fav-size: 34px;
@@ -872,18 +872,18 @@ html[data-theme] .eventsList .eventCardH {
   background: var(--listing-card-surface);
   box-shadow: 0 4px 14px rgb(0 8 20 / .1);
 }
-html[data-theme] .eventsList .eventCardHLink {
+html:root .eventsList .eventCardHLink {
   grid-template-columns: var(--listing-image-width) minmax(0, 1fr);
   align-items: stretch;
   gap: 15px;
   min-height: 108px;
   padding: var(--listing-card-inset);
 }
-html[data-theme] .eventsList .eventCardHImageWrap { width: 100%; height: auto; min-height: 0; aspect-ratio: auto; border-radius: 10px; }
+html:root .eventsList .eventCardHImageWrap { width: 100%; height: auto; min-height: 0; aspect-ratio: auto; border-radius: 10px; }
 .eventsList .eventCardHImageWrap > .eventVisual { position: absolute; inset: 0; }
 .eventsList .eventCardHImageWrap .eventVisual img.eventVisualImage { object-fit: cover; object-position: 50% 38%; }
 .eventsList .eventCardHImageWrap .eventVisualIllustrationNote { bottom: 4px; left: 4px; font-size: .56rem; }
-html[data-theme] .eventsList .eventCardH > .eventCardHFav {
+html:root .eventsList .eventCardH > .eventCardHFav {
   z-index: 3;
   top: calc(var(--listing-card-inset) + 4px);
   left: calc(var(--listing-card-inset) + var(--listing-image-width) - var(--listing-fav-size) - 4px);
@@ -896,20 +896,20 @@ html[data-theme] .eventsList .eventCardH > .eventCardHFav {
   box-shadow: inset 0 1px 0 #d8e9ff12;
   backdrop-filter: blur(8px);
 }
-html[data-theme] .eventsList .eventCardH > .eventCardHFav::before { content: ""; position: absolute; inset: -5px; border-radius: inherit; }
-html[data-theme] .eventsList .eventCardH > .eventCardHFav.eventCardHFavActive { color: #ff8a42; }
+html:root .eventsList .eventCardH > .eventCardHFav::before { content: ""; position: absolute; inset: -5px; border-radius: inherit; }
+html:root .eventsList .eventCardH > .eventCardHFav.eventCardHFavActive { color: #ff8a42; }
 .eventsList .eventCardHFav svg { width: 19px; height: 19px; }
-html[data-theme] .eventsList .eventCardHBody { min-width: 0; padding: 0 8px 1px 0; }
-html[data-theme] .eventsList .eventCardHTop { margin: 0 0 2px; }
-html[data-theme] .eventsList .eventCardHTitle { margin-bottom: 2px; font-size: .98rem; font-weight: 750; line-height: 1.23; overflow-wrap: anywhere; }
-html[data-theme] .eventsList .eventCardHDesc { margin: 0 0 4px; font-size: .77rem; line-height: 1.35; }
-html[data-theme] .eventsList .eventCardHBottom { min-width: 0; flex-wrap: nowrap; align-items: center; gap: 7px; border: 0; padding: 0; }
-html[data-theme] .eventsList .eventCardHLocation { min-width: 0; }
+html:root .eventsList .eventCardHBody { min-width: 0; padding: 0 8px 1px 0; }
+html:root .eventsList .eventCardHTop { margin: 0 0 2px; }
+html:root .eventsList .eventCardHTitle { margin-bottom: 2px; font-size: .98rem; font-weight: 750; line-height: 1.23; overflow-wrap: anywhere; }
+html:root .eventsList .eventCardHDesc { margin: 0 0 4px; font-size: .77rem; line-height: 1.35; }
+html:root .eventsList .eventCardHBottom { min-width: 0; flex-wrap: nowrap; align-items: center; gap: 7px; border: 0; padding: 0; }
+html:root .eventsList .eventCardHLocation { min-width: 0; }
 .eventsList .eventCardHLocation svg { color: currentColor; }
 .eventsList .eventCardHLocation span { white-space: nowrap; }
 .eventsList .eventCardHActions { min-width: 0; }
-html[data-theme] .eventsList .eventCardHPriceDist { gap: 6px; flex-wrap: wrap; }
-html[data-theme] .eventsList .eventCardHPrice {
+html:root .eventsList .eventCardHPriceDist { gap: 6px; flex-wrap: wrap; }
+html:root .eventsList .eventCardHPrice {
   padding: 4px 9px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--bg-soft) 85%, var(--ink) 15%);
@@ -922,21 +922,21 @@ html[data-theme] .eventsList .eventCardHPrice {
 .eventsList .eventVenueDeckStep { border-radius: 11px; background: var(--listing-control); }
 
 @media (min-width: 761px) {
-  html[data-theme] .homePageListing .heroSection { padding: 4px 12px 8px; }
+  html:root .homePageListing .heroSection { padding: 4px 12px 8px; }
   .homePageListing .heroBackdrop { inset: -38px -31px -38px 30%; background-position: right 53%; }
-  html[data-theme] .homePageListing .heroSubtitle { max-width: 515px; font-size: .875rem; line-height: 1.35; }
-  html[data-theme] .homePageListing .discoverySearch { gap: 11px; margin: 0 12px 12px; }
-  html[data-theme] .homePageListing .mainLayout { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(235px, 1fr); align-items: start; gap: 14px 16px; }
-  html[data-theme] .homePageListing .mainLayout :is(.mainColumn, .discoveryShelves, .sidebar) { display: contents; }
-  html[data-theme] .homePageListing .mainLayout :is(.mainColumn, .discoveryShelves) > * { grid-column: 1; min-width: 0; margin: 0; }
-  html[data-theme] .homePageListing .discoveryShelves > .eventCarousel--featured { grid-row: 1; }
+  html:root .homePageListing .heroSubtitle { max-width: 515px; font-size: .875rem; line-height: 1.35; }
+  html:root .homePageListing .discoverySearch { gap: 11px; margin: 0 12px 12px; }
+  html:root .homePageListing .mainLayout { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(235px, 1fr); align-items: start; gap: 14px 16px; }
+  html:root .homePageListing .mainLayout :is(.mainColumn, .discoveryShelves, .sidebar) { display: contents; }
+  html:root .homePageListing .mainLayout :is(.mainColumn, .discoveryShelves) > * { grid-column: 1; min-width: 0; margin: 0; }
+  html:root .homePageListing .discoveryShelves > .eventCarousel--featured { grid-row: 1; }
   /* Without upcoming events (an empty filter) the left column must not widen under the map panel. */
-  html[data-theme] .homePage.homePageListing .mainLayout:not(:has(.sidebarUpcomingSection)) :is(.mainColumn, .discoveryShelves) > * { grid-column: 1; }
-  html[data-theme] .homePageListing .mainColumn > .mainEvents { grid-row: 2; }
-  html[data-theme] .homePageListing .sidebarMapSection { position: relative; display: flex; flex-direction: column; grid-area: 1 / 2; align-self: stretch; margin: 0; padding-bottom: 0; }
-  html[data-theme] .homePageListing .sidebarMapWrap:not(:is(.sidebarMapExpanded, :fullscreen)) { flex: 1 1 auto; height: auto; min-height: 185px; }
+  html:root .homePage.homePageListing .mainLayout:not(:has(.sidebarUpcomingSection)) :is(.mainColumn, .discoveryShelves) > * { grid-column: 1; }
+  html:root .homePageListing .mainColumn > .mainEvents { grid-row: 2; }
+  html:root .homePageListing .sidebarMapSection { position: relative; display: flex; flex-direction: column; grid-area: 1 / 2; align-self: stretch; margin: 0; padding-bottom: 0; }
+  html:root .homePageListing .sidebarMapWrap:not(:is(.sidebarMapExpanded, :fullscreen)) { flex: 1 1 auto; height: auto; min-height: 185px; }
   .homePageListing .sidebarMapStatus[role="status"] { position: absolute; z-index: 3; right: 10px; bottom: 10px; left: 10px; margin: 0; padding: 6px 9px; border-radius: 8px; background: var(--listing-control); font-size: .75rem; pointer-events: none; }
-  html[data-theme] .homePageListing .sidebarUpcomingSection { grid-area: 2 / 2; position: static; min-height: 0; margin: 0; }
+  html:root .homePageListing .sidebarUpcomingSection { grid-area: 2 / 2; position: static; min-height: 0; margin: 0; }
   .homePageListing .eventCarousel--featured .eventCarouselHeader { min-height: 26px; margin-bottom: 10px; }
   .homePageListing .eventCarousel--featured .eventCarouselCard { min-height: 198px; }
   .homePageListing .eventCarousel--featured .eventCarouselBody { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; padding: 40px 13px 12px; }
@@ -950,28 +950,28 @@ html[data-theme] .eventsList .eventCardHPrice {
 }
 
 @media (min-width: 1300px) {
-  html[data-theme] .homePageListing .sidebarUpcomingSection .sidebarSectionHeader h3 { gap: 9px; font-size: 1.17rem; white-space: nowrap; }
+  html:root .homePageListing .sidebarUpcomingSection .sidebarSectionHeader h3 { gap: 9px; font-size: 1.17rem; white-space: nowrap; }
 }
 
 /* The phone listing puts results first and keeps the discovery shelves below them. */
 @media (max-width: 760px) {
   .homePageListing .subpageBreadcrumbs { display: none; }
-  html[data-theme] .homePageListing:not(.mobileResultsMode) .heroSection { padding: 12px 4px 13px; }
-  html[data-theme] .homePageListing .heroTitle { margin-bottom: 5px; font-size: clamp(1.5rem, 6.45vw, 2rem); }
-  html[data-theme] .homePageListing .heroSubtitle { max-width: 245px; font-size: .75rem; line-height: 1.38; }
+  html:root .homePageListing:not(.mobileResultsMode) .heroSection { padding: 12px 4px 13px; }
+  html:root .homePageListing .heroTitle { margin-bottom: 5px; font-size: clamp(1.5rem, 6.45vw, 2rem); }
+  html:root .homePageListing .heroSubtitle { max-width: 245px; font-size: .75rem; line-height: 1.38; }
   .homePageListing .heroBackdrop { inset: -57px -11px -22px; background-position: 75% 33%; }
-  html[data-theme] .homePageListing .discoverySearch { gap: 8px; margin-bottom: 8px; }
+  html:root .homePageListing .discoverySearch { gap: 8px; margin-bottom: 8px; }
   .homePageListing .discoverySearchControls { gap: 8px; }
   .homePageListing .discoverySearch .discoverySearchKeywordInput .discoverySearchToggle { display: inline-grid; min-height: 38px; }
   .homePageListing .listingToolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
   .homePageListing .listingToolbarCount { flex: 1; font-size: .84rem; white-space: nowrap; }
   .homePageListing .listingToolbarCount strong { color: var(--ink); font-weight: 750; }
-  html[data-theme] .homePageListing .listingToolbar .mainEventsSortSelect { min-height: 40px; padding-inline: 27px 24px; font-size: .7rem; }
+  html:root .homePageListing .listingToolbar .mainEventsSortSelect { min-height: 40px; padding-inline: 27px 24px; font-size: .7rem; }
   .homePageListing .listingToolbar .mainEventsSort > svg:first-child { left: 7px; }
   .homePageListing .listingToolbar .mainEventsSort > svg:last-child { right: 7px; }
   .homePageListing .listingToolbarFilters { display: flex; align-items: center; gap: 5px; min-height: 42px; padding: 0 9px; font-size: .72rem; font-weight: 650; }
   .homePageListing .listingToolbarFilterDot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
-  html[data-theme] .homePageListing.mobileDiscoverMode .mainEvents { display: block; }
+  html:root .homePageListing.mobileDiscoverMode .mainEvents { display: block; }
   /* Filtered Odkryj: promoted events first, then the results, then the remaining shelves. */
   .homePageListing .discoveryShelves { display: contents; }
   .homePageListing .discoveryShelves > * { order: 2; width: 100%; }
@@ -979,21 +979,21 @@ html[data-theme] .eventsList .eventCardHPrice {
   .homePageListing .mainEvents { order: 1; }
   .homePageListing .sidebarUpcomingSection { order: 3; }
   /* The promoted carousel sits above the results, so the list keeps its visible heading. */
-  html[data-theme] .homePageListing .mainEventsHeader { margin-bottom: 10px; }
-  html[data-theme] .homePageListing .mainEventsHeader h2 { font-size: 1.12rem; gap: 6px 9px; }
+  html:root .homePageListing .mainEventsHeader { margin-bottom: 10px; }
+  html:root .homePageListing .mainEventsHeader h2 { font-size: 1.12rem; gap: 6px 9px; }
   .homePageListing .mainEventsHeader .mainEventsSort { display: none; }
 
-  html[data-theme] .homePage .eventsList { gap: 8px; }
-  html[data-theme] .eventsList .eventCardH { --listing-image-width: 38%; --listing-card-inset: 0px; --listing-fav-size: 28px; }
-  html[data-theme] .eventsList .eventCardHLink { min-height: 110px; height: 100%; gap: 8px; }
-  html[data-theme] .eventsList .eventCardHImageWrap { border-radius: 11px 9px 9px 11px; }
-  html[data-theme] .eventsList .eventCardH > .eventCardHFav { top: 5px; }
-  html[data-theme] .eventsList .eventCardH > .eventCardHFav::before { inset: -8px; }
+  html:root .homePage .eventsList { gap: 8px; }
+  html:root .eventsList .eventCardH { --listing-image-width: 38%; --listing-card-inset: 0px; --listing-fav-size: 28px; }
+  html:root .eventsList .eventCardHLink { min-height: 110px; height: 100%; gap: 8px; }
+  html:root .eventsList .eventCardHImageWrap { border-radius: 11px 9px 9px 11px; }
+  html:root .eventsList .eventCardH > .eventCardHFav { top: 5px; }
+  html:root .eventsList .eventCardH > .eventCardHFav::before { inset: -8px; }
   .eventsList .eventCardHFav svg { width: 17px; height: 17px; }
   .eventsList .eventCardHCoverCategory { display: inline-flex; top: 5px; left: 4px; max-width: calc(100% - 37px); min-height: 22px; gap: 3px; padding: 3px 5px; font-size: .58rem; }
   .eventsList .eventCardHCoverCategory svg { width: 12px; height: 12px; }
   .eventsList .eventCardH:has(.eventCardHMapButton) .eventVisualIllustrationNote { bottom: 32px; }
-  html[data-theme] .eventsList .eventCardHMapButton {
+  html:root .eventsList .eventCardHMapButton {
     position: absolute;
     z-index: 3;
     bottom: 5px;
@@ -1008,23 +1008,23 @@ html[data-theme] .eventsList .eventCardHPrice {
     color: #f7f9ff;
   }
   .eventsList .eventCardHMapButton::before { content: ""; position: absolute; inset: -9px; border-radius: inherit; }
-  html[data-theme] .eventsList .eventCardHBody { display: grid; grid-template-areas: "title" "date" "location" "actions"; align-content: center; justify-content: stretch; gap: 3px; padding: 7px 7px 7px 0; }
-  html[data-theme] .eventsList .eventCardHTop, html[data-theme] .eventsList .eventCardHBottom { display: contents; }
+  html:root .eventsList .eventCardHBody { display: grid; grid-template-areas: "title" "date" "location" "actions"; align-content: center; justify-content: stretch; gap: 3px; padding: 7px 7px 7px 0; }
+  html:root .eventsList .eventCardHTop, html:root .eventsList .eventCardHBottom { display: contents; }
   .eventsList .eventCardHTopRight { grid-area: date; min-width: 0; }
-  html[data-theme] .eventsList .eventCardHTitle { grid-area: title; margin: 0 0 2px; font-size: .9rem; }
+  html:root .eventsList .eventCardHTitle { grid-area: title; margin: 0 0 2px; font-size: .9rem; }
   .eventsList :is(.eventCardHCategory, .eventCardHDesc) { display: none; }
   .eventsList .eventCardHLocation { grid-area: location; }
-  html[data-theme] .eventsList :is(.eventCardHDate, .eventCardHLocation) { gap: 5px; font-size: .69rem; line-height: 1.25; }
+  html:root .eventsList :is(.eventCardHDate, .eventCardHLocation) { gap: 5px; font-size: .69rem; line-height: 1.25; }
   .eventsList :is(.eventCardHDate, .eventCardHLocation) svg { width: 13px; height: 13px; flex-shrink: 0; }
   .eventsList .eventCardHActions { grid-area: actions; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; margin-top: 2px; }
   .eventsList .eventCardHPriceDist { width: auto; }
   .eventsList .eventCardHDetails { display: inline-flex; align-items: center; justify-content: center; gap: 2px; padding: 4px 5px; border: 1px solid #f68335; border-radius: 999px; background: var(--listing-button); color: #fff; box-shadow: inset 0 1px 0 #fff3, 0 2px 8px #ed650033; font-size: .65rem; font-weight: 680; line-height: 1.3; white-space: nowrap; }
   .eventsList .eventCardHDetails svg { width: 11px; height: 11px; flex-shrink: 0; }
-  html[data-theme] .eventsList .eventCardHPrice { padding: 4px 5px; font-size: .65rem; }
+  html:root .eventsList .eventCardHPrice { padding: 4px 5px; font-size: .65rem; }
 }
 
 @media (max-width: 375px) {
-  html[data-theme] .eventsList .eventCardH { --listing-image-width: 36%; }
+  html:root .eventsList .eventCardH { --listing-image-width: 36%; }
   .homePageListing .listingToolbarCount { font-size: .76rem; }
 }
 

@@ -18,4 +18,6 @@ Przepływ dla zgłoszenia `code_repair`:
 5. Wynik: gałąź `engine-repair/<źródło>` i PR na GitHubie. **Automatyczne scalenie tylko dla zatwierdzonych klas** (propozycja: nowy wpis w `domain-quirks.json`; poprawka parsera z nowym testem i bez zmiany istniejących testów). Wdrożenie przez `update.sh` z automatycznym rollbackiem.
 6. Wszystko inne (uprawnienia, bezpieczeństwo, schemat bazy, główne funkcje aplikacji) — tylko PR do ręcznej akceptacji.
 
-Potrzebne do uruchomienia: decyzja o klasach auto-merge, token GitHub o minimalnym zakresie (tylko to repozytorium, contents+pull requests), klucz API modelu z limitem kosztów wliczonym w budżet (Financial Controller: `authorizeSpend` przed każdym przebiegiem).
+**Zrealizowane lokalnie (2026-11-27, moduł AI):** kroki 1–4 działają na lokalnym Codex w `git worktree` z `HEAD` (zamiast kontenera; bez sekretów w środowisku, sandbox `workspace-write`) po zatwierdzeniu decyzji `code_repair` i włączeniu zadania `repair`. Krok 5 ograniczony do lokalnej gałęzi `engine-repair/…` + decyzji „Przegląd poprawki AI” — bez push, PR i auto-merge. Szczegóły: `ai-module.md`.
+
+Potrzebne do pełnego uruchomienia (PR, auto-merge): decyzja o klasach auto-merge, token GitHub o minimalnym zakresie (tylko to repozytorium, contents+pull requests), klucz API modelu z limitem kosztów wliczonym w budżet (Financial Controller: `authorizeSpend` przed każdym przebiegiem).

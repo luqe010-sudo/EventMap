@@ -1,5 +1,15 @@
 # Current Features
 
+## Ciemny wygląd portalu — 2026-11-30
+
+- Strony publiczne oraz panele konta, organizatora i administratora zawsze wyświetlają się w ciemnej palecie. Usunięto przełączniki desktopowy i mobilny oraz zapis wyboru motywu w przeglądarce.
+- Publiczne mapy wydarzeń mają ciemną kartografię, polskie etykiety oraz kolorowe pinezki i klastry kategorii.
+
+## Karty na stronach tematycznych — 2026-11-28
+
+- Listy tematyczne miast i województw, strony sezonowe oraz wyniki kreatora korzystają z tych samych kart co strona główna i strony kategorii. Na telefonie miniatura pojawia się obok tytułu, terminu, miejsca i ceny.
+- Adres `/wroclaw/w-weekend` przekierowuje do kanonicznego `/wroclaw/weekend`. Manifest serwisu wskazuje tryb przeglądarki dla uruchamiania z ikony.
+
 ## Karty wyników na telefonie — 2026-11-28
 
 - Lista wydarzeń na stronie głównej i listy na stronach kategorii oraz miast używają tego samego zwartego układu poziomego. Obok miniatury widać tytuł, termin, miejsce i cenę. Z karty można otworzyć szczegóły, zapisać wydarzenie oraz, jeśli ma współrzędne, pokazać je na mapie.
@@ -7,7 +17,19 @@
 ## Obrysy w publicznym interfejsie — 2026-11-27
 
 - Odstępy i różnice w tle oddzielają karty i sekcje w publicznej części portalu. Obrysy pomagają rozpoznać pola formularzy, aktywny wybór i fokus klawiatury.
-- Na mobilnej stronie głównej tło odróżnia nieaktywne kafelki kategorii i dolny pasek nawigacji. W ciemnym motywie tło wyznacza także krawędzie pól wyszukiwarki. Aktywna zakładka, wybrana kategoria i fokus klawiatury nadal mają widoczne obrysy.
+- Nieaktywne kafelki kategorii i pola wyszukiwarki w ciemnym motywie mają ten sam styl na stronie głównej, po zastosowaniu filtrów i na listach kategorii i miast. Tło oddziela dolny pasek nawigacji również na podstronach. Aktywna zakładka, wybrana kategoria i fokus klawiatury mają widoczne obrysy.
+
+## Odkrywanie wydarzeń i „Co dziś robimy?” — 2026-11-27
+
+- Strona miasta prowadzi do aktualizowanych list „Dzisiaj”, „Jutro”, „W weekend”, „Za darmo”, „Z dziećmi”, „Na randkę” i „W okolicy”. Wspólny katalog obsługuje także dodatkowe intencje oraz wybrane listy wojewódzkie. Listy mają własne daty, linki do wydarzeń i powiązane tematy. Adresy `/miasto/dzis`, `/miasto/weekend` i `/miasto/ten-tydzien` nadal działają.
+- Kreator `/co-dzis-robimy` wybiera do ośmiu propozycji według miejsca lub geolokalizacji, terminu, towarzystwa, budżetu i charakteru wyjścia. „Zaskocz mnie” korzysta z dopasowanych propozycji. Przy braku wyników formularz pozwala zmienić wybory.
+- Cena bez potwierdzenia nie kwalifikuje wydarzenia do listy bezpłatnej. Współrzędne przekazane za zgodą przeglądarki służą do wyszukania rekomendacji. Analityka nowych stron i kreatora podlega dotychczasowej zgodzie na cookies.
+- Podstrony z małą liczbą przydatnych wyników lub silnie zbliżone do innych list są dostępne z linków, z dyrektywą `noindex`. [Zasady odkrywania](discovery.md).
+
+## Panel Event Engine w zakładkach — 2026-11-30
+
+- `/admin/engine` jest podzielony na zakładki: Przegląd, Decyzje, Źródła, Agenci, Pokrycie, Koszty i AI, Dziennik. Przegląd mieści na jednym ekranie stan silnika, wskaźniki dnia z porównaniem do wczoraj, listę „Wymaga uwagi” z odnośnikami, pasek statusów źródeł, zużycie budżetu i limitów AI oraz stan agentów. Plakietki na zakładkach pokazują liczbę spraw do załatwienia.
+- Agenci są pokazani jako karty (kolejka, w toku, martwe zadania, odsetek udanych przebiegów), kategorie pokrycia jako paski, a formularz dodawania źródła jest zwinięty. Aktywna zakładka jest w adresie (`?tab=`) i zostaje po zapisaniu formularza.
 
 ## Event Engine i strona /bot — 2026-11-26
 
@@ -24,8 +46,8 @@
 - Zakładka Lista została połączona z Odkryj: dolne menu ma pozycje Odkryj / Mapa / Profil (plus „Wydarzenie”, gdy jakieś jest otwarte), także na podstronach. Odkryj bez filtrów pokazuje półki odkrywania, a pod nimi pełną listę wydarzeń; „Zobacz listę” przewija do niej. Każdy aktywny filtr (kategoria, miejscowość, termin, fraza, cena) przełącza Odkryj w układ listingu: na górze „Polecane wydarzenia”, pod nimi wyniki z nagłówkiem i liczbą. Ponowne kliknięcie aktywnego kafelka wraca do odkrywania. Stare odnośniki `#events-list` otwierają Odkryj przy wynikach.
 - „Polecane wydarzenia” najpierw pokazują aktywnie promowane wydarzenia pasujące do filtrów, następnie pozostałe promowane (gdy filtr ma ich za mało), a wolne miejsca (do 8) uzupełniają zwykłe wydarzenia z filtra.
 - Do czasu odpowiedzi nowego wyszukiwania lista pokazuje szkielet i „Szukam wydarzeń…” zamiast pustego stanu z poprzednią liczbą wyników. Tytuł karty przeglądarki i nagłówek listy (np. „Wyniki dla „jarmark””) podążają za filtrami.
-- Podgląd mapy w panelu bocznym grupuje pinezki mniejszym promieniem, więc pokazuje rozkład wydarzeń w kraju. Strony sezonowe mają dolną nawigację, a strona 404 przywraca ciemny motyw po ponownym renderze dokumentu.
-- Telefon: nagłówek strony głównej i list kategorii zostaje przezroczysty i przewija się razem ze zdjęciem hero (wcześniej po 4 px stawał się ciemną belką zasłaniającą górę zdjęcia). Podstrony bez hero (wydarzenie, strony informacyjne, profil) mają w ciemnym motywie to samo zdjęcie koncertu, przyciemnione i wygaszone w tło; na desktopie leży po prawej stronie.
+- Podgląd mapy w panelu bocznym grupuje pinezki mniejszym promieniem, więc pokazuje rozkład wydarzeń w kraju. Strony sezonowe mają dolną nawigację.
+- Telefon: nagłówek strony głównej i list kategorii zostaje przezroczysty i przewija się razem ze zdjęciem hero (wcześniej po 4 px stawał się ciemną belką zasłaniającą górę zdjęcia). Podstrony bez zdjęcia w nagłówku (wydarzenie, strony informacyjne, profil) wykorzystują tę samą fotografię koncertu, przyciemnioną i płynnie przechodzącą w tło. Na desktopie zdjęcie znajduje się po prawej stronie.
 - Panel filtrów („Więcej” / „Filtry”) ma karty sekcji w kolejności Gdzie → Kiedy → Cena → Kategoria. „Gdzie” łączy miejscowość (w arkuszu mobilnym) z wyborem obszaru; przyciski „W mieście / W okolicy / Cała Polska” pojawiają się po wybraniu miejscowości, a suwak promienia tylko dla „W okolicy”. Termin wybiera się przyciskami zamiast listy, kategorie mają siatkę kafelków, aktywne filtry są pomarańczowymi pigułkami. Na desktopie sekcje leżą obok siebie, kategorie pod nimi.
 - „Więcej” jest też w rzędzie kategorii na desktopie; poniżej 1440 px skrót „Dla dzieci” ustępuje mu miejsca (kategoria zostaje w panelu filtrów).
 - Lista podpowiedzi miejscowości na telefonie dopasowuje wysokość do obszaru nad klawiaturą (`visualViewport`), a po otwarciu klawiatury pole przewija się na górę, więc podpowiedzi nie chowają się pod klawiaturą.
@@ -52,7 +74,7 @@ Porównanie pikselowe z trzema wizualizacjami (desktop 1586 × 992, telefon 390 
 
 ## Odkryj, Lista i Mapa — lokalna aktualizacja 2026-11-24
 
-- Portal uruchamia się domyślnie w ciemnym motywie. Przełącznik zachowuje wybór jasnego lub ciemnego motywu. Publiczny interfejs używa lokalnie dostarczanego kroju Inter. Na stronie głównej zdjęcie koncertu przechodzi w granatowe tło, a polecane i pozostałe sekcje pokazują zdjęcia, kolor kategorii, datę, miejsce, cenę i zapis wydarzenia.
+- Publiczny interfejs używa lokalnie dostarczanego kroju Inter. Na stronie głównej zdjęcie koncertu przechodzi w granatowe tło, a polecane i pozostałe sekcje pokazują zdjęcia, kolor kategorii, datę, miejsce, cenę i zapis wydarzenia.
 - Wyszukiwanie po nazwie, miejscu i dacie aktualizuje wyniki i mapę bez przeładowania. Szybkie filtry obejmują główne kategorie, wydarzenia rodzinne, bezpłatne oraz weekend. Pozostałe kategorie są pod „Więcej”. Panel zaawansowany obejmuje promień, kategorię, cenę i zakres dat. Na telefonie otwiera się od dołu również nad aktywną mapą.
 - Polecane wydarzenia uwzględniają aktywne płatne wyróżnienie i aktualne filtry. Odkryj pokazuje także weekend, najbliższe wydarzenia w kolejności dat oraz niepuste sekcje z wczytanych wyników, np. wydarzenia w okolicy, bezpłatne, rodzinne i sezonowe. Zakończone wydarzenia są pomijane.
 - Mapa MapLibre używa rzeczywistej kartografii, polskich etykiet, turkusowych granic Polski i województw oraz kolorowych pinezek i klastrów. Na komputerze pozostaje widoczna przy przewijaniu i może zostać otwarta na pełnym ekranie. Na telefonie kliknięcie pinezki otwiera podgląd od dołu. Miasto i geolokalizacja są dostępne z filtrów mapy.
@@ -96,7 +118,7 @@ Weryfikacja i stan wysłania: [raport pakietu](repair-package-10-2026-10-08.md).
 
 Organizator widzi oddzielnie historyczne kliknięcia serca i bieżące zapisania. Dashboard pokazuje rzeczywiste udostępnienia/kontakt w miesiącu Europe/Warsaw. Brakujące lub niepełne statystyki pokazują „—” i alert zamiast zera; poprawne dane drugiego zbioru pozostają dostępne. Liczniki nie są opisane jako unikalne osoby.
 
-Listy admina/moderacji mają pełny licznik i nawigację po 50 rekordów z zachowaniem filtrów, także poza pierwszym 1000. Zmiana filtrów wraca na początek. Awaria i pusta lista są odrębne; ponowienie nie gubi filtrów. Tabele przewijają się we własnym obszarze dostępnym klawiaturą, z kontrastowymi nagłówkami obu motywów.
+Listy admina/moderacji mają pełny licznik i nawigację po 50 rekordów z zachowaniem filtrów, także poza pierwszym 1000. Zmiana filtrów wraca na początek. Awaria i pusta lista są odrębne; ponowienie nie gubi filtrów. Tabele przewijają się we własnym obszarze dostępnym klawiaturą, z kontrastowymi nagłówkami.
 
 418 testów, lint, TypeScript i build przeszły. Statyczny rzeczywisty UI z syntetycznymi danymi sprawdzono przy 360/390/768/1440 px, w obu motywach, bez poziomego overflow strony. Kod pakietów 8/9 opublikowano na mapaimprez.pl; zdalny build, 23 kontrole HTTP i produkcyjny banner/mobile przeszły. [Raport publikacji](production-release-packages-8-9-2026-10-06.md). Odbiór nie zastępuje prawdziwych sesji/Google/RLS; [pomiar/ograniczenia](event-analytics.md), [lokalne CI](ci.md).
 
@@ -118,7 +140,7 @@ Stan produkcji: dotychczasowe zmiany opublikowano 6 października 2026 na [mapai
 - Wybór miasta zachowuje osobne tryby „W mieście” i „W okolicy”. Zmiana promienia przechodzi do wyszukiwania okolicy, a „Cała Polska” wyłącza ograniczenie lokalizacji. Brak centrum nadal blokuje promień. Zachowano autocomplete, walidację dat i liczb oraz model zapytań i URL.
 - Na telefonie widoczne są lokalizacja, termin i pasek aktywnych filtrów. Przycisk „Filtry” rozwija promień, cenę i kategorie, pokazuje liczbę aktywnych dodatkowych filtrów i zgłasza `aria-expanded`. Zwinięte kontrolki są ukryte również przed fokusem klawiatury. Kategorie mają 36 px na desktopie i 44 px na telefonie; wybory zgłaszają `aria-pressed` i zachowują kolorowe ikony oraz widoczny fokus.
 
-Przeglądarka potwierdziła wybór Wrocławia klawiaturą, przejście do promienia 73 km, limit 100 zł, zakres 6–20 października 2026, kategorię, darmowe wydarzenia i wyczyszczenie filtrów. Układ przy 360/390/768/1100/1280/1440 px nie poszerza strony ani nie wypycha kontrolek poza ekran. Motywy jasny i ciemny używają wspólnych tokenów. Kontrola typów, lint komponentu, 69 testów publicznego wyszukiwania i końcowy build przeszły (0 błędów, 15 dotychczasowych ostrzeżeń poza panelem). Ta korekta panelu jest na razie lokalna; wcześniejsze wdrożenie produkcyjne opisano w raporcie powyżej.
+Przeglądarka potwierdziła wybór Wrocławia klawiaturą, przejście do promienia 73 km, limit 100 zł, zakres 6–20 października 2026, kategorię, darmowe wydarzenia i wyczyszczenie filtrów. Układ przy 360/390/768/1100/1280/1440 px nie poszerza strony ani nie wypycha kontrolek poza ekran. Kontrola typów, lint komponentu, 69 testów publicznego wyszukiwania i końcowy build przeszły (0 błędów, 15 dotychczasowych ostrzeżeń poza panelem). Ta korekta panelu jest na razie lokalna; wcześniejsze wdrożenie produkcyjne opisano w raporcie powyżej.
 
 ## Odzyskiwanie hasła i obsługa konta — 2026-10-06
 
@@ -151,7 +173,7 @@ Pełny zapis wydarzenia, źródła i działań moderacji nadal nie jest jedną t
 - Obok nazwy miejsca widać strzałki „Poprzednie wydarzenie” i „Następne wydarzenie” oraz pozycję w talii. Na telefonie pod nazwą miejsca jest wskazówka „Przesuń kartę w bok”. Poziomy ruch na karcie, również na zdjęciu i tekście, przewija talię, a pionowy przewija listę. Zmianę karty ogłasza czytnik ekranu. Działają też odsłonięte krawędzie oraz strzałki klawiatury po ustawieniu fokusu na talii.
 - Na telefonie tylne karty mogą sięgać w boczne marginesy i są przycinane przy ekranie. Boczne obszary wyboru mieszczą się w widocznych 16-pikselowych marginesach. Podglądy są dekoracyjne, a akcje wydarzenia i zapis należą do karty na wierzchu. Talia zachowuje wybrany rekord podczas doładowania listy i respektuje ograniczony ruch.
 - Licznik talii dotyczy wydarzeń wczytanych do tej listy. Różne ID lub brak lokalizacji nadal nie są łączone po nazwie. Polecane i podobne wydarzenia zachowują swoje karuzele. Gest talii jest oddzielony od przełączania listy/mapy, a aktywna karta zachowuje zapis, szczegóły oraz pokazywanie na mapie.
-- Nowe kontrolki używają wspólnych tokenów obu motywów i mają widoczny fokus. Aktualny panel zachowuje pole miejscowości o wysokości 44 px oraz mobilne kontrolki o wysokości co najmniej 44 px; desktopowe segmenty i kategorie pozostają kompaktowe. Style panelu i talii są w `app/search-panel.css` i `app/event-venue-deck.css`; wartości filtrów, publiczne zapytania i URL pozostają w dotychczasowym modelu.
+- Kontrolki używają wspólnej palety i mają widoczny fokus. Aktualny panel zachowuje pole miejscowości o wysokości 44 px oraz mobilne kontrolki o wysokości co najmniej 44 px; desktopowe segmenty i kategorie pozostają kompaktowe. Style panelu i talii są w `app/search-panel.css` i `app/event-venue-deck.css`; wartości filtrów, publiczne zapytania i URL pozostają w dotychczasowym modelu.
 
 Ujednolicenie kart przeszło **165/165 testów w 16 plikach** oraz końcowy build z typami/lint (0 błędów, 15 ostrzeżeń). Odbiór dev obu motywów przy 1440 px potwierdził identyczne 922 × 178 px frontu talii i pojedynczej karty. Przy szerokościach 360/390/768/1100/1440 px front i pojedyncza karta miały odpowiednio 313/343/689/1021/922 px oraz jednakowe obrazy, bez poziomego overflow strony. Oba mobilne obszary wyboru działały bez poziomego przewijania; szczegóły karty 2 „Koniec Świata” fokusowały tytuł, a Escape przywrócił tę samą kartę, link i URL. Desktop potwierdził wybór boczny i strzałki. Po odświeżeniu produkcyjnego podglądu ponownie potwierdzono równe rozmiary przy 1440/390 px, pełną treść tylnych kart, brak dolnych kontrolek i overflow oraz mobilny wybór Ethno 3 i powrót klawiaturą do „Koniec Świata” 2 bez poziomego przewijania. Przywrócono ciemny motyw. Fizycznego gestu palcem nie testowano. Frontend nie został opublikowany na hostingu. Szczegóły: [postęp MVP](mvp-progress-2026-10-05.md).
 
@@ -173,7 +195,7 @@ Odbiór klawiatury potwierdził fokus na tytule i zmianę tytułu dokumentu, his
 
 ## Spójność publicznego UI — 2026-10-05
 
-- Strona główna i publiczne widoki korzystające z `HomePage` mają wspólne powierzchnie kart, filtry, typografię i odstępy w obu motywach. Style discovery są zebrane w `app/discovery.css`, importowanym po `app/globals.css`.
+- Strona główna i publiczne widoki korzystające z `HomePage` mają wspólne powierzchnie kart, filtry, typografię i odstępy. Style discovery są zebrane w `app/discovery.css`, importowanym po `app/globals.css`.
 - Panel wyszukiwania używa układu opisanego w sekcji „Ujednolicony panel filtrów” powyżej: cztery sekcje na desktopie i rozwijane dodatkowe filtry na telefonie.
 - Hero zachowuje pięć kompaktowych kafelków. Margines publicznego widoku na telefonie wynosi 16 px z każdej strony, a Polecane pozostają nad filtrami.
 - Zwykłe karty, karuzele Polecanych i karuzele miejsc używają wspólnych formatów daty, ceny, lokalizacji i odległości z `lib/event-presentation.ts`. Szczegóły również korzystają z tego formatu ceny i respektują oznaczenie całodniowe. Lokalizacja nie powtarza nazwy miasta, a odległość używa polskiego separatora dziesiętnego.
@@ -247,7 +269,7 @@ Strona główna `/`:
 - panel wyszukiwania posiada główną akcję „Pokaż wydarzenia”; kliknięcie buduje URL z wybranych filtrów (kategoria, miasto/lokalizacja) i nawiguje do odpowiedniej podstrony (np. `/koncerty/wroclaw` lub `/lokalizacja?lat=...&lng=...&radius=...`);
 - panel `SearchPanel` jest dostępny w publicznych widokach `HomePage`; miejsce i termin są widoczne od razu, cena i kategorie rozwijają się pod „Więcej filtrów”; na podstronach data filtruje dynamicznie, a zmiana kategorii lub miasta nawiguje po głównej akcji;
 - panel pokazuje aktywne filtry jako chipy z przyciskami usuwania oraz pozwala wyczyścić wszystkie wybory; podsumowanie pozostaje widoczne przy zwiniętych dodatkowych filtrach;
-- tło strony korzysta z tokenów wybranego motywu i przygaszonej dekoracji: `background.png` na większych ekranach oraz lekkich grafik mobilnych, w tym `background-dark-mobile.webp` w trybie ciemnym.
+- zdjęcie koncertu przechodzi w granatowe tło strony głównej na komputerze i na telefonie.
 - stan ładowania strony głównej używa skeletonu o stabilnej wysokości zbliżonej do finalnego układu, żeby ograniczać przesunięcia layoutu podczas streamingu danych.
 
 - autouzupelnianie lokalizacji najpierw dopasowuje aktywne miasta z tabeli `cities`, a potem scala je z wynikami Photon/OSM, czyli providera search-as-you-type dla miejsc; dzieki temu czesciowe wpisy typu `Srebrna Go`, `Stoszow` albo `Budzow` moga zwracac trafniejsze miejscowosci.
@@ -404,21 +426,30 @@ Gdy użytkownik wywoła adres URL z miastem, które nie istnieje w bazie danych 
 - Menu nawigacji jest dostosowane do urządzeń mobilnych (poniżej 1024px) – chowa się automatycznie i wysuwa za pomocą estetycznego przycisku hamburgera zmieniającego się w znak zamknięcia (X), blokując przewijanie strony pod spodem.
 - Navbar pokazuje „Moje konto i zapisane” kontom bez roli organizatora; organizator widzi jeden link do panelu organizatora.
 - Navbar nie pokazuje statycznego selektora lokalizacji, zeby nie sugerowac aktywnej lokalizacji uzytkownika.
-- Navbar ma przycisk zmiany motywu jasny/ciemny. Wybor zapisuje sie w `localStorage` pod kluczem `eventmap-theme`, jest ustawiany przed hydratacja strony i obejmuje publiczne strony, panele konta oraz panele admina/organizatora przez globalne tokeny CSS i nadpisania `data-theme="dark"`. Bez zapisanego wyboru mobile startuje domyslnie w trybie ciemnym. Mapa MapLibre zachowuje ten sam styl kafelkow i warstw co w trybie jasnym, a mobile dark mode uzywa osobnego tla `background-dark-mobile.webp`.
 
 ## Panel admina
 
+Układ wspólny dla wszystkich podstron `/admin/**` (od 2026-11-30):
+
+- boczne menu z grupami Przegląd / Wydarzenia / Słowniki / System, licznikiem kolejki „Do zatwierdzenia” i przyciskiem zwijania do paska ikon (wybór zapamiętany w przeglądarce; bez zapisanego wyboru ekrany 781–1535 px startują zwinięte); na telefonie menu jest poziomym, przewijanym paskiem;
+- na stronach admina cała karta strony (navbar + treść) jest szersza, do 1680 px;
+- listy (`/admin/events`, `/admin/review`, `/admin/organizers`, `/admin/locations`, `/admin/categories`, `/admin/cities`) wypełniają wysokość okna, a przewija się tylko tabela; nagłówek tabeli i pierwsza kolumna są przyklejone, paginacja jest stale widoczna w stopce tabeli;
+- filtry są w nagłówkach kolumn: pola tekstowe (zastosowanie po 450 ms lub Enter, Esc czyści), listy wyboru, zakresy dat w okienku z presetami (Dziś, 7/30 dni, Ten miesiąc / Minione); klik w nazwę kolumny sortuje, kolejny klik odwraca kierunek; filtry i sortowanie są w adresie URL, a zmiana filtra wraca na pierwszą stronę;
+- aktywne filtry widać jako chipy z usuwaniem pojedynczo lub „Wyczyść wszystko”; skrót `/` przenosi do pierwszego filtra;
+- przycisk „Kolumny” ukrywa i pokazuje kolumny (zapamiętane w przeglądarce); domyślnie ukryte są rzadziej używane kolumny, np. „Edytowano”, „Opublikowano”, „Promowanie”;
+- statusy wydarzeń mają kolorowe plakietki (szkic, do sprawdzenia, opublikowane, odrzucone, zarchiwizowane).
+
 `/admin`:
 
-- liczniki `pending_review`, `published`, `rejected`;
-- ostatnio dodane wydarzenia;
-- wspólny pasek nawigacji admina z przejściem do `Wydarzenia`, `Organizatorzy` i `Kategorie`;
-- linki do wydarzeń, organizatorów i kategorii.
+- pasek z liczbą wydarzeń czekających na decyzję (link do kolejki);
+- kafelki z liczbą wydarzeń w każdym statusie, prowadzące do przefiltrowanej listy;
+- ostatnio dodane wydarzenia i szybkie akcje (dodaj wydarzenie / lokalizację / organizatora, kolejka moderacji, Event Engine).
 
 `/admin/events`:
 
-- tabela wydarzeń;
-- akcje: edytuj, opublikuj, odrzuć, archiwizuj, usuń.
+- zakładki statusów z licznikami nad tabelą;
+- filtry w nagłówkach: tytuł/szukaj, termin, miasto, kategoria, organizator, status, promowanie, daty dodania i publikacji;
+- akcje w wierszu: edytuj (ikona), opublikuj (ikona, gdy nieopublikowane) oraz menu „⋯” z odrzuceniem z powodem, archiwizacją i trwałym usunięciem (z potwierdzeniem).
 
 `/admin/events/new` i `/admin/events/[id]/edit`:
 
@@ -453,7 +484,7 @@ Gdy użytkownik wywoła adres URL z miastem, które nie istnieje w bazie danych 
 `/admin/review`:
 
 - kolejka wydarzen ze statusem `draft` albo `pending_review`;
-- akcje: sprawdz, opublikuj, odrzuc.
+- akcje: sprawdz, opublikuj, odrzuc (okienko z polem powodu, który zobaczy organizator).
 
 `/admin/locations`:
 
@@ -595,7 +626,7 @@ Izolowane testy automatyczne istnieją w `tests/` i są uruchamiane przez Vitest
 
 ## Zasilanie katalogu — 2026-10-29
 
-Publiczne obrazy mają wspólną obsługę braków i błędów: lokalna fotografia tematyczna z oznaczeniem „Zdjęcie ilustracyjne” oraz nazwą, datą i miastem; przy nieznanym temacie własna oprawa typograficzna. Istniejące obrazy i plakaty mają pierwszeństwo oraz zachowują pełny kadr. Rozwiązanie obejmuje listę, karuzele, szczegóły, zapisane wydarzenia i mapowe podglądy, w obu motywach. Osiem fotografii ma zapisane źródła i licencje; generowanie AI jest wyłączone. [Zasady i implementacja](event-media-policy.md).
+Publiczne obrazy mają wspólną obsługę braków i błędów: lokalna fotografia tematyczna z oznaczeniem „Zdjęcie ilustracyjne” oraz nazwą, datą i miastem; przy nieznanym temacie własna oprawa typograficzna. Istniejące obrazy i plakaty mają pierwszeństwo oraz zachowują pełny kadr. Rozwiązanie obejmuje listę, karuzele, szczegóły, zapisane wydarzenia i mapowe podglądy. Osiem fotografii ma zapisane źródła i licencje; generowanie AI jest wyłączone. [Zasady i implementacja](event-media-policy.md).
 
 Opublikowano 21 zweryfikowanych wydarzeń w 10 miastach, w tym 8 bezpłatnych. Każda nowa pozycja ma źródło, autorski opis, potwierdzoną godzinę i współrzędne. Uzupełnianie całej Polski jest zaplanowane codziennie o 09:00 w lokalnej aplikacji Codex, przez przegląd źródeł i kontrolowany import. Szczegóły: [raport publikacji](content-supply-runs/2026-10-29.md) oraz [procedura zasilania](content-supply.md). Nie dodano crawlera do aplikacji ani zmian publicznego UI.
 

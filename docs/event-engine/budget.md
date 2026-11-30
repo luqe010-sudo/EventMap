@@ -8,7 +8,7 @@ Ceny orientacyjne z listopada 2026, do sprawdzenia przy zakupie. **Żadna płatn
 | Kopie poza serwerem | Backblaze B2 / Cloudflare R2 (kilka GB) | 0–5 zł | opcjonalne, zalecane |
 | Supabase Pro | jeśli baza przekroczy limit Free 500 MB | ok. 105 zł | przy 1000+ wydarzeń/dzień limit Free skończy się w ciągu kilku miesięcy; alternatywa: archiwizacja/usuwanie przeszłych wydarzeń (decyzja) |
 | Geokodowanie | publiczny Nominatim (darmowy, ≤1 req/s) + cache | 0 zł | przy dużej skali: własny Photon/Nominatim na VPS (więcej RAM) albo płatne API w budżecie |
-| LLM | nie używany | 0 zł | ewentualnie tylko naprawy kodu (etap 7), z limitem |
+| LLM | lokalny Codex właściciela (konto ChatGPT) — tymczasowo | 0 zł krańcowo | limity dzienne wywołań/tokenów w panelu; księga `costs` kategoria `llm` (`ai-module.md`). Przy przejściu na płatne API: `ENGINE_AI_PLN_PER_MTOK` i limity złotówkowe |
 | Rezerwa | — | reszta | |
 
 **Start: ok. 25–50 zł/mies.** (VPS + kopie), z rezerwą na Supabase Pro w ramach 300 zł.

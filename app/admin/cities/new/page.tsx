@@ -1,5 +1,4 @@
 import Link from "next/link";
-import AdminSectionNav from "@/components/AdminSectionNav";
 import CityPageEditorForm from "@/components/CityPageEditorForm";
 import { adminCreateCityPageAction } from "@/lib/admin-city-pages";
 import { requireAdmin } from "@/lib/auth";
@@ -19,7 +18,6 @@ export default async function AdminNewCityPage() {
         <Link href="/admin/cities" className="secondaryButton">Wróć do listy</Link>
       </div>
 
-      <AdminSectionNav active="cities" />
 
       <section className="managementPanel">
         <CityPageEditorForm

@@ -1,15 +1,25 @@
 import Link from "next/link";
+import { Plus } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
-import AdminSectionNav from "@/components/AdminSectionNav";
-import AdminTableFilters from "@/components/AdminTableFilters";
+import AdminTable, { ColumnHeader, type AdminColumn } from "@/components/admin/AdminTable";
+import AdminPageHeader from "@/components/admin/AdminPageHeader";
+import { DateCell, EditLink, EmptyRow } from "@/components/admin/AdminCells";
 import DeleteCategoryButton from "@/components/DeleteCategoryButton";
 import CategoryIcon from "@/components/CategoryIcon";
 import { type AdminCategoryFilters, listAdminCategories, adminDeleteCategoryAction } from "@/lib/admin-categories";
-import { formatPolishDate } from "@/lib/date-format";
 
 export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
+
+const columns: AdminColumn[] = [
+  { key: "name", label: "Nazwa", locked: true },
+  { key: "slug", label: "Slug" },
+  { key: "icon", label: "Ikona" },
+  { key: "order", label: "Kolejność" },
+  { key: "created", label: "Dodano" },
+  { key: "actions", label: "Akcje", locked: true }
+];
 
 export default async function AdminCategoriesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await requireAdmin("/admin/categories");
@@ -17,103 +27,67 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
   const categories = await listAdminCategories(filters);
 
   return (
-    <main className="appShell managementShell">
-      <div className="managementHeader">
-        <div>
-          <p className="eyebrow">Panel admina</p>
-          <h1>Kategorie</h1>
-        </div>
-        <Link href="/admin/categories/new" className="primaryButton">Dodaj kategorię</Link>
-      </div>
-
-      <AdminSectionNav active="categories" />
-
-      <AdminTableFilters
-        action="/admin/categories"
-        values={filters}
-        resultCount={categories.length}
-        fields={[
-          { name: "q", label: "Szukaj", placeholder: "Nazwa, slug, kolor..." },
-          { name: "icon", label: "Ikona", placeholder: "np. Music" }
-        ]}
-        sortOptions={categorySortOptions}
+    <main className="appShell managementShell admListPage">
+      <AdminPageHeader
+        title="Kategorie"
+        description="Kolor i ikona kategorii pojawiają się na pinezkach mapy i kartach wydarzeń."
+        actions={<Link href="/admin/categories/new" className="admSolidButton"><Plus size={16} aria-hidden="true" /> Dodaj kategorię</Link>}
       />
 
-      <section className="managementPanel">
-        <div className="managementTableWrap">
-          <table className="managementTable">
-            <thead>
-              <tr>
-                <th>Kolor</th>
-                <th>Nazwa</th>
-                <th>Slug</th>
-                <th>Ikona</th>
-                <th>Kolejność</th>
-                <th>Dodano</th>
-                <th>Akcje</th>
+      <AdminTable
+        id="categories"
+        basePath="/admin/categories"
+        values={filters}
+        defaultSort="sort_order"
+        defaultDir="asc"
+        columns={columns}
+        resultCount={categories.length}
+        filterLabels={{ q: "Szukaj", icon: "Ikona" }}
+      >
+        <table className="admTable">
+          <thead>
+            <tr>
+              <ColumnHeader label="Nazwa" col="name" sortKey="name" sticky filter={{ type: "text", name: "q", placeholder: "Nazwa, slug, kolor…" }} />
+              <ColumnHeader label="Slug" col="slug" sortKey="slug" />
+              <ColumnHeader label="Ikona" col="icon" sortKey="icon" filter={{ type: "text", name: "icon", placeholder: "np. Music" }} />
+              <ColumnHeader label="Kolejność" col="order" sortKey="sort_order" />
+              <ColumnHeader label="Dodano" col="created" sortKey="created_at" firstDir="desc" />
+              <ColumnHeader label="Akcje" col="actions" align="end" />
+            </tr>
+          </thead>
+          <tbody>
+            {categories.map((category) => (
+              <tr key={category.id}>
+                <td data-col="name" data-sticky="true">
+                  <span className="admCategoryName">
+                    <span className="admSwatch" style={{ background: category.color ?? "#64748b" }} title={category.color ?? undefined} aria-hidden="true" />
+                    <Link href={`/admin/categories/${category.id}/edit`} className="admTitleLink">{category.name}</Link>
+                  </span>
+                </td>
+                <td data-col="slug"><code className="admCode">{category.slug}</code></td>
+                <td data-col="icon">
+                  <span className="admIconCell">
+                    <CategoryIcon iconName={category.icon} size={16} />
+                    <span className="admMuted">{category.icon ?? "CircleHelp"}</span>
+                  </span>
+                </td>
+                <td data-col="order" className="admNum">{category.sort_order ?? "—"}</td>
+                <td data-col="created"><DateCell value={category.created_at} /></td>
+                <td data-col="actions" data-align="end">
+                  <div className="admRowActions">
+                    <EditLink href={`/admin/categories/${category.id}/edit`} />
+                    <DeleteCategoryButton deleteAction={adminDeleteCategoryAction.bind(null, category.id)} categoryName={category.name} />
+                  </div>
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {categories.map((cat) => (
-                <tr key={cat.id}>
-                  <td>
-                    <span
-                      style={{
-                        display: "inline-block",
-                        width: "18px",
-                        height: "18px",
-                        borderRadius: "50%",
-                        background: cat.color ?? "#64748b",
-                        border: "2px solid rgba(0,0,0,0.1)",
-                        verticalAlign: "middle"
-                      }}
-                    />
-                  </td>
-                  <td><strong>{cat.name}</strong></td>
-                  <td><code>{cat.slug}</code></td>
-                  <td>
-                    <span style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <CategoryIcon iconName={cat.icon} size={18} />
-                      <span style={{ fontSize: "0.85rem", color: "var(--ink-secondary)" }}>
-                        {cat.icon ?? "CircleHelp"}
-                      </span>
-                    </span>
-                  </td>
-                  <td>{cat.sort_order ?? "-"}</td>
-                  <td>{cat.created_at ? formatDate(cat.created_at) : "-"}</td>
-                  <td>
-                    <div className="tableActions">
-                      <Link href={`/admin/categories/${cat.id}/edit`}>Edytuj</Link>
-                      <DeleteCategoryButton
-                        deleteAction={adminDeleteCategoryAction.bind(null, cat.id)}
-                        categoryName={cat.name}
-                      />
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {categories.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="emptyTableCell">
-                    Brak kategorii dla wybranych filtrow.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </section>
+            ))}
+            {categories.length === 0 ? <EmptyRow colSpan={columns.length}>Brak kategorii dla wybranych filtrów.</EmptyRow> : null}
+          </tbody>
+        </table>
+      </AdminTable>
     </main>
   );
 }
-
-const categorySortOptions = [
-  { label: "Kolejność", value: "sort_order" },
-  { label: "Nazwa", value: "name" },
-  { label: "Slug", value: "slug" },
-  { label: "Ikona", value: "icon" },
-  { label: "Dodano", value: "created_at" }
-];
 
 function parseCategoryFilters(params: SearchParams): AdminCategoryFilters {
   return {
@@ -127,8 +101,4 @@ function parseCategoryFilters(params: SearchParams): AdminCategoryFilters {
 function readParam(value: string | string[] | undefined) {
   const item = Array.isArray(value) ? value[0] : value;
   return item?.trim() || undefined;
-}
-
-function formatDate(value: string) {
-  return formatPolishDate(value, { dateStyle: "medium", timeStyle: "short" });
 }

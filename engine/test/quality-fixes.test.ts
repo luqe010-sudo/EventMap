@@ -1,11 +1,18 @@
+import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import type { Database } from "../../database.types.ts";
 import { upsertCandidate } from "../src/agents/ingest.ts";
+import type { Services } from "../src/agents/types.ts";
+import { loadConfig } from "../src/config.ts";
 import { writeDescriptions } from "../src/content.ts";
 import { openDb } from "../src/db.ts";
 import { mergeDailySeries } from "../src/extract/series.ts";
 import type { EventFacts } from "../src/facts.ts";
 import { assessQuality, classifyCategory, fallbackCategory } from "../src/quality.ts";
-import { getSource, registerSource } from "../src/sources.ts";
+import { claim, enqueue } from "../src/queue.ts";
+import { createRuntime } from "../src/runtime.ts";
+import { getSource, registerSource, updateSource } from "../src/sources.ts";
+import { insertEvent } from "../src/supabase.ts";
 
 const base: EventFacts = {
   externalId: "1", title: "Wystawa „Szopki krakowskie”", startAt: "2026-12-07T09:00:00.000Z", endAt: null, isAllDay: false,
@@ -78,8 +85,64 @@ describe("categories", () => {
     expect(fallbackCategory({ ...base, title: "Gala Wolontariusza Roku" }, "koncerty", "Teatr", slugs)).toBeNull();
     expect(fallbackCategory({ ...base, title: "Kudo | Chrenowicz" }, null, "Filharmonia Koszalińska", slugs)).toBe("koncerty");
     expect(fallbackCategory({ ...base, title: "Spotkanie" }, null, "Urząd Miasta", slugs)).toBeNull();
-    const scored = assessQuality(base, { cityId: "c", categorySlug: "koncerty", categoryFromFallback: true, now });
+    const scored = assessQuality(base, { cityId: "c", categorySlug: "koncerty", categoryFromFallback: "strong", now });
     expect(scored.score).toBe(0.9);
+  });
+});
+
+describe("discovery during ingestion", () => {
+  it("stores the automated score and observation time without setting manual verification", async () => {
+    const written: Record<string, unknown> = {};
+    const client = createClient<Database>("https://supabase.example", "fixture-key", {
+      auth: { persistSession: false },
+      global: { fetch: async (input, init) => {
+        const table = new URL(String(input)).pathname.split("/").at(-1);
+        if (table === "locations") return Response.json([{ id: "location", name: base.venueName, address: base.address }]);
+        if (table !== "events" && table !== "event_sources") throw new Error("unexpected table");
+        written[table] = JSON.parse(String(init?.body));
+        return Response.json({ id: table, updated_at: now.toISOString() });
+      } }
+    });
+    const result = await insertEvent(client, {
+      sourceId: 1, sourceName: "Fixture", cityId: "radom", cityName: "Radom", categoryId: "kultura", facts: base,
+      shortDescription: "Wystawa", description: "Wystawa", publish: false, checkedAt: now.toISOString(), confidenceScore: 0.85
+    });
+    expect(written.events).toMatchObject({ confidence_score: 0.85, is_verified: false, status: "pending_review" });
+    expect(written.event_sources).toMatchObject({ last_seen_at: now.toISOString(), source_type: "engine" });
+    expect(result.status).toBe("pending_review");
+  });
+
+  it("records supported intents in the quality job and simulates updates without a write key", async () => {
+    const db = openDb(":memory:");
+    try {
+      const { id: sourceId } = registerSource(db, { url: "https://resursa.example.pl", discoveredVia: "test" })!;
+      updateSource(db, sourceId, { status: "active" });
+      const { id } = upsertCandidate(db, getSource(db, sourceId)!, {
+        ...base, title: "Koncert dla dzieci w plenerze", keywords: ["Z psem"]
+      }, null, now);
+      db.prepare("UPDATE candidates SET city_id = ?, city_name = ?, status = 'geo_ok' WHERE id = ?").run("radom", "Radom", id);
+      const services: Services = {
+        publicDb: null, serviceDb: null, geocode: async () => null, notify: async () => undefined,
+        catalog: async () => ({ categories: new Map([["koncerty", "muzyka"], ["rodzinne", "rodzina"]]), cities: [], loadedAt: 0 })
+      };
+      const runtime = createRuntime(db, loadConfig({ ENGINE_PUBLISH_MODE: "dry_run" }), {
+        get: async () => { throw new Error("network disabled in tests"); }, robotsAllows: async () => true
+      }, services, { now: () => now });
+      const runJob = async (agent: string, type: string) => {
+        const jobId = enqueue(db, agent, type, { candidateId: id }, { runAfter: now });
+        await runtime.runJob(claim(db, [agent], "test", 1000, now)!);
+        return JSON.parse((db.prepare("SELECT result FROM jobs WHERE id = ?").get(jobId) as { result: string }).result);
+      };
+      expect(await runJob("quality", "quality.check")).toMatchObject({
+        category: "rodzinne",
+        discovery: { audiences: ["family", "children"], moods: ["music", "culture", "outdoor"], features: ["with-dog"] }
+      });
+      db.prepare("UPDATE candidates SET status = 'ready', supabase_event_id = ? WHERE id = ?").run("existing", id);
+      expect(await runJob("publisher", "publish.candidate")).toEqual({ dryRun: true, wouldUpdate: true });
+      expect(db.prepare("SELECT status FROM candidates WHERE id = ?").get(id)).toMatchObject({ status: "ready" });
+    } finally {
+      db.close();
+    }
   });
 });
 
@@ -114,5 +177,73 @@ describe("title quoting", () => {
     const text = writeDescriptions({ ...base, title: "Wystawa „Szopki krakowskie”" }, "kultura", "Radom");
     expect(text.long).toContain("Wydarzenie kulturalne Wystawa „Szopki krakowskie” odbędzie się");
     expect(writeDescriptions({ ...base, title: "IRA" }, "koncerty", "Warszawa").long).toContain("Koncert „IRA” odbędzie się");
+  });
+});
+
+describe("autopublish guards from the local pilot", () => {
+  it("keeps date-only concerts out of autopublication but not date-only fairs", () => {
+    const concert = assessQuality({ ...base, title: "DŻEM", isAllDay: true }, { cityId: "c", categorySlug: "koncerty", categoryFromFallback: "strong", now });
+    expect(concert.issues.map(issue => issue.code)).toContain("time_unknown");
+    expect(concert.score).toBeLessThan(0.85);
+    const fair = assessQuality({ ...base, title: "Jarmark", isAllDay: true }, { cityId: "c", categorySlug: "targi", now });
+    expect(fair.score).toBe(1);
+  });
+
+  it("penalises weak source defaults (e.g. a multi-purpose arena) below the autopublish threshold", async () => {
+    const { fallbackStrength } = await import("../src/quality.ts");
+    expect(fallbackStrength(0.9)).toBe("strong");
+    expect(fallbackStrength(0.72)).toBe("weak");
+    expect(fallbackStrength(null)).toBe("weak");
+    expect(assessQuality({ ...base, title: "CAVALIADA Kraków 2027" }, { cityId: "c", categorySlug: "koncerty", categoryFromFallback: "weak", now }).score).toBe(0.8);
+    expect(assessQuality({ ...base, title: "IRA" }, { cityId: "c", categorySlug: "koncerty", categoryFromFallback: "strong", now }).score).toBe(0.9);
+  });
+});
+
+describe("classes and courses", () => {
+  it("sends classes to moderation instead of autopublication", () => {
+    const scored = assessQuality({ ...base, title: "Amanti dell'Opera - zajęcia wokalne" }, { cityId: "c", categorySlug: "koncerty", now });
+    expect(scored.issues.map(issue => issue.code)).toContain("class_like");
+    expect(scored.score).toBeLessThan(0.85);
+  });
+});
+
+describe("prices and tours found in the 300-limit run", () => {
+  it("reads the human cost text before Tribe's separator-less values", async () => {
+    const { tribeAmounts } = await import("../src/extract/tribe.ts");
+    expect(tribeAmounts({ cost: "PLN140,00", cost_details: { values: ["14000"] } })).toEqual([140]);
+    expect(tribeAmounts({ cost: "PLN99,00", cost_details: { values: ["9900"] } })).toEqual([99]);
+    expect(tribeAmounts({ cost: "20 – 40 zł", cost_details: { values: ["20", "40"] } })).toEqual([20, 40]);
+    expect(tribeAmounts({ cost: "Wstęp wolny", cost_details: { values: [] } })).toEqual([0]);
+    expect(tribeAmounts({ cost: "", cost_details: { values: ["35"] } })).toEqual([35]);
+  });
+
+  it("sends implausible prices to moderation and treats guided tours as culture", () => {
+    expect(assessQuality({ ...base, priceType: "paid", priceMin: 14000, priceMax: 14000 }, { cityId: "c", categorySlug: "kultura", now }).score).toBeLessThan(0.85);
+    expect(classifyCategory({ ...base, title: "Zwiedzanie Filharmonii w języku niemieckim" }, slugs)).toBe("kultura");
+  });
+});
+
+describe("raw item retention", () => {
+  it("keeps pages that are still waiting for extraction when a burst of detail pages arrives", async () => {
+    const { openDb: open } = await import("../src/db.ts");
+    const { storeRaw } = await import("../src/agents/ingest.ts");
+    const db = open(":memory:");
+    try {
+      const { id: sourceId } = registerSource(db, { url: "https://club.example.pl", discoveredVia: "test" })!;
+      updateSource(db, sourceId, { status: "active", integration_type: "jsonld" });
+      const page = (n: number) => `<script type="application/ld+json">{"@type":"Event","name":"Koncert ${n}","startDate":"2026-12-${10 + n}T19:00:00+01:00","location":{"@type":"Place","name":"Klub","address":"ul. Długa 1, 00-001 Warszawa"}}</script>`;
+      const ids = Array.from({ length: 8 }, (_, n) => storeRaw(db, sourceId, `https://club.example.pl/e/${n}`, "text/html", page(n)));
+      const services: Services = { publicDb: null, serviceDb: null, geocode: async () => null, notify: async () => undefined, catalog: async () => null };
+      const runtime = createRuntime(db, loadConfig({ ENGINE_ENV: "development" }), { get: async () => { throw new Error("network disabled"); }, robotsAllows: async () => true }, services, { now: () => now });
+      for (const rawItemId of ids) {
+        enqueue(db, "extraction", "extract.raw", { rawItemId, listing: false }, { runAfter: now });
+        await runtime.runJob(claim(db, ["extraction"], "test", 1000, now)!);
+      }
+      expect(db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status = 'dead'").get()).toMatchObject({ n: 0 });
+      expect(db.prepare("SELECT COUNT(*) AS n FROM candidates WHERE source_id = ?").get(sourceId)).toMatchObject({ n: 8 });
+      expect(db.prepare("SELECT COUNT(*) AS n FROM raw_items WHERE source_id = ?").get(sourceId)).toMatchObject({ n: 5 });
+    } finally {
+      db.close();
+    }
   });
 });

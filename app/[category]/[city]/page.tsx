@@ -3,8 +3,9 @@ import { cityTimeListingSeo } from "@/lib/listing-seo";
 import { redirectLowercasePath } from "@/lib/canonical-path";
 import { serializeJsonLd } from "@/lib/json-ld";
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import HomePage from "@/components/HomePage";
+import DiscoveryThemePage, { discoveryThemeMetadata } from "@/components/DiscoveryThemePage";
 import {
   getCategoryBySlugFromDb,
   listCategories,
@@ -19,6 +20,8 @@ import { searchAddress } from "@/lib/geocoding";
 import { parsePublicFilterParams } from "@/lib/filters";
 import { normalizeCitySearchFilters, publicSearchOptionsFromParams } from "@/lib/public-search-params";
 import { hasLocationCoordinates } from "@/lib/event-search";
+import { findDiscoveryTheme } from "@/lib/discovery-themes";
+import { discoveryPageNumber, discoveryThemePath, getDiscoveryPlace, themeSupportedInPlace } from "@/lib/discovery-theme-events";
 
 type Params = { category: string; city: string };
 type SearchParams = {
@@ -35,8 +38,21 @@ const dateFilterMap = {
   "ten-tydzien": "week",
 } as const;
 
+function hasLegacyThemeFilters(slug: string, filters: ReturnType<typeof parsePublicFilterParams>) {
+  return (slug === "dzis" || slug === "weekend") && Object.keys(filters).length > 0;
+}
+
+function redirectDiscoveryPath(path: string, params: SearchParams): never {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    for (const item of Array.isArray(value) ? value : value == null ? [] : [value]) query.append(key, item);
+  }
+  permanentRedirect(`${path}${query.size ? `?${query}` : ""}`);
+}
+
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<Params>;
   searchParams: Promise<SearchParams>;
@@ -72,8 +88,23 @@ export async function generateMetadata({
     });
   }
 
-  // 2. Try city + time
-  const cityLocation = await resolveCityLocation(categorySlug);
+  // Recognized discovery intents share the existing city/time dispatcher.
+  const theme = findDiscoveryTheme(citySlug);
+  const place = theme ? await getDiscoveryPlace(categorySlug) : null;
+  if (theme && place && themeSupportedInPlace(place, theme)) {
+    const query = await searchParams;
+    if (place.kind === "city" && hasLegacyThemeFilters(theme.slug, parsePublicFilterParams(query))) {
+      return listingMetadata({
+        ...cityTimeListingSeo(place.label, theme.slug as "dzis" | "weekend"),
+        alternates: { canonical: discoveryThemePath(place, theme) },
+        robots: { index: false, follow: true },
+      });
+    }
+    return discoveryThemeMetadata({ place, theme, page: discoveryPageNumber(query.strona) });
+  }
+
+  // Older city/date aliases and filters keep the original search workspace.
+  const cityLocation = theme ? (place?.kind === "city" ? place.location : null) : await resolveCityLocation(categorySlug);
   if (cityLocation) {
     const isTimeKeyword = citySlug === "dzis" || citySlug === "weekend" || citySlug === "ten-tydzien";
     if (!isTimeKeyword) return {};
@@ -256,8 +287,19 @@ export default async function CategoryCityPage({
     );
   }
 
+  const theme = findDiscoveryTheme(citySlug);
+  const place = theme ? await getDiscoveryPlace(categorySlug) : null;
+  if (theme && place && themeSupportedInPlace(place, theme)) {
+    if (categorySlug !== place.slug || citySlug !== theme.slug) {
+      redirectDiscoveryPath(discoveryThemePath(place, theme), resolvedSearchParams);
+    }
+    if (place.kind === "region" || !hasLegacyThemeFilters(theme.slug, requestedFilters)) {
+      return <DiscoveryThemePage place={place} theme={theme} page={discoveryPageNumber(resolvedSearchParams.strona)} />;
+    }
+  }
+
   // 2. Try city + time keyword
-  const cityLocation = await resolveCityLocation(categorySlug);
+  const cityLocation = theme ? (place?.kind === "city" ? place.location : null) : await resolveCityLocation(categorySlug);
   if (cityLocation) {
     const isTimeKeyword = citySlug === "dzis" || citySlug === "weekend" || citySlug === "ten-tydzien";
     if (!isTimeKeyword) {

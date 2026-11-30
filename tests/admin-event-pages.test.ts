@@ -2,10 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { AdminEventListPage } from "@/lib/admin-event-list";
 
-const mocks = vi.hoisted(() => ({ list: vi.fn(), review: vi.fn() }));
+const mocks = vi.hoisted(() => ({ list: vi.fn(), review: vi.fn(), counts: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireAdmin: vi.fn() }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...await importOriginal<typeof import("next/navigation")>(),
+  useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/admin/events"
+}));
 vi.mock("@/lib/admin-events", () => ({
-  listAdminEvents: mocks.list, listAdminReviewEvents: mocks.review,
+  listAdminEvents: mocks.list, listAdminReviewEvents: mocks.review, countAdminEventsByStatus: mocks.counts,
   adminDeleteEventAction: vi.fn(), adminSetEventStatusAction: vi.fn()
 }));
 import EventsPage from "../app/admin/events/page";
@@ -15,6 +20,7 @@ const empty: AdminEventListPage = { events: [], totalCount: 0, page: 1, pageSize
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.list.mockResolvedValue(empty); mocks.review.mockResolvedValue(empty);
+  mocks.counts.mockResolvedValue({ draft: 1, pending_review: 2, published: 3, rejected: 0, archived: 0 });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -22,7 +28,7 @@ describe("admin result states and navigation", () => {
   it.each([EventsPage, ReviewPage])("shows a real empty result without an unavailable warning", async (Page) => {
     const html = renderToStaticMarkup(await Page({ searchParams: Promise.resolve({}) }));
     expect(html).toContain("0 wyników");
-    expect(html).toContain("0–0 z 0");
+    expect(html).toContain("Pokazano <strong>0–0</strong> z <strong>0</strong>");
     expect(html).not.toContain('role="alert"');
     expect(html).not.toContain("Następna strona");
   });

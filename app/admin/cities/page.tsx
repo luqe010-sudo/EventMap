@@ -1,99 +1,26 @@
 import Link from "next/link";
-import AdminSectionNav from "@/components/AdminSectionNav";
-import AdminTableFilters from "@/components/AdminTableFilters";
+import { Plus } from "lucide-react";
+import { requireAdmin } from "@/lib/auth";
+import AdminTable, { ColumnHeader, type AdminColumn } from "@/components/admin/AdminTable";
+import AdminPageHeader from "@/components/admin/AdminPageHeader";
+import { Badge, DateCell, EditLink, EmptyRow, TextCell } from "@/components/admin/AdminCells";
 import { type AdminCityPageFilters, listAdminCityPages } from "@/lib/admin-city-pages";
-import { formatPolishDate } from "@/lib/date-format";
 
 export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
-export default async function AdminCitiesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const filters = parseCityPageFilters(await searchParams);
-  const cityPages = await listAdminCityPages(filters);
-
-  return (
-    <main className="appShell managementShell">
-      <div className="managementHeader">
-        <div>
-          <p className="eyebrow">Panel admina</p>
-          <h1>Miasta SEO</h1>
-        </div>
-        <Link href="/admin/cities/new" className="primaryButton">Dodaj miasto</Link>
-      </div>
-
-      <AdminSectionNav active="cities" />
-
-      <AdminTableFilters
-        action="/admin/cities"
-        values={filters}
-        resultCount={cityPages.length}
-        fields={[
-          { name: "q", label: "Szukaj", placeholder: "Miasto, slug, opis..." },
-          { name: "voivodeship", label: "Województwo" },
-          { name: "status", label: "Status", type: "select", options: statusOptions },
-          { name: "events", label: "Wydarzenia", type: "select", options: eventCountOptions }
-        ]}
-        sortOptions={citySortOptions}
-      />
-
-      <section className="managementPanel">
-        <div className="managementTableWrap">
-          <table className="managementTable">
-            <thead>
-              <tr>
-                <th>Miasto</th>
-                <th>Slug</th>
-                <th>Status</th>
-                <th>Województwo</th>
-                <th>Centrum</th>
-                <th>Wydarzenia</th>
-                <th>Dodano</th>
-                <th>Edytowano</th>
-                <th>Akcje</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cityPages.map((cityPage) => (
-                <tr key={cityPage.id}>
-                  <td><strong>{cityPage.city?.name ?? "Bez miasta"}</strong></td>
-                  <td><code>{cityPage.city?.slug ?? "-"}</code></td>
-                  <td>
-                    <span className={cityPage.city?.is_active ? "successPill" : "statusPill"}>
-                      {cityPage.city?.is_active ? "aktywna" : "wyłączona"}
-                    </span>
-                  </td>
-                  <td>{cityPage.city?.voivodeship ?? "-"}</td>
-                  <td>{formatCoordinates(cityPage.city?.latitude ?? null, cityPage.city?.longitude ?? null)}</td>
-                  <td>{cityPage.eventCount}</td>
-                  <td>{cityPage.created_at ? formatDate(cityPage.created_at) : "-"}</td>
-                  <td>{cityPage.updated_at ? formatDate(cityPage.updated_at) : "-"}</td>
-                  <td>
-                    <div className="tableActions">
-                      <Link href={`/admin/cities/${cityPage.id}/edit`}>Edytuj</Link>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {cityPages.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="emptyTableCell">
-                    Brak miast dla wybranych filtrow.
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </main>
-  );
-}
-
-function formatCoordinates(latitude: number | null, longitude: number | null) {
-  if (latitude == null || longitude == null) return "Brak centrum";
-  return `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
-}
+const columns: AdminColumn[] = [
+  { key: "name", label: "Miasto", locked: true },
+  { key: "slug", label: "Slug" },
+  { key: "status", label: "Status" },
+  { key: "voivodeship", label: "Województwo" },
+  { key: "center", label: "Centrum", defaultHidden: true },
+  { key: "events", label: "Wydarzenia" },
+  { key: "created", label: "Dodano", defaultHidden: true },
+  { key: "updated", label: "Edytowano" },
+  { key: "actions", label: "Akcje", locked: true }
+];
 
 const statusOptions = [
   { label: "Aktywne", value: "active" },
@@ -105,15 +32,79 @@ const eventCountOptions = [
   { label: "Bez wydarzeń", value: "without" }
 ];
 
-const citySortOptions = [
-  { label: "Miasto", value: "name" },
-  { label: "Slug", value: "slug" },
-  { label: "Województwo", value: "voivodeship" },
-  { label: "Liczba wydarzeń", value: "events" },
-  { label: "Dodano", value: "created_at" },
-  { label: "Edytowano", value: "updated_at" },
-  { label: "Status", value: "status" }
-];
+export default async function AdminCitiesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  await requireAdmin("/admin/cities");
+  const filters = parseCityPageFilters(await searchParams);
+  const cityPages = await listAdminCityPages(filters);
+
+  return (
+    <main className="appShell managementShell admListPage">
+      <AdminPageHeader
+        title="Miasta SEO"
+        description="Strony miast z opisem i metadanymi dla wyszukiwarek."
+        actions={<Link href="/admin/cities/new" className="admSolidButton"><Plus size={16} aria-hidden="true" /> Dodaj miasto</Link>}
+      />
+
+      <AdminTable
+        id="cities"
+        basePath="/admin/cities"
+        values={filters}
+        defaultSort="name"
+        defaultDir="asc"
+        columns={columns}
+        resultCount={cityPages.length}
+        filterLabels={{ q: "Szukaj", voivodeship: "Województwo", status: "Status", events: "Wydarzenia" }}
+        valueLabels={{
+          status: Object.fromEntries(statusOptions.map((option) => [option.value, option.label])),
+          events: Object.fromEntries(eventCountOptions.map((option) => [option.value, option.label]))
+        }}
+      >
+        <table className="admTable">
+          <thead>
+            <tr>
+              <ColumnHeader label="Miasto" col="name" sortKey="name" sticky filter={{ type: "text", name: "q", placeholder: "Miasto, slug, opis…" }} />
+              <ColumnHeader label="Slug" col="slug" sortKey="slug" />
+              <ColumnHeader label="Status" col="status" sortKey="status" filter={{ type: "select", name: "status", options: statusOptions }} />
+              <ColumnHeader label="Województwo" col="voivodeship" sortKey="voivodeship" filter={{ type: "text", name: "voivodeship", placeholder: "np. śląskie" }} />
+              <ColumnHeader label="Centrum" col="center" />
+              <ColumnHeader label="Wydarzenia" col="events" sortKey="events" firstDir="desc" filter={{ type: "select", name: "events", options: eventCountOptions }} />
+              <ColumnHeader label="Dodano" col="created" sortKey="created_at" firstDir="desc" />
+              <ColumnHeader label="Edytowano" col="updated" sortKey="updated_at" firstDir="desc" />
+              <ColumnHeader label="Akcje" col="actions" align="end" />
+            </tr>
+          </thead>
+          <tbody>
+            {cityPages.map((cityPage) => (
+              <tr key={cityPage.id}>
+                <td data-col="name" data-sticky="true">
+                  <Link href={`/admin/cities/${cityPage.id}/edit`} className="admTitleLink">{cityPage.city?.name ?? "Bez miasta"}</Link>
+                </td>
+                <td data-col="slug"><code className="admCode">{cityPage.city?.slug ?? "—"}</code></td>
+                <td data-col="status">
+                  {cityPage.city?.is_active ? <Badge tone="ok">Aktywna</Badge> : <Badge tone="muted">Wyłączona</Badge>}
+                </td>
+                <td data-col="voivodeship"><TextCell value={cityPage.city?.voivodeship} /></td>
+                <td data-col="center"><span className="admMuted">{formatCoordinates(cityPage.city?.latitude ?? null, cityPage.city?.longitude ?? null)}</span></td>
+                <td data-col="events" className="admNum">{cityPage.eventCount}</td>
+                <td data-col="created"><DateCell value={cityPage.created_at} /></td>
+                <td data-col="updated"><DateCell value={cityPage.updated_at} /></td>
+                <td data-col="actions" data-align="end">
+                  <div className="admRowActions"><EditLink href={`/admin/cities/${cityPage.id}/edit`} /></div>
+                </td>
+              </tr>
+            ))}
+            {cityPages.length === 0 ? <EmptyRow colSpan={columns.length}>Brak miast dla wybranych filtrów.</EmptyRow> : null}
+          </tbody>
+        </table>
+      </AdminTable>
+    </main>
+  );
+}
+
+function formatCoordinates(latitude: number | null, longitude: number | null) {
+  if (latitude == null || longitude == null) return "Brak centrum";
+  return `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
+}
 
 function parseCityPageFilters(params: SearchParams): AdminCityPageFilters {
   return {
@@ -129,8 +120,4 @@ function parseCityPageFilters(params: SearchParams): AdminCityPageFilters {
 function readParam(value: string | string[] | undefined) {
   const item = Array.isArray(value) ? value[0] : value;
   return item?.trim() || undefined;
-}
-
-function formatDate(value: string) {
-  return formatPolishDate(value, { dateStyle: "medium", timeStyle: "short" });
 }
