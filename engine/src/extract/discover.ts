@@ -17,7 +17,9 @@ export type SiteProbe = {
   termsPages: string[];
 };
 
-const LISTING_WORDS = /(wydarzen|imprez|kalendarz|repertuar|program|agenda|events?|koncert|spektakl|kultura|afisz|co-sie-dzieje|zapowiedz|harmonogram)/i;
+const LISTING_WORDS = /(wydarzen|imprez|kalendarz|kalendarium|repertuar|program|agenda|events?|koncert|spektakl|kultura|afisz|co-sie-dzieje|co-gdzie-kiedy|zapowiedz|nadchodzac|harmonogram|festiwal|seanse|wystawy)/i;
+/** Municipal pages that match the words above but never list events (programmes, waste, tenders…). */
+const NOT_LISTING = /(czyste[-_ ]powietrze|azbest|odpad|smieci|przetarg|zamowien|ogloszeni|rekrutac|nabor|dotacj|program[-_ ](?!kultur|wydarz|imprez)|programy[-_ ]i[-_ ]strategie|strategi|instytucje[-_ ]kultur|kontrol|bip\b|wybory|podatk|uchwal|zarzadzen|deklarac|harmonogram[-_ ]odbior)/i;
 const TERMS_WORDS = /(regulamin|polityka|terms|warunki|prawa-autorskie|copyright|nota-prawna|informacje-prawne)/i;
 
 export function probeSite(html: string, pageUrl: string): SiteProbe {
@@ -35,7 +37,7 @@ export function probeSite(html: string, pageUrl: string): SiteProbe {
     const href = url.toString();
     if (type.includes("text/calendar") || /\.ics(\?|$)/i.test(url.pathname + url.search) || /[?&](ical|outlook-ical)=/i.test(url.search) || /\/ical\/?$/i.test(url.pathname)) ics.add(href);
     else if ((link.rel ?? "").includes("alternate") && /(rss|atom)\+xml/.test(type)) rss.add(href);
-    else if (LISTING_WORDS.test(url.pathname) || LISTING_WORDS.test(link.text)) {
+    else if ((LISTING_WORDS.test(url.pathname) || LISTING_WORDS.test(link.text)) && !NOT_LISTING.test(url.pathname) && !NOT_LISTING.test(link.text)) {
       if (url.pathname.split("/").filter(Boolean).length <= 2) listing.add(href);
     }
     if (TERMS_WORDS.test(url.pathname) || TERMS_WORDS.test(link.text)) terms.add(href);
@@ -43,7 +45,7 @@ export function probeSite(html: string, pageUrl: string): SiteProbe {
   const hasJsonLdEvents = extractJsonLdBlocks(html).some(block => JSON.stringify(block).match(/"@type"\s*:\s*"[A-Za-z]*Event"/));
   const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
   // Most specific listing pages first ("wydarzenia", "kalendarz", "repertuar" beat "kultura", "program").
-  const rank = (href: string) => /(wydarzen|kalendarz|repertuar|events?|imprez|afisz)/i.test(new URL(href).pathname) ? 0 : 1;
+  const rank = (href: string) => /(wydarzen|kalendarz|kalendarium|repertuar|events?|imprez|afisz|zapowiedz|nadchodzac)/i.test(new URL(href).pathname) ? 0 : 1;
   return {
     icsFeeds: [...ics].slice(0, 5),
     rssFeeds: [...rss].slice(0, 5),

@@ -8,7 +8,9 @@
 
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
-import type { EngineConfig } from "../config.ts";
+import { consoleEmit, shortUrl } from "../console.ts";
+import { type EngineConfig, LEGACY_ROBOTS_TOKENS } from "../config.ts";
+import { egressGuard, VPN_DOWN_MESSAGE } from "./egress.ts";
 import type { Db } from "../db.ts";
 import { recall, remember } from "../store.ts";
 import { crawlDelaySeconds, isAllowed, parseRobots, type RobotsRules } from "./robots.ts";
@@ -36,9 +38,11 @@ export class FetchRefused extends Error {
 export type Fetcher = {
   get(url: string, options?: { etag?: string | null; lastModified?: string | null; accept?: string; skipRobots?: boolean }): Promise<FetchResult>;
   robotsAllows(url: string): Promise<boolean>;
+  /** Sitemaps announced in the site's robots.txt (cached with the robots rules); [] when robots denies all. */
+  robotsSitemaps?(url: string): Promise<string[]>;
 };
 
-type Deps = { fetchImpl?: typeof fetch; resolve?: (host: string) => Promise<string[]>; sleep?: (ms: number) => Promise<void>; now?: () => number };
+type Deps = { fetchImpl?: typeof fetch; resolve?: (host: string) => Promise<string[]>; sleep?: (ms: number) => Promise<void>; now?: () => number; vpnUp?: (() => boolean) | null };
 
 export function isPrivateAddress(address: string): boolean {
   if (isIP(address) === 4) {
@@ -80,8 +84,14 @@ export function createFetcher(db: Db, config: EngineConfig, deps: Deps = {}): Fe
   const now = deps.now ?? (() => Date.now());
   const nextSlot = new Map<string, number>();
   const robotsMemo = new Map<string, { rules: RobotsRules | "deny"; at: number }>();
+  const vpnUp = deps.vpnUp !== undefined ? deps.vpnUp : egressGuard(config.requireVpnInterface);
+  /** Allowed only if every identity we answer to is allowed (current neutral UA and the former public name). */
+  const allowedBy = (rules: RobotsRules, path: string) => [config.userAgent, ...LEGACY_ROBOTS_TOKENS].every(agent => isAllowed(rules, agent, path));
+  const delayBy = (rules: RobotsRules) => Math.max(0, ...[config.userAgent, ...LEGACY_ROBOTS_TOKENS].map(agent => crawlDelaySeconds(rules, agent) ?? 0)) || null;
 
   async function assertPublicHost(url: URL): Promise<void> {
+    // No VPN => nothing leaves this computer, not even the DNS lookup.
+    if (vpnUp && !vpnUp()) throw new Error(VPN_DOWN_MESSAGE);
     const host = url.hostname.replace(/^\[|\]$/g, "");
     const addresses = isIP(host) ? [host] : await resolve(host);
     if (!addresses.length || addresses.some(isPrivateAddress)) throw new FetchRefused("blocked_address", `Host ${host} wskazuje adres prywatny.`);
@@ -158,6 +168,8 @@ export function createFetcher(db: Db, config: EngineConfig, deps: Deps = {}): Fe
       else { text = (await readCapped(response)).text.slice(0, 500_000); rules = parseRobots(text); }
     } catch (error) {
       if (error instanceof FetchRefused && error.code === "blocked_address") throw error;
+      // VPN down is not an answer from the site: never cache it as a robots.txt disallow.
+      if (error instanceof Error && error.message === VPN_DOWN_MESSAGE) throw error;
       rules = "deny";
     }
     robotsMemo.set(origin, { rules, at: now() });
@@ -165,42 +177,67 @@ export function createFetcher(db: Db, config: EngineConfig, deps: Deps = {}): Fe
     return rules;
   }
 
+  function assertVpn(): void {
+    if (vpnUp && !vpnUp()) throw new Error(VPN_DOWN_MESSAGE);
+  }
+
   async function robotsAllows(raw: string): Promise<boolean> {
+    assertVpn();
     const url = validatePublicUrl(raw);
     const rules = await robotsFor(url);
-    return rules !== "deny" && isAllowed(rules, config.userAgent, url.pathname + url.search);
+    return rules !== "deny" && allowedBy(rules, url.pathname + url.search);
+  }
+
+  async function getPage(raw: string, options: Parameters<Fetcher["get"]>[1] = {}): Promise<FetchResult> {
+    assertVpn();
+    const url = validatePublicUrl(raw);
+    if (!options.skipRobots) {
+      const rules = await robotsFor(url);
+      if (rules === "deny" || !allowedBy(rules, url.pathname + url.search)) {
+        throw new FetchRefused("robots", `robots.txt nie pozwala pobrać ${url.pathname}`);
+      }
+      const delay = delayBy(rules);
+      if (delay && delay * 1000 > config.hostMinIntervalMs) await waitForSlot(url.host, Math.min(delay, 120) * 1000 - config.hostMinIntervalMs);
+    }
+    const headers: Record<string, string> = { accept: options.accept ?? "text/html,application/xhtml+xml,application/ld+json,text/calendar,application/rss+xml,application/xml;q=0.9,*/*;q=0.5" };
+    if (options.etag) headers["if-none-match"] = options.etag;
+    if (options.lastModified) headers["if-modified-since"] = options.lastModified;
+    const { response, finalUrl } = await rawGet(url, headers);
+    const base = {
+      status: response.status, url: finalUrl.toString(), contentType: response.headers.get("content-type"),
+      etag: response.headers.get("etag"), lastModified: response.headers.get("last-modified")
+    };
+    if (response.status === 304) return { ...base, ok: true, body: "", bytes: 0, notModified: true };
+    if (response.status === 429) {
+      const retry = Number(response.headers.get("retry-after") ?? "600");
+      nextSlot.set(finalUrl.host, now() + Math.min(Number.isFinite(retry) ? retry : 600, 86400) * 1000);
+      throw new FetchRefused("rate_limited", `Host ${finalUrl.host} ograniczył liczbę żądań (429).`);
+    }
+    const { text, bytes } = await readCapped(response);
+    if (looksLikeChallenge(response.status, text)) throw new FetchRefused("captcha", `Host ${finalUrl.host} wymaga weryfikacji (CAPTCHA/challenge) — nie obchodzimy.`);
+    if (response.status === 401 || response.status === 403) throw new FetchRefused("access_denied", `Brak dostępu (${response.status}) — nie obchodzimy.`);
+    return { ...base, ok: response.ok, body: text, bytes, notModified: false };
   }
 
   return {
     robotsAllows,
+    async robotsSitemaps(raw) {
+      assertVpn();
+      const rules = await robotsFor(validatePublicUrl(raw));
+      return rules === "deny" ? [] : rules.sitemaps ?? [];
+    },
     async get(raw, options = {}) {
-      const url = validatePublicUrl(raw);
-      if (!options.skipRobots) {
-        const rules = await robotsFor(url);
-        if (rules === "deny" || !isAllowed(rules, config.userAgent, url.pathname + url.search)) {
-          throw new FetchRefused("robots", `robots.txt nie pozwala pobrać ${url.pathname}`);
-        }
-        const delay = crawlDelaySeconds(rules, config.userAgent);
-        if (delay && delay * 1000 > config.hostMinIntervalMs) await waitForSlot(url.host, Math.min(delay, 120) * 1000 - config.hostMinIntervalMs);
+      const started = now();
+      try {
+        const result = await getPage(raw, options);
+        const size = result.notModified ? "bez zmian" : `${Math.max(1, Math.round(result.bytes / 1024))} KB`;
+        consoleEmit(db, { kind: "fetch", level: result.ok ? "debug" : "warn", text: `GET ${shortUrl(result.url)} → ${result.status} · ${size}`, ms: now() - started });
+        return result;
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        consoleEmit(db, { kind: "fetch", level: error instanceof FetchRefused ? "warn" : "error", text: `GET ${shortUrl(raw)} ✗ ${reason}`, ms: now() - started });
+        throw error;
       }
-      const headers: Record<string, string> = { accept: options.accept ?? "text/html,application/xhtml+xml,application/ld+json,text/calendar,application/rss+xml,application/xml;q=0.9,*/*;q=0.5" };
-      if (options.etag) headers["if-none-match"] = options.etag;
-      if (options.lastModified) headers["if-modified-since"] = options.lastModified;
-      const { response, finalUrl } = await rawGet(url, headers);
-      const base = {
-        status: response.status, url: finalUrl.toString(), contentType: response.headers.get("content-type"),
-        etag: response.headers.get("etag"), lastModified: response.headers.get("last-modified")
-      };
-      if (response.status === 304) return { ...base, ok: true, body: "", bytes: 0, notModified: true };
-      if (response.status === 429) {
-        const retry = Number(response.headers.get("retry-after") ?? "600");
-        nextSlot.set(finalUrl.host, now() + Math.min(Number.isFinite(retry) ? retry : 600, 86400) * 1000);
-        throw new FetchRefused("rate_limited", `Host ${finalUrl.host} ograniczył liczbę żądań (429).`);
-      }
-      const { text, bytes } = await readCapped(response);
-      if (looksLikeChallenge(response.status, text)) throw new FetchRefused("captcha", `Host ${finalUrl.host} wymaga weryfikacji (CAPTCHA/challenge) — nie obchodzimy.`);
-      if (response.status === 401 || response.status === 403) throw new FetchRefused("access_denied", `Brak dostępu (${response.status}) — nie obchodzimy.`);
-      return { ...base, ok: response.ok, body: text, bytes, notModified: false };
     }
   };
 }

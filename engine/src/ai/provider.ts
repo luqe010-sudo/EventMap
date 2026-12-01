@@ -1,5 +1,5 @@
-// AI provider for the Event Engine. Temporary backend: the owner's local Codex CLI
-// (`codex exec`, ChatGPT login, no API key). Safety rules for every call:
+// AI provider for the Event Engine. Codex backend: the owner's local Codex CLI
+// (`codex exec`, ChatGPT login, no API key); HTTP backends live in http-provider.ts. Safety rules for every call:
 // - untrusted page text goes only through stdin, fenced with a random boundary;
 // - the child process gets a minimal environment (no Supabase/control secrets);
 // - answers run read-only in an empty temporary directory, web search and apps off;
@@ -28,10 +28,18 @@ export type AiRequest = {
   cwd?: string;
 };
 
-export type AiResult = { output: unknown; inputTokens: number; outputTokens: number; model: string; durationMs: number };
+export type AiResult = { output: unknown; inputTokens: number; outputTokens: number; model: string; durationMs: number;
+  /** Backend that answered when it is not the configured one (the fallback); for the cost ledger. */
+  provider?: string };
 
 export type AiProvider = {
   name: string;
+  /** Prompt tokens every call costs on top of the data (agent instructions); used for quota estimates. */
+  callOverheadTokens: number;
+  /** Context window the provider runs with; null = large enough for any batch (Codex). */
+  contextTokens: number | null;
+  /** Only Codex may edit files (sandboxed parser repairs). */
+  supportsWorkspace: boolean;
   available(): { ok: boolean; reason: string | null };
   run(request: AiRequest): Promise<AiResult>;
 };
@@ -43,6 +51,9 @@ export class AiCallError extends Error {
     this.tokens = tokens;
   }
 }
+
+/** The backend refused because its usage limit is used up (e.g. OpenCode free tier): pause it, use the fallback. */
+export class AiLimitError extends AiCallError {}
 
 /** Environment variables a Codex child may see. Everything else (keys, tokens) is dropped. */
 const SAFE_ENV = new Set(["PATH", "PATHEXT", "SYSTEMROOT", "WINDIR", "COMSPEC", "SYSTEMDRIVE", "USERPROFILE", "HOME", "HOMEDRIVE", "HOMEPATH",
@@ -110,7 +121,7 @@ export function parseJsonAnswer(text: string): unknown {
 
 let chain: Promise<unknown> = Promise.resolve();
 
-function serialised<T>(fn: () => Promise<T>): Promise<T> {
+export function serialised<T>(fn: () => Promise<T>): Promise<T> {
   const run = chain.then(fn, fn);
   chain = run.catch(() => undefined);
   return run;
@@ -119,6 +130,9 @@ function serialised<T>(fn: () => Promise<T>): Promise<T> {
 export function createCodexProvider(config: EngineConfig): AiProvider {
   return {
     name: "codex",
+    callOverheadTokens: 10_000,
+    contextTokens: null,
+    supportsWorkspace: true,
     available() {
       if (config.aiProvider !== "codex") return { ok: false, reason: "ENGINE_AI_PROVIDER nie jest ustawiony na codex." };
       return resolveCodexBinary(config) ? { ok: true, reason: null } : { ok: false, reason: "Nie znaleziono Codex CLI (ENGINE_AI_CODEX_BIN)." };
@@ -172,8 +186,4 @@ async function runCodex(config: EngineConfig, request: AiRequest): Promise<AiRes
     rmSync(io, { recursive: true, force: true });
     if (work !== request.cwd) rmSync(work, { recursive: true, force: true });
   }
-}
-
-export function createAiProvider(config: EngineConfig): AiProvider | null {
-  return config.aiProvider === "codex" ? createCodexProvider(config) : null;
 }

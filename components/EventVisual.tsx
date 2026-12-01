@@ -5,6 +5,7 @@ import { CalendarDays, CarFront, HeartHandshake, MicVocal, Music2, PartyPopper, 
 import type { EventItem } from "@/lib/events";
 import { formatPolishDate } from "@/lib/date-format";
 import { getEventCategoryCoverPhoto, getEventCoverPhoto } from "@/lib/event-cover-media";
+import { imageSource, parseImageCredit } from "@/lib/image-credit";
 
 type VisualEvent = Pick<EventItem, "main_image_url" | "title" | "startDate" | "city" | "category" | "categorySlug" | "is_all_day">;
 
@@ -38,7 +39,10 @@ const categories = {
 
 /** Keep official posters intact and reserve event text for the card body. */
 export default function EventVisual({ event, variant = "card", decorative = true, loading = "lazy", className = "", imageClassName = "", draggable }: Props) {
-  const source = event.main_image_url?.trim() || "";
+  const rawSource = event.main_image_url?.trim() || "";
+  // Engine images with a free licence carry their credit in the URL fragment (lib/image-credit.ts).
+  const credit = parseImageCredit(rawSource);
+  const source = rawSource ? imageSource(rawSource) : "";
   const [failedSource, setFailedSource] = useState<string | null>(null);
   const [failedBackdrop, setFailedBackdrop] = useState<string | null>(null);
   const image = useRef<HTMLImageElement>(null);
@@ -57,15 +61,25 @@ export default function EventVisual({ event, variant = "card", decorative = true
   const Icon = palette.Icon;
   const date = formatPolishDate(event.startDate, { day: "numeric", month: "short", year: "numeric" });
   const time = event.is_all_day ? "Cały dzień" : formatPolishDate(event.startDate, { hour: "2-digit", minute: "2-digit" });
-  const label = hasImage ? `Grafika wydarzenia: ${event.title}` : `${event.title}. ${date}, ${time}. ${event.city || "Polska"}.${photo ? " Zdjęcie ilustracyjne." : ""}`;
+  const creditText = credit ? `Fot. ${credit.author ? `${credit.author}, ` : ""}${credit.license}, ${credit.sourceLabel}` : null;
+  const label = hasImage ? `Grafika wydarzenia: ${event.title}${creditText ? `. ${creditText}` : ""}` : `${event.title}. ${date}, ${time}. ${event.city || "Polska"}.${photo ? " Zdjęcie ilustracyjne." : ""}`;
   const style = { "--event-visual-accent": palette.accent, "--event-visual-tint": palette.tint } as CSSProperties;
 
   return (
     <div className={`eventVisual eventVisual--${variant} ${hasImage ? "eventVisual--image" : `eventVisual--cover${photo ? " eventVisual--photo" : ""}`} ${className}`.trim()}
-      style={style} role={decorative ? undefined : "img"} aria-label={decorative ? undefined : label} aria-hidden={decorative ? true : undefined}>
+      style={style} role={decorative || (hasImage && credit) ? undefined : "img"} aria-label={decorative || (hasImage && credit) ? undefined : label} aria-hidden={decorative ? true : undefined}
+      title={hasImage && creditText ? creditText : undefined}>
       {hasImage ? (
-        <img ref={image} src={source} alt="" className={`eventVisualImage ${imageClassName}`.trim()} loading={loading} draggable={draggable}
-          onError={() => setFailedSource(source)} />
+        <>
+          <img ref={image} src={source} alt={credit && !decorative ? `Grafika wydarzenia: ${event.title}` : ""} className={`eventVisualImage ${imageClassName}`.trim()} loading={loading} draggable={draggable}
+            onError={() => setFailedSource(source)} />
+          {credit && variant === "detail" ? (
+            <span className="eventVisualCredit">
+              Fot. {credit.author ? `${credit.author}, ` : ""}{credit.license}
+              {credit.sourceUrl ? <>{" · "}<a href={credit.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">{credit.sourceLabel}</a></> : null}
+            </span>
+          ) : null}
+        </>
       ) : (
         <div className="eventVisualCover">
           {photo ? <img ref={backdrop} className="eventVisualBackdrop" src={photo.url} alt="" width={1200} height={800} loading={loading} decoding="async" draggable={draggable}

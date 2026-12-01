@@ -1,6 +1,11 @@
 // Source Discovery: expands the source registry from legal, open datasets.
-// - Wikidata (CC0): official websites of all Polish gminas/powiats (TERC code)
-//   and of cultural/sports institutions.
+// - Wikidata (CC0): official websites of all Polish gminas/powiats (TERC code), cultural and
+//   sports institutions, festivals and big venues (arenas, stadiums, music clubs, cinemas).
+//   Each gets a priority from its importance (Wikipedia sitelinks, capacity, city population),
+//   so the big places are probed, approved and crawled first (owner 2026-12-01: "nie odkrywa
+//   faktycznych dużych stron z fajnymi wydarzeniami").
+// - Organisers and venues named with their own website in schema.org data of active sources
+//   (organizer.url / location.url) once ≥ 3 events point to them.
 // - Verified organiser domains from past curated batches (engine/data/seed-sources.json).
 // Discovery only registers candidates; nothing is crawled before legal review.
 
@@ -9,13 +14,17 @@ import { fileURLToPath } from "node:url";
 import { eventDetailLinks, probeSite } from "../extract/discover.ts";
 import { isBlockedDomain } from "../legal/policy.ts";
 import { FetchRefused } from "../net/fetcher.ts";
-import { domainOf, getSource, registerSource, updateSource, VOIVODESHIP_BY_TERC } from "../sources.ts";
+import type { Db } from "../db.ts";
+import { domainOf, getSource, homepageOf, registerSource, updateSource, VOIVODESHIP_BY_TERC } from "../sources.ts";
 import { recall, remember } from "../store.ts";
+import { pickWithExploration } from "../growth.ts";
 import { type AgentDefinition, DAY, PermanentError } from "./types.ts";
 
 export const WIKIDATA_CLASSES: Record<string, { kind: string; qids: string[]; label: string }> = {
   culture: { kind: "institution", label: "instytucje kultury", qids: ["Q5061188", "Q3152824", "Q33506", "Q1595639", "Q207694", "Q7075", "Q24354", "Q153562", "Q1060829"] },
   festivals: { kind: "organizer", label: "festiwale", qids: ["Q868557", "Q132241"] },
+  // arena, stadium, music venue, nightclub, cinema
+  venues: { kind: "venue", label: "hale, stadiony, kluby i kina", qids: ["Q641226", "Q483110", "Q8719053", "Q622425", "Q41253"] },
   sports: { kind: "organizer", label: "kluby sportowe", qids: ["Q476028", "Q847017"] },
   cities: { kind: "municipality", label: "miasta", qids: ["Q515", "Q3957", "Q925381"] }
 };
@@ -24,12 +33,62 @@ type Binding = Record<string, { value: string } | undefined>;
 
 export type DefaultVenue = { name: string; address: string; city: string; latitude: number; longitude: number };
 
-function sparqlMunicipalities(limit: number, offset: number): string {
-  return `SELECT ?i ?iLabel ?site ?terc WHERE { ?i wdt:P1653 ?terc ; wdt:P856 ?site . FILTER NOT EXISTS { ?i wdt:P576 ?dissolved } SERVICE wikibase:label { bd:serviceParam wikibase:language "pl". } } ORDER BY ?terc LIMIT ${limit} OFFSET ${offset}`;
+export function sparqlMunicipalities(limit: number, offset: number): string {
+  return `SELECT ?i ?iLabel ?site ?terc ?links ?pop WHERE { ?i wdt:P1653 ?terc ; wdt:P856 ?site . FILTER NOT EXISTS { ?i wdt:P576 ?dissolved } OPTIONAL { ?i wikibase:sitelinks ?links } OPTIONAL { ?i wdt:P1082 ?pop } SERVICE wikibase:label { bd:serviceParam wikibase:language "pl". } } ORDER BY ?terc LIMIT ${limit} OFFSET ${offset}`;
 }
 
-function sparqlClass(qids: string[], limit: number, offset: number): string {
-  return `SELECT ?i ?iLabel ?site ?terc ?admLabel WHERE { VALUES ?cls { ${qids.map(q => `wd:${q}`).join(" ")} } ?i wdt:P31 ?cls ; wdt:P17 wd:Q36 ; wdt:P856 ?site . FILTER NOT EXISTS { ?i wdt:P576 ?dissolved } OPTIONAL { ?i wdt:P131 ?adm . OPTIONAL { ?adm wdt:P1653 ?terc } } SERVICE wikibase:label { bd:serviceParam wikibase:language "pl". } } ORDER BY ?i LIMIT ${limit} OFFSET ${offset}`;
+export function sparqlClass(qids: string[], limit: number, offset: number): string {
+  return `SELECT ?i ?iLabel ?site ?terc ?admLabel ?links ?cap ?pop WHERE { VALUES ?cls { ${qids.map(q => `wd:${q}`).join(" ")} } ?i wdt:P31 ?cls ; wdt:P17 wd:Q36 ; wdt:P856 ?site . FILTER NOT EXISTS { ?i wdt:P576 ?dissolved } OPTIONAL { ?i wikibase:sitelinks ?links } OPTIONAL { ?i wdt:P1083 ?cap } OPTIONAL { ?i wdt:P131 ?adm . OPTIONAL { ?adm wdt:P1653 ?terc } OPTIONAL { ?adm wdt:P1082 ?pop } } SERVICE wikibase:label { bd:serviceParam wikibase:language "pl". } } ORDER BY ?i LIMIT ${limit} OFFSET ${offset}`;
+}
+
+/**
+ * Probe/crawl priority from importance (lower = sooner; 100 = unknown/small): Wikipedia
+ * sitelinks (how widely known the place is), the venue's capacity and its city's population.
+ * Only the order of work changes — legal review and quality stay the same for everyone.
+ */
+export function importancePriority(signals: { sitelinks?: number | null; capacity?: number | null; population?: number | null }): number {
+  let score = 0;
+  const links = signals.sitelinks ?? 0;
+  if (links > 0) score += Math.min(36, Math.round(Math.log2(links + 1) * 6));
+  const capacity = signals.capacity ?? 0;
+  score += capacity >= 10_000 ? 25 : capacity >= 2_000 ? 15 : capacity >= 500 ? 6 : 0;
+  const population = signals.population ?? 0;
+  score += population >= 500_000 ? 20 : population >= 150_000 ? 14 : population >= 50_000 ? 8 : population >= 20_000 ? 3 : 0;
+  return Math.max(20, 100 - score);
+}
+
+function numberOf(binding: { value: string } | undefined): number | null {
+  const value = binding ? Number(binding.value) : NaN;
+  return Number.isFinite(value) ? value : null;
+}
+
+/** Sites another source links to as an event's organiser/venue in schema.org: registered after this many events. */
+export const LINKED_SITE_MIN_EVENTS = 3;
+
+/**
+ * Remembers that an event of `from` names `url` as its organiser's or venue's own website
+ * (schema.org organizer.url / location.url). After LINKED_SITE_MIN_EVENTS different events the
+ * site is registered as a source (legal review as for any other). Returns the new source id.
+ */
+export function noteLinkedSite(db: Db, input: { url: string; name: string | null; kind: "organizer" | "venue"; from: { id: number; domain: string }; eventKey: string; city: string | null }): number | null {
+  const home = homepageOf(input.url);
+  if (!home) return null;
+  const domain = domainOf(home);
+  const site = (host: string) => host.split(".").slice(-2).join(".");
+  if (site(domain) === site(input.from.domain) || isBlockedDomain(domain)) return null;
+  const known = recall<{ events: string[]; name: string | null; kind: string; from: number[]; registered?: number } | null>(db, "linked_site", domain, null);
+  const events = [...new Set([...(known?.events ?? []), input.eventKey])].slice(-20);
+  const from = [...new Set([...(known?.from ?? []), input.from.id])].slice(-10);
+  const entry = { events, name: known?.name ?? input.name, kind: known?.kind ?? input.kind, from, registered: known?.registered };
+  let created: number | null = null;
+  if (!known?.registered && events.length >= LINKED_SITE_MIN_EVENTS) {
+    // More referring sources and events = a bigger, more active organiser.
+    const priority = Math.max(25, 50 - 5 * (from.length - 1) - Math.min(15, events.length - LINKED_SITE_MIN_EVENTS));
+    const result = registerSource(db, { url: home, name: entry.name, kind: entry.kind, city: input.city, discoveredVia: `jsonld_link:${input.from.domain}`, priority });
+    if (result) { entry.registered = result.id; if (result.created) created = result.id; }
+  }
+  remember(db, "linked_site", domain, entry);
+  return created;
 }
 
 export function voivodeshipFromTerc(terc: string | null | undefined): string | null {
@@ -39,7 +98,7 @@ export function voivodeshipFromTerc(terc: string | null | undefined): string | n
 export const discoveryAgent: AgentDefinition = {
   name: "discovery",
   title: "Source Discovery",
-  description: "Wyszukuje nowe źródła: Wikidata (CC0) — strony gmin, powiatów i instytucji; zweryfikowane domeny organizatorów; sondowanie stron pod kątem kalendarzy ICS/RSS/schema.org.",
+  description: "Wyszukuje nowe źródła: Wikidata (CC0) — strony gmin, powiatów, instytucji, festiwali i dużych obiektów (hale, stadiony, kluby, kina) z priorytetem wg znaczenia; organizatorzy wskazani w danych schema.org aktywnych źródeł; zweryfikowane domeny organizatorów; sondowanie stron pod kątem kalendarzy ICS/RSS/schema.org.",
   role: "worker",
   schedules: [
     { jobType: "discovery.seed", everyMs: 7 * DAY },
@@ -92,10 +151,11 @@ export const discoveryAgent: AgentDefinition = {
         if (!site || isBlockedDomain(safeDomain(site))) continue;
         const terc = row.terc?.value ?? null;
         const voivodeship = voivodeshipFromTerc(terc);
+        const importance = importancePriority({ sitelinks: numberOf(row.links), capacity: numberOf(row.cap), population: numberOf(row.pop) });
         const registered = registerSource(ctx.db, {
           url: site, name: row.iLabel?.value ?? null, kind, teryt: terc, voivodeship, city: row.admLabel?.value ?? null,
           wikidataId: row.i?.value.split("/").pop() ?? null, discoveredVia: `wikidata:${set}`,
-          priority: voivodeship && priorityBoost.includes(voivodeship) ? 60 : 100
+          priority: Math.min(importance, voivodeship && priorityBoost.includes(voivodeship) ? 60 : 100)
         });
         if (registered?.created) created += 1;
       }
@@ -106,8 +166,12 @@ export const discoveryAgent: AgentDefinition = {
     },
 
     async "discovery.probe_due"(_job, ctx) {
-      // Probe a bounded number of discovered sources per tick (priority first).
-      const rows = ctx.db.prepare("SELECT id FROM sources WHERE status = 'discovered' ORDER BY priority ASC, id ASC LIMIT 40").all() as Array<{ id: number }>;
+      // Dynamic allocation: while many approved sources wait for integration, discovering more of them
+      // adds work but no value — the batch shrinks; it grows back as the backlog clears.
+      const backlog = (ctx.db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE type = 'integration.activate' AND status IN ('queued','running')").get() as { n: number }).n;
+      const batch = backlog > 800 ? 10 : backlog > 300 ? 30 : 60;
+      const pool = ctx.db.prepare("SELECT id, opportunity_score FROM sources WHERE status = 'discovered' ORDER BY priority ASC, id ASC LIMIT 400").all() as Array<{ id: number; opportunity_score: number | null }>;
+      const rows = pickWithExploration(pool, batch, row => row.opportunity_score);
       for (const row of rows) {
         updateSource(ctx.db, row.id, { status: "probing" });
         ctx.enqueue("discovery.probe", { sourceId: row.id }, { dedupeKey: `probe:${row.id}`, priority: 90 });
@@ -115,7 +179,7 @@ export const discoveryAgent: AgentDefinition = {
       // Re-probe sources without integration after 30 days.
       const stale = ctx.db.prepare("SELECT id FROM sources WHERE status = 'no_integration' AND updated_at < ? LIMIT 20").all(new Date(ctx.now().getTime() - 30 * DAY).toISOString()) as Array<{ id: number }>;
       for (const row of stale) ctx.enqueue("discovery.probe", { sourceId: row.id }, { dedupeKey: `probe:${row.id}`, priority: 120 });
-      return { probing: rows.length, reprobe: stale.length };
+      return { probing: rows.length, reprobe: stale.length, backlog, batch };
     },
 
     async "discovery.probe"(job, ctx) {

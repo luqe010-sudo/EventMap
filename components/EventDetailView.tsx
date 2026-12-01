@@ -13,7 +13,8 @@ import EventDetailMap from "@/components/EventDetailMap";
 import ExpandableDescription from "@/components/ExpandableDescription";
 import { type EventItem, isFreeEvent } from "@/lib/events";
 import { formatPolishDate, getDateKeyInAppTimeZone } from "@/lib/date-format";
-import { formatEventCardPrice } from "@/lib/event-presentation";
+import { formatEventCardPrice, formatOccurrenceDate } from "@/lib/event-presentation";
+import { formatMoreOccurrences } from "@/lib/event-occurrences";
 import { hasLocationCoordinates } from "@/lib/event-search";
 import { getEventDirectionsUrl } from "@/lib/event-directions";
 import { categoryPath, eventPath, toSlug, toPluralCategoryName, toPluralCategorySlug, formatInCity } from "@/lib/slugs";
@@ -69,6 +70,8 @@ export default function EventDetailView({
     ? "#podobne-wydarzenia"
     : categoryPath(event.category);
   const googleMapsUrl = getEventDirectionsUrl(event);
+  const otherOccurrences = event.otherOccurrences ?? [];
+  const hiddenOccurrenceCount = Math.max(0, (event.otherOccurrenceCount ?? otherOccurrences.length) - otherOccurrences.length);
 
   return (
     <Wrapper className={wrapperClassName}>
@@ -298,6 +301,29 @@ export default function EventDetailView({
                 <strong>{fullDate}</strong>
               </div>
             </div>
+
+            {otherOccurrences.length ? (
+              <div className="edInfoItem edOtherDates" id="inne-terminy">
+                <div className="edInfoIcon">
+                  <CalendarDays size={18} strokeWidth={2.2} aria-hidden="true" />
+                </div>
+                <div className="edInfoText">
+                  <span className="edInfoLabel">Inne terminy w tym miejscu</span>
+                  <ul className="edOtherDatesList">
+                    {otherOccurrences.map((occurrence) => (
+                      <li key={occurrence.id}>
+                        <Link href={occurrence.path} className="edOtherDatesLink" prefetch={false}>
+                          <time dateTime={occurrence.startDate}>{formatOccurrenceDate(occurrence)}</time>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                  {hiddenOccurrenceCount > 0 ? (
+                    <span className="edOtherDatesMore">i {formatMoreOccurrences(hiddenOccurrenceCount).replace(/^jeszcze /, "")} więcej</span>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
 
             <div className="edInfoItem">
               <div className="edInfoIcon">

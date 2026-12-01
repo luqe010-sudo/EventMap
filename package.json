@@ -17,6 +17,9 @@
     "engine:typecheck": "tsc -p engine/tsconfig.json"
   },
   "dependencies": {
+    "@crawlee/basic": "3.18.2",
+    "@crawlee/memory-storage": "3.18.2",
+    "@crawlee/utils": "3.18.2",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.45.0",
     "lucide-react": "^1.17.0",

@@ -118,7 +118,7 @@ describe("AI consent and quotas", () => {
     const db = openDb(":memory:");
     const response = handleControl(db, codex, { method: "POST", path: "/api/ai", query: new URLSearchParams(), body: { tasks: { extract: true, describe: "yes" }, dailyCalls: 10, dailyTokens: 100000 }, actor: "admin:1" });
     expect(response.status).toBe(200);
-    expect(getAiSettings(db, codex).tasks).toEqual({ extract: true, categorize: false, describe: false, decide: false, repair: false });
+    expect(getAiSettings(db, codex).tasks).toEqual({ extract: true, categorize: false, describe: false, rewrite: false, decide: false, repair: false });
     const status = handleControl(db, codex, { method: "GET", path: "/api/status", query: new URLSearchParams(), body: {}, actor: "admin:1" }).body as { ai: { provider: string; settings: { dailyCalls: number } } };
     expect(status.ai).toMatchObject({ provider: "codex", settings: { dailyCalls: 10 } });
   });
@@ -154,7 +154,7 @@ describe("AI pipeline", () => {
     try {
       const requests: AiRequest[] = [];
       const provider: AiProvider = {
-        name: "fake", available: () => ({ ok: true, reason: null }),
+        name: "fake", callOverheadTokens: 10_000, contextTokens: null, supportsWorkspace: true, available: () => ({ ok: true, reason: null }),
         run: async request => { requests.push(request); return { output: { items: [{ id: 1, category: "koncerty", confidence: "high" }] }, inputTokens: 9000, outputTokens: 40, model: request.model, durationMs: 1 }; }
       };
       const services: Services = {

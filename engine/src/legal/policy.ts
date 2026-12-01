@@ -3,11 +3,13 @@
 // `legal_rules`). Anything ambiguous goes to the owner's decision queue.
 //
 // What every accepted source is allowed to give us: facts about public events
-// (title, date, place, price, link). Never descriptions, images or posters;
-// our descriptions are written from facts. Each published record links back
+// (title, date, place, price, link, labelled details). The organiser's text is never
+// published as such (our descriptions come from facts or the verified AI rewrite) and an
+// image only with its own reusable licence (media.ts). Each published record links back
 // to the organiser's page and can be retracted per source.
 
-export const LEGAL_RULES_VERSION = "2026-11-26.v1";
+// v2 (2026-11-30, owner: "Tak rozszerz reguły"): L6 covers public-sector pages in any format, not only feeds.
+export const LEGAL_RULES_VERSION = "2026-11-30.v2";
 
 export type LegalRuleId = "L4_open_license" | "L5_organizer_own_channel" | "L6_public_sector";
 
@@ -22,7 +24,7 @@ export const LEGAL_RULES: Record<LegalRuleId, { title: string; description: stri
   },
   L6_public_sector: {
     title: "Informacja sektora publicznego",
-    description: "Jednostka publiczna (gmina, powiat, instytucja kultury samorządu, domena gov.pl) publikuje kalendarz wydarzeń. Ponowne wykorzystanie zgodnie z ustawą z 11.08.2021 o otwartych danych i ponownym wykorzystywaniu ISP, o ile strona nie określa warunków ograniczających. Tylko fakty, bez zdjęć i cudzych opisów."
+    description: "Jednostka publiczna (gmina, powiat, instytucja kultury samorządu, domena gov.pl) publikuje informacje o wydarzeniach — w dowolnej formie: kanał (ICS, RSS, schema.org, API) albo zwykła strona HTML. Ponowne wykorzystanie zgodnie z ustawą z 11.08.2021 o otwartych danych i ponownym wykorzystywaniu ISP, o ile strona nie określa warunków ograniczających. Tylko fakty, bez zdjęć i cudzych opisów."
   }
 };
 
@@ -34,8 +36,17 @@ export const BLOCKED_DOMAINS = [
   "naszemiasto.pl", "trojmiasto.pl", "kulturalnie.waw.pl", "kiedy-gdzie.pl", "bilety.pl", "abilet.pl", "ticketswap.pl"
 ];
 
+/** Web archives hold copies of old pages: never a source of current events (Event Engine 2.0). */
+export const ARCHIVE_DOMAINS = ["web.archive.org", "archive.org", "archive.ph", "archive.today", "archive.is", "webcache.googleusercontent.com", "cachedview.nl"];
+
+export function isArchiveDomain(domain: string): boolean {
+  const host = domain.toLowerCase().replace(/^www\./, "");
+  return ARCHIVE_DOMAINS.some(archive => host === archive || host.endsWith(`.${archive}`));
+}
+
 export function isBlockedDomain(domain: string): boolean {
   const host = domain.toLowerCase().replace(/^www\./, "");
+  if (isArchiveDomain(host)) return true;
   return BLOCKED_DOMAINS.some(blocked => host === blocked || host.endsWith(`.${blocked}`));
 }
 
@@ -69,6 +80,10 @@ export type LegalObservation = {
   ownerDecision: "approved" | "rejected" | null;
   /** Who made that decision: the owner, or the AI decide task (owner consent 2026-11-30). */
   decisionBy?: "owner" | "ai";
+  /** The URL is the entity's official website from Wikidata (P856) or the curated venue list, not a found page. */
+  officialSite?: boolean;
+  /** Owner policy html_l5: L5 sources may also be read from plain HTML pages. */
+  htmlL5?: boolean;
 };
 
 export type LegalVerdict = {
@@ -132,9 +147,15 @@ export function evaluateSource(observation: LegalObservation, approvedRules: Rea
   let candidate: LegalRuleId | null = null;
   let basis = "";
   if (license) { candidate = "L4_open_license"; basis = `Licencja ${license}.`; }
-  else if (observation.isPublicSector && observation.integration !== "unknown") { candidate = "L6_public_sector"; basis = "Informacja sektora publicznego, brak warunków ograniczających."; }
+  // v2: the re-use basis (ISP act) does not depend on the format; plain pages are read by the HTML reader.
+  else if (observation.isPublicSector) { candidate = "L6_public_sector"; basis = "Informacja sektora publicznego, brak warunków ograniczających."; }
   else if (["organizer", "institution", "venue", "municipality"].includes(observation.kind) && ["ics", "rss", "jsonld", "json_api"].includes(observation.integration)) {
     candidate = "L5_organizer_own_channel"; basis = "Własny kanał organizatora, brak zakazu w regulaminie, robots.txt pozwala.";
+  }
+  // Owner 2026-11-30 ("decyzje muszą być podejmowane bardziej automatycznie, nawet bez AI"), with html_l5 approved:
+  // the official website of a museum, library, theatre, club or festival (from Wikidata/curated list) is its own channel.
+  else if (observation.htmlL5 && observation.officialSite && ["organizer", "institution", "venue"].includes(observation.kind)) {
+    candidate = "L5_organizer_own_channel"; basis = "Oficjalna strona organizatora (Wikidata/lista kuratorska), odczyt faktów z HTML za zgodą właściciela (html_l5); brak zakazu w regulaminie, robots.txt pozwala.";
   }
   if (!candidate) return { ...base, outcome: "needs_owner", rule: "none", basis: "Brak jednoznacznej podstawy — wymaga decyzji właściciela.", license };
   if (!approvedRules.has(candidate)) {

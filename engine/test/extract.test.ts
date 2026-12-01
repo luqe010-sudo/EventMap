@@ -3,6 +3,7 @@ import { writeDescriptions } from "../src/content.ts";
 import { eventDetailLinks, parseRss, probeSite } from "../src/extract/discover.ts";
 import { parseIcs } from "../src/extract/ics.ts";
 import { extractJsonLdEvents } from "../src/extract/jsonld.ts";
+import { licensedSourceImage } from "../src/media.ts";
 import { parseLocationString, priceFromText } from "../src/extract/common.ts";
 import { eventKey, parseFlexibleDate, titleSimilarity } from "../src/facts.ts";
 import { assessQuality, classifyCategory } from "../src/quality.ts";
@@ -58,7 +59,9 @@ describe("JSON-LD", () => {
     expect(jazz.priceType).toBe("free");
     expect(jazz.url).toBe("https://opole.example.pl/wydarzenie/jazz");
     expect(JSON.stringify(jazz)).not.toContain("COPYRIGHTED");
-    expect(JSON.stringify(jazz)).not.toContain("poster.jpg");
+    // A poster without a stated licence is only a candidate: it is never chosen for publication.
+    expect(jazz.details?.images?.[0]).toMatchObject({ url: "https://x/poster.jpg", license: null });
+    expect(licensedSourceImage(jazz.details?.images, jazz.url)).toBeNull();
     expect(cancelled.status).toBe("cancelled");
     expect(cancelled.priceMin).toBe(40);
     expect(cancelled.priceMax).toBe(120);

@@ -2,12 +2,13 @@
 // notifications and the rate-limited, cached geocoder.
 
 import type { Services } from "./agents/types.ts";
-import { createAiProvider } from "./ai/provider.ts";
+import { createAiProvider } from "./ai/providers.ts";
 import type { NominatimPlace } from "./cities.ts";
 import { recordCost } from "./budget.ts";
 import type { EngineConfig } from "./config.ts";
 import { type Db, nowIso } from "./db.ts";
 import { createConnectivityProbe } from "./net/connectivity.ts";
+import { egressGuard } from "./net/egress.ts";
 import type { Fetcher } from "./net/fetcher.ts";
 import { log, recall, remember } from "./store.ts";
 import { type Catalog, loadCatalog, publicClient, serviceClient } from "./supabase.ts";
@@ -33,10 +34,12 @@ export function createServices(db: Db, config: EngineConfig, fetcher: Fetcher, o
   let catalog: Catalog | null = null;
   let catalogPromise: Promise<Catalog | null> | null = null;
   let geocodeChain: Promise<unknown> = Promise.resolve();
+  const vpnUp = egressGuard(config.requireVpnInterface);
 
   async function notify(title: string, message: string, severity: "info" | "warning" | "critical" = "info"): Promise<void> {
     log(db, severity === "critical" ? "error" : severity === "warning" ? "warn" : "info", "notify", `${title}: ${message}`);
     if (!config.notifyWebhookUrl) return;
+    if (vpnUp && !vpnUp()) return; // never through the home connection
     // Rate-limit identical titles to once per hour.
     const last = recall<number>(db, "notify", title, 0);
     if (Date.now() - last < 3600_000 && severity !== "critical") return;
@@ -114,7 +117,7 @@ export function createServices(db: Db, config: EngineConfig, fetcher: Fetcher, o
     notify,
     geocode,
     ai: createAiProvider(config),
-    networkUp: createConnectivityProbe(config.supabaseUrl),
+    networkUp: createConnectivityProbe(config.supabaseUrl, fetch, egressGuard(config.requireVpnInterface)),
     async lookupCity(name: string): Promise<NominatimPlace[]> {
       if (!config.nominatimUrl) return [];
       const key = `city:${name.toLowerCase()}`;

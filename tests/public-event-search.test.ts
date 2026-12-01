@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase", () => ({ createSupabaseServerClient: vi.fn() }));
 
 import { createSupabaseServerClient } from "../lib/supabase";
-import { getActiveCityLocations, listPublicEventsByIds, mapCityPageToLocation, rankPublicEvents, readPublicMarkerInventory, resolveCityLocation, searchPublicEventCategoryCounts, searchPublicEventMarkers, searchPublicEvents, type CityPage } from "../lib/events";
+import { getActiveCityLocations, listOtherPublicOccurrences, listPublicEventsByIds, mapCityPageToLocation, rankPublicEvents, readPublicMarkerInventory, resolveCityLocation, searchPublicEventCategoryCounts, searchPublicEventMarkers, searchPublicEvents, type CityPage } from "../lib/events";
 
 type Row = Record<string, unknown>;
 type Trace = { table: string; selection: string; methods: Array<[string, ...unknown[]]>; from: number; to: number };
@@ -81,6 +81,13 @@ function mockDatabase(
         }
         return builder;
       },
+      ilike(key: string, pattern: string) {
+        trace.methods.push(["ilike", key, pattern]);
+        const literal = pattern.replace(/\\([\\%_])/g, "$1").toLocaleLowerCase("pl");
+        filters.push(row => String(valueAt(row, key)).toLocaleLowerCase("pl") === literal);
+        return builder;
+      },
+      limit(count: number) { trace.methods.push(["limit", count]); trace.to = trace.from + count - 1; return builder; },
       range(start: number, end: number) { trace.from = start; trace.to = end; trace.methods.push(["range", start, end]); return builder; },
       maybeSingle() { single = true; return builder; },
       returns() { return Promise.resolve(result()); },
@@ -366,5 +373,65 @@ describe("ranked public search", () => {
     const result = await rankPublicEvents({}, candidate => candidate.tags.length, () => 0);
     expect(result).toMatchObject({ totalCount: 1, results: [{ event: { id: "visible", tags: [] }, match: 0 }] });
     expect(traces.filter(trace => trace.selection.includes("classificationTags"))).toHaveLength(1);
+  });
+});
+
+describe("repeated dates of one event", () => {
+  const venue = { id: "venue-1", city_id: city.id, name: "Teatr", address: "ul. Teatralna 1", ...centre, city };
+  const show = (id: string, start: string, overrides: Row = {}) =>
+    event(id, { title: "Straszny dwór", slug: `straszny-dwor-${id}`, start_at: start, location: venue, location_id: venue.id, ...overrides });
+
+  it("shows one card per event and venue at its first date, carrying the other dates and counting cards", async () => {
+    mockDatabase([
+      show("d3", "2026-12-09T18:00:00Z"),
+      show("d1", "2026-12-04T18:00:00Z", { is_all_day: false }),
+      event("concert", { start_at: "2026-12-05T18:00:00Z" }),
+      show("d2", "2026-12-06T18:00:00Z"),
+      show("elsewhere", "2026-12-07T18:00:00Z", { location: { ...venue, id: "venue-2" }, location_id: "venue-2" })
+    ]);
+    const result = await searchPublicEvents({ dateFrom: "2026-12-01T00:00:00Z" });
+    expect(result.events.map(item => item.id)).toEqual(["d1", "concert", "elsewhere"]);
+    expect(result.totalCount).toBe(3);
+    expect(result.events[0]).toMatchObject({ otherOccurrenceCount: 2 });
+    expect(result.events[0].otherOccurrences?.map(item => [item.id, item.path])).toEqual([
+      ["d2", "/koncerty/warszawa/straszny-dwor-d2"],
+      ["d3", "/koncerty/warszawa/straszny-dwor-d3"]
+    ]);
+    expect(result.events[1].otherOccurrences).toBeUndefined();
+
+    const markers = await searchPublicEventMarkers({ dateFrom: "2026-12-01T00:00:00Z" });
+    expect(markers.map(marker => marker.id)).toEqual(["d1", "concert", "elsewhere"]);
+    expect(markers[0]).toMatchObject({ otherOccurrenceCount: 2, otherOccurrenceDates: [
+      { startDate: "2026-12-06T18:00:00Z", isAllDay: false }, { startDate: "2026-12-09T18:00:00Z", isAllDay: false }
+    ] });
+    expect(await searchPublicEventCategoryCounts({ dateFrom: "2026-12-01T00:00:00Z" })).toMatchObject([{ category: "Koncerty", count: 3 }]);
+  });
+
+  it("lists other public dates for the event page, matching the title literally at the same venue", async () => {
+    mockDatabase([
+      show("current", "2026-12-04T18:00:00Z"),
+      show("next", "2026-12-06T18:00:00Z"),
+      show("draft", "2026-12-07T18:00:00Z", { status: "draft" }),
+      show("other-title", "2026-12-08T18:00:00Z", { title: "Halka" }),
+      show("other-venue", "2026-12-08T18:00:00Z", { location: { ...venue, id: "venue-2" }, location_id: "venue-2" })
+    ]);
+    const current = (await searchPublicEvents({ dateFrom: "2026-12-01T00:00:00Z" })).events[0];
+    const dates = await listOtherPublicOccurrences(current, new Date("2026-12-01T00:00:00Z"));
+    expect(dates.map(item => item.id)).toEqual(["next"]);
+    const query = traces.at(-1)!;
+    expect(query.methods).toContainEqual(["eq", "location_id", "venue-1"]);
+    expect(query.methods).toContainEqual(["ilike", "title", "Straszny dwór"]);
+    expect(query.methods).toContainEqual(["eq", "status", "published"]);
+    expect(query.methods).toContainEqual(["or", "start_at.gte.2026-12-01T00:00:00.000Z,end_at.gt.2026-12-01T00:00:00.000Z"]);
+  });
+
+  it("escapes LIKE wildcards in the title and skips events without a venue", async () => {
+    mockDatabase([show("a", "2026-12-04T18:00:00Z", { title: "100% jazzu_live" })]);
+    const [current] = (await searchPublicEvents({ dateFrom: "2026-12-01T00:00:00Z" })).events;
+    await listOtherPublicOccurrences(current, new Date("2026-12-01T00:00:00Z"));
+    expect(traces.at(-1)!.methods).toContainEqual(["ilike", "title", "100\\% jazzu\\_live"]);
+    traces.length = 0;
+    expect(await listOtherPublicOccurrences({ ...current, location: null })).toEqual([]);
+    expect(traces).toHaveLength(0);
   });
 });

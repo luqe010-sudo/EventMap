@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { listPublicEventsByIds } from "@/lib/events";
+import { listOtherPublicOccurrences, listPublicEventsByIds } from "@/lib/events";
 import { PUBLIC_EVENT_NO_STORE_HEADERS } from "@/lib/public-event-cache";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,15 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<P
       return NextResponse.json({ error: "Nie znaleziono wydarzenia." }, { status: 404, headers: PUBLIC_EVENT_NO_STORE_HEADERS });
     }
 
-    return NextResponse.json({ event }, { headers: PUBLIC_EVENT_NO_STORE_HEADERS });
+    // Other dates are an extra: a failed read still returns the event.
+    const otherOccurrences = await listOtherPublicOccurrences(event).catch((error: unknown) => {
+      console.error("[event-detail-api] Failed to load other dates", error);
+      return [];
+    });
+    const body = otherOccurrences.length
+      ? { ...event, otherOccurrences: otherOccurrences.slice(0, 24), otherOccurrenceCount: otherOccurrences.length }
+      : event;
+    return NextResponse.json({ event: body }, { headers: PUBLIC_EVENT_NO_STORE_HEADERS });
   } catch (error) {
     console.error("[event-detail-api] Failed to load event", error);
     return NextResponse.json(

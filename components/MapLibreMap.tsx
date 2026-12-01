@@ -8,6 +8,8 @@ import type { EventItem, EventMapMarker, KnownLocation } from "@/lib/events";
 import { hasLocationCoordinates } from "@/lib/event-search";
 import { eventPath } from "@/lib/slugs";
 import { formatPolishDate } from "@/lib/date-format";
+import { formatOccurrenceList } from "@/lib/event-presentation";
+import { formatMoreOccurrences } from "@/lib/event-occurrences";
 import { getEventCoverPhoto } from "@/lib/event-cover-media";
 import { getMapSpiderLayout } from "@/lib/map-spider-layout";
 import * as LucideIcons from "lucide-react";
@@ -48,20 +50,23 @@ type EventFeatureProperties = {
   startDate?: string;
   city?: string;
   url?: string;
+  /** Other dates of the same event at this place, folded into this pin. */
+  moreCount?: number;
+  /** Their first dates, already formatted ("pt 5 gru · 19:00, …"). */
+  moreDates?: string;
 };
 
 type MapEvent = EventMapMarker | EventItem;
 type EventFeatureCollection = GeoJSON.FeatureCollection<GeoJSON.Point, EventFeatureProperties>;
-type CategoryLayers = {
+type EventLayers = {
   source: string;
-  glow: string;
+  clusterHalo: string;
   cluster: string;
-  clusterIcon: string;
   clusterCount: string;
   pin: string;
   icon: string;
 };
-type PinLayers = Pick<CategoryLayers, "source" | "pin" | "icon">;
+type PinLayers = Pick<EventLayers, "source" | "pin" | "icon">;
 type SpiderPage = { groupId: string; page: number; pageCount: number; first: number; last: number; total: number };
 type MapSpider = {
   setEvents: (events: EventFeatureCollection) => void;
@@ -77,9 +82,21 @@ const VOIVODESHIP_SOURCE_ID = "eventmap-voivodeships";
 const LOCATION_MARKER_CLASS = "locationMarker";
 const NO_SELECTED_EVENT_ID = "__none__";
 const EVENT_CLUSTER_MAX_ZOOM = 11;
-const EVENT_CLUSTER_RADIUS = 96;
-// The small sidebar preview hides cluster counts, so it groups less to keep the spread of dots readable.
-const DOT_CLUSTER_RADIUS = 34;
+// One clustered source for every category: nearby events merge into a single count bubble
+// instead of one pin per category per town. Individual pins keep their category icons.
+const EVENT_CLUSTER_RADIUS = 58;
+const DOT_CLUSTER_RADIUS = 44;
+const EVENT_LAYERS: EventLayers = {
+  source: EVENT_SOURCE_ID,
+  clusterHalo: `${EVENT_SOURCE_ID}-cluster-halo`,
+  cluster: `${EVENT_SOURCE_ID}-cluster`,
+  clusterCount: `${EVENT_SOURCE_ID}-cluster-count`,
+  pin: `${EVENT_SOURCE_ID}-pin`,
+  icon: `${EVENT_SOURCE_ID}-pin-icon`
+};
+// Bubble size and warmth grow with the number of grouped events (amber → orange → red).
+const CLUSTER_COLOR: ExpressionSpecification = ["step", ["get", "point_count"], "#f59e0b", 10, "#f97316", 50, "#ef3f18", 200, "#dc2626"];
+const CLUSTER_RADIUS_PX: ExpressionSpecification = ["step", ["get", "point_count"], 14, 10, 17, 50, 21, 200, 25];
 const SPIDER_MIN_ZOOM = EVENT_CLUSTER_MAX_ZOOM + 1;
 const SPIDER_REFRESH_INTERVAL = 80;
 const SPIDER_LAYERS: PinLayers = {
@@ -90,10 +107,8 @@ const EMPTY_SPIDER_DATA: GeoJSON.FeatureCollection = { type: "FeatureCollection"
 const EMPTY_EVENT_FEATURES: EventFeatureCollection = { type: "FeatureCollection", features: [] };
 const EVENT_CATEGORY_COLOR: ExpressionSpecification = ["to-color", ["get", "color"], "#ef3f18"];
 const DEFAULT_PIN_COLOR = "#ef3f18";
-// Pin artwork (see buildPinSvg): 44x54 units, tip 12.5 units above the bottom edge;
-// the count badge sits on the upper right of the round head.
+// Pin artwork (see buildPinSvg): 44x54 units, tip 12.5 units above the bottom edge.
 const PIN_TIP_OFFSET: [number, number] = [0, 12.5];
-const PIN_BADGE_OFFSET: [number, number] = [11, -31];
 const EVENT_PIN_LAYOUT = {
   "icon-image": ["get", "pin"] as ExpressionSpecification,
   "icon-anchor": "bottom" as const,
@@ -209,8 +224,8 @@ export default function MapLibreMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const locationMarkerRef = useRef<maplibregl.Marker | null>(null);
-  const categoryLayersRef = useRef(new Map<string, CategoryLayers>());
   const spiderRef = useRef<MapSpider | null>(null);
+  const clusterRadiusRef = useRef<number | undefined>(undefined);
   const onSelectEventRef = useRef(onSelectEvent);
   const showEventPopupRef = useRef(showEventPopup);
   const selectedEventIdRef = useRef(selectedEventId);
@@ -252,7 +267,6 @@ export default function MapLibreMap({
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
     if (fullscreenControl) map.addControl(new maplibregl.FullscreenControl(), "top-right");
     mapRef.current = map;
-    const categoryLayers = categoryLayersRef.current;
 
     let styleReady = false;
     const fallbackTimer = discoveryTheme ? window.setTimeout(() => {
@@ -277,7 +291,7 @@ export default function MapLibreMap({
         applyDiscoveryMapPaint(map);
       }
       spiderRef.current = bindEventLayerInteractions(
-        map, categoryLayers, onSelectEventRef, showEventPopupRef, selectedEventIdRef, setSpiderPage
+        map, onSelectEventRef, showEventPopupRef, selectedEventIdRef, setSpiderPage
       );
       map.once("idle", () => {
         const attribution = containerRef.current?.querySelector(".maplibregl-ctrl-attrib");
@@ -291,7 +305,6 @@ export default function MapLibreMap({
       window.clearTimeout(fallbackTimer);
       locationMarkerRef.current?.remove();
       locationMarkerRef.current = null;
-      categoryLayers.clear();
       spiderRef.current?.dispose();
       spiderRef.current = null;
       map.remove();
@@ -304,25 +317,30 @@ export default function MapLibreMap({
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
+    // The small sidebar preview and its fullscreen view share one map, so grouping follows its size.
+    const updateClusterRadius = () => {
+      const source = map.getSource<maplibregl.GeoJSONSource>(EVENT_LAYERS.source);
+      const radius = clusterRadiusFor(map, markerVariant);
+      if (source && clusterRadiusRef.current !== radius) {
+        clusterRadiusRef.current = radius;
+        void source.setClusterOptions({ cluster: true, clusterMaxZoom: EVENT_CLUSTER_MAX_ZOOM, clusterRadius: radius });
+      }
+    };
     const controller = new AbortController();
     spiderRef.current?.setEvents(EMPTY_EVENT_FEATURES);
     void addCategoryImages(map, eventFeatures, controller.signal, markerVariant).then(() => {
       if (controller.signal.aborted) return;
-      syncEventSources(map, eventFeatures, categoryLayersRef.current, selectedEventIdRef.current, markerVariant === "dot" ? DOT_CLUSTER_RADIUS : EVENT_CLUSTER_RADIUS);
-      if (markerVariant === "dot") {
-        // The compact preview keeps clustering but shows centred dots without count badges.
-        for (const layers of categoryLayersRef.current.values()) {
-          map.setLayoutProperty(layers.cluster, "visibility", "none");
-          map.setLayoutProperty(layers.clusterCount, "visibility", "none");
-          for (const iconLayer of [layers.icon, layers.clusterIcon]) {
-            map.setLayoutProperty(iconLayer, "icon-anchor", "center");
-            map.setLayoutProperty(iconLayer, "icon-offset", [0, 0]);
-          }
-        }
-      }
+      const radius = clusterRadiusFor(map, markerVariant);
+      if (!map.getSource(EVENT_LAYERS.source)) clusterRadiusRef.current = radius;
+      syncEventSource(map, eventFeatures, selectedEventIdRef.current, radius, markerVariant);
+      updateClusterRadius();
       spiderRef.current?.setEvents(eventFeatures);
     });
-    return () => controller.abort();
+    map.on("resize", updateClusterRadius);
+    return () => {
+      controller.abort();
+      map.off("resize", updateClusterRadius);
+    };
   }, [eventFeatures, mapReady, markerVariant]);
 
   // setPadding() runs jumpTo(), which stops camera animations, so the padding is
@@ -350,7 +368,7 @@ export default function MapLibreMap({
     selectedEventIdRef.current = selectedEventId;
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    updateSelectedPaint(map, categoryLayersRef.current, selectedEventId);
+    updateSelectedPaint(map, selectedEventId);
   }, [mapReady, selectedEventId]);
 
   // A new bottom sheet resets the padding (and stops the camera), so the focus is replayed above it.
@@ -406,120 +424,53 @@ export default function MapLibreMap({
   );
 }
 
-function eventLayerIds(source: string): CategoryLayers {
-  return {
-    source,
-    glow: `${source}-glow`,
-    cluster: `${source}-cluster`,
-    clusterIcon: `${source}-cluster-icon`,
-    clusterCount: `${source}-cluster-count`,
-    pin: `${source}-pin`,
-    icon: `${source}-pin-icon`
-  };
+function clusterRadiusFor(map: maplibregl.Map, variant: MarkerVariant) {
+  const base = variant === "dot" ? DOT_CLUSTER_RADIUS : EVENT_CLUSTER_RADIUS;
+  // Narrow maps (sidebar preview, phones) would otherwise collapse the country into a few bubbles.
+  const scale = Math.min(1, Math.max(0.5, map.getContainer().clientWidth / 520));
+  return Math.round(base * scale);
 }
 
-function syncEventSources(
+function syncEventSource(
   map: maplibregl.Map,
   data: EventFeatureCollection,
-  categoryLayers: Map<string, CategoryLayers>,
-  selectedEventId?: string,
-  clusterRadius = EVENT_CLUSTER_RADIUS
+  selectedEventId: string | undefined,
+  clusterRadius: number,
+  variant: MarkerVariant
 ) {
-  const categoryData = new Map<string, EventFeatureCollection>();
-  for (const feature of data.features) {
-    const sourceId = `${EVENT_SOURCE_ID}-${feature.properties.categorySlug}`;
-    const existing = categoryData.get(sourceId);
-    if (existing) existing.features.push(feature);
-    else categoryData.set(sourceId, { type: "FeatureCollection", features: [feature] });
-  }
-
-  for (const [sourceId, layers] of categoryLayers) {
-    if (categoryData.has(sourceId)) continue;
-    for (const layerId of [layers.glow, layers.cluster, layers.clusterIcon, layers.clusterCount, layers.pin, layers.icon]) {
-      map.removeLayer(layerId);
-    }
-    map.removeSource(sourceId);
-    categoryLayers.delete(sourceId);
-  }
-
-  const orderedSources = [...categoryData].sort(([first], [second]) => first.localeCompare(second));
-  for (const [index, [sourceId, features]] of orderedSources.entries()) {
-    const offset = categoryClusterOffset(index, orderedSources.length);
-    const layers = eventLayerIds(sourceId);
-    const source = map.getSource<maplibregl.GeoJSONSource>(sourceId);
-    if (source) {
-      source.setData(features);
-      map.setPaintProperty(layers.glow, "circle-translate", offset);
-      map.setPaintProperty(layers.cluster, "circle-translate", badgeTranslate(offset));
-      map.setPaintProperty(layers.clusterIcon, "icon-translate", offset);
-      map.setPaintProperty(layers.clusterCount, "text-translate", badgeTranslate(offset));
-    } else {
-      addCategoryLayers(map, layers, features, offset, categoryLayers.values().next().value, clusterRadius);
-    }
-    categoryLayers.set(sourceId, layers);
-  }
-  updateSelectedPaint(map, categoryLayers, selectedEventId);
+  const source = map.getSource<maplibregl.GeoJSONSource>(EVENT_LAYERS.source);
+  if (source) source.setData(data);
+  else addEventLayers(map, data, clusterRadius, variant);
+  updateSelectedPaint(map, selectedEventId);
 }
 
-function categoryClusterOffset(index: number, count: number): [number, number] {
-  // Keep clusters from different categories visible when they share a venue.
-  if (count < 2) return [0, 0];
-  const angle = index * 2 * Math.PI / count;
-  const radius = Math.min(32, Math.max(20, count * 2.8));
-  return [Math.cos(angle) * radius, Math.sin(angle) * radius];
-}
-
-function addCategoryLayers(
-  map: maplibregl.Map,
-  layers: CategoryLayers,
-  data: EventFeatureCollection,
-  offset: [number, number],
-  firstCategoryLayers?: CategoryLayers,
-  clusterRadius = EVENT_CLUSTER_RADIUS
-) {
+function addEventLayers(map: maplibregl.Map, data: EventFeatureCollection, clusterRadius: number, variant: MarkerVariant) {
+  const layers = EVENT_LAYERS;
   const visibleZoom = { maxzoom: SPIDER_MIN_ZOOM };
+  const compact = variant === "dot";
   map.addSource(layers.source, {
     type: "geojson",
     data,
     cluster: true,
     clusterMaxZoom: EVENT_CLUSTER_MAX_ZOOM,
-    clusterRadius,
-    clusterProperties: {
-      color: [["accumulated"], ["get", "color"]],
-      icon: [["accumulated"], ["get", "icon"]],
-      pin: [["accumulated"], ["get", "pin"]]
-    }
+    clusterRadius
   });
 
-  // A cluster is the category pin with a count badge; its glow sits under the tip.
+  // A cluster is a count bubble with a soft halo; larger groups are bigger and warmer.
   map.addLayer({
-    id: layers.glow,
+    id: layers.clusterHalo,
     ...visibleZoom,
     type: "circle",
     source: layers.source,
     filter: ["has", "point_count"],
+    layout: { "circle-sort-key": CLUSTER_SORT_KEY },
     paint: {
-      "circle-color": EVENT_CATEGORY_COLOR,
-      "circle-translate": offset,
-      "circle-translate-anchor": "viewport",
-      "circle-radius": 11,
-      "circle-blur": 1,
-      "circle-opacity": 0.6
+      "circle-color": CLUSTER_COLOR,
+      "circle-radius": ["+", CLUSTER_RADIUS_PX, compact ? 4 : 7],
+      "circle-opacity": 0.28,
+      "circle-blur": 0.35
     }
-  }, firstCategoryLayers?.cluster);
-
-  map.addLayer({
-    id: layers.clusterIcon,
-    ...visibleZoom,
-    type: "symbol",
-    source: layers.source,
-    filter: ["has", "point_count"],
-    layout: { ...EVENT_PIN_LAYOUT, "symbol-sort-key": CLUSTER_SORT_KEY },
-    paint: {
-      "icon-translate": offset,
-      "icon-translate-anchor": "viewport"
-    }
-  }, firstCategoryLayers?.pin);
+  });
 
   map.addLayer({
     id: layers.cluster,
@@ -529,15 +480,13 @@ function addCategoryLayers(
     filter: ["has", "point_count"],
     layout: { "circle-sort-key": CLUSTER_SORT_KEY },
     paint: {
-      "circle-color": "#0b1620",
-      "circle-opacity": 0.92,
-      "circle-radius": ["interpolate", ["linear"], ["get", "point_count"], 2, 7.5, 100, 9.5, 1000, 11],
-      "circle-stroke-color": EVENT_CATEGORY_COLOR,
-      "circle-stroke-width": 1.5,
-      "circle-translate": badgeTranslate(offset),
-      "circle-translate-anchor": "viewport"
+      "circle-color": CLUSTER_COLOR,
+      "circle-radius": compact ? ["*", CLUSTER_RADIUS_PX, 0.82] : CLUSTER_RADIUS_PX,
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": compact ? 1.5 : 2,
+      "circle-stroke-opacity": 0.92
     }
-  }, firstCategoryLayers?.pin);
+  });
 
   map.addLayer({
     id: layers.clusterCount,
@@ -548,18 +497,22 @@ function addCategoryLayers(
     layout: {
       "text-field": ["get", "point_count_abbreviated"],
       "text-font": ["Noto Sans Bold"],
-      "text-size": 9.5,
+      "text-size": ["step", ["get", "point_count"], compact ? 10 : 12, 50, compact ? 11 : 13, 200, compact ? 12 : 14],
       "text-allow-overlap": true,
       "text-ignore-placement": true
     },
     paint: {
       "text-color": "#ffffff",
-      "text-translate": badgeTranslate(offset),
-      "text-translate-anchor": "viewport"
+      "text-halo-color": "rgba(0, 0, 0, 0.18)",
+      "text-halo-width": 0.6
     }
-  }, firstCategoryLayers?.pin);
+  });
 
-  addEventPinLayers(map, layers, ["!", ["has", "point_count"]], visibleZoom, firstCategoryLayers?.icon);
+  addEventPinLayers(map, layers, ["!", ["has", "point_count"]], visibleZoom, layers.clusterHalo);
+  if (compact) {
+    map.setLayoutProperty(layers.icon, "icon-anchor", "center");
+    map.setLayoutProperty(layers.icon, "icon-offset", [0, 0]);
+  }
 }
 
 function addEventPinLayers(
@@ -594,7 +547,6 @@ function addEventPinLayers(
 
 function bindEventLayerInteractions(
   map: maplibregl.Map,
-  categoryLayers: Map<string, CategoryLayers>,
   onSelectEventRef: MutableRefObject<(eventId: string) => void>,
   showEventPopupRef: MutableRefObject<boolean>,
   selectedEventIdRef: MutableRefObject<string | undefined>,
@@ -689,7 +641,7 @@ function bindEventLayerInteractions(
   const getEventFeature = (point: maplibregl.Point) => {
     const layers = map.getZoom() >= SPIDER_MIN_ZOOM
       ? [SPIDER_LAYERS.icon, SPIDER_LAYERS.pin]
-      : [...categoryLayers.values()].flatMap(({ cluster, clusterIcon, icon }) => [cluster, clusterIcon, icon]);
+      : [EVENT_LAYERS.cluster, EVENT_LAYERS.icon].filter(layer => map.getLayer(layer));
     return layers.length ? map.queryRenderedFeatures(point, { layers })[0] : undefined;
   };
 
@@ -823,7 +775,8 @@ function buildEventFeatureCollection(events: MapEvent[]): EventFeatureCollection
         imageUrl: "imageUrl" in event ? event.imageUrl : undefined,
         startDate: event.startDate,
         city: event.city,
-        url: getMapEventUrl(event)
+        url: getMapEventUrl(event),
+        ...mapEventMoreDates(event)
       }
     }))
   };
@@ -905,10 +858,9 @@ function focusMapOnEvent(map: maplibregl.Map, data: EventFeatureCollection, even
 
 function updateSelectedPaint(
   map: maplibregl.Map,
-  categoryLayers: Map<string, CategoryLayers>,
   selectedEventId?: string
 ) {
-  for (const layers of categoryLayers.values()) updatePinSelectedPaint(map, layers, selectedEventId);
+  updatePinSelectedPaint(map, EVENT_LAYERS, selectedEventId);
   updatePinSelectedPaint(map, SPIDER_LAYERS, selectedEventId);
 }
 
@@ -925,10 +877,6 @@ function updatePinSelectedPaint(map: maplibregl.Map, { pin, icon }: PinLayers, s
     12, ["case", isSelected, 1.26, 1.06]
   ]);
   map.setLayoutProperty(icon, "symbol-sort-key", ["case", isSelected, 1, 0]);
-}
-
-function badgeTranslate([x, y]: [number, number]): [number, number] {
-  return [x + PIN_BADGE_OFFSET[0], y + PIN_BADGE_OFFSET[1]];
 }
 
 function addAdministrativeBoundaryLayers(map: maplibregl.Map) {
@@ -1455,6 +1403,7 @@ function renderEventPopup(properties: EventFeatureProperties) {
       <div class="mapEventPopupBody">
         <a class="mapEventPopupTitle" href="${url}">${title}</a>
         <p class="mapEventPopupAddress">${address}</p>
+        ${properties.moreCount ? `<p class="mapEventPopupMoreDates"><strong>${escapeHtml(formatMoreOccurrences(properties.moreCount))}</strong>${properties.moreDates ? `: ${escapeHtml(properties.moreDates)}${properties.moreCount > POPUP_LISTED_DATES ? "…" : ""}` : ""}</p>` : ""}
         ${description ? `<p class="mapEventPopupDescription">${escapeHtml(description)}</p>` : ""}
       </div>
     </article>
@@ -1503,8 +1452,20 @@ function eventToFeatureProperties(event: EventItem): EventFeatureProperties {
     imageUrl: event.imageUrl,
     startDate: event.startDate,
     city: event.city,
-    url: eventPath(event)
+    url: eventPath(event),
+    ...mapEventMoreDates(event)
   };
+}
+
+const POPUP_LISTED_DATES = 3;
+
+function mapEventMoreDates(event: MapEvent): Pick<EventFeatureProperties, "moreCount" | "moreDates"> {
+  const count = event.otherOccurrenceCount ?? 0;
+  if (!count) return {};
+  const dates = "otherOccurrences" in event
+    ? (event.otherOccurrences ?? []).slice(0, POPUP_LISTED_DATES)
+    : ((event as EventMapMarker).otherOccurrenceDates ?? []).slice(0, POPUP_LISTED_DATES);
+  return { moreCount: count, moreDates: formatOccurrenceList(dates) };
 }
 
 function truncateText(value: string, maxLength: number) {

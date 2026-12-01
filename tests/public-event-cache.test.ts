@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   markers: vi.fn(),
   counts: vi.fn(),
   byIds: vi.fn(),
+  otherDates: vi.fn(),
   bySlug: vi.fn(),
   sitemapEvents: vi.fn(),
   categoryCityRoutes: vi.fn(),
@@ -31,6 +32,7 @@ vi.mock("@/lib/events", () => ({
   searchPublicEventMarkers: mocks.markers,
   searchPublicEventCategoryCounts: mocks.counts,
   listPublicEventsByIds: mocks.byIds,
+  listOtherPublicOccurrences: mocks.otherDates,
   getEventBySlug: mocks.bySlug,
   listPublicEventSitemapEntries: mocks.sitemapEvents,
   listPublicCategoryCityRoutes: mocks.categoryCityRoutes,
@@ -76,6 +78,7 @@ beforeEach(() => {
   mocks.markers.mockResolvedValue([{ id: "event" }]);
   mocks.counts.mockResolvedValue([{ categoryId: "music", count: 1 }]);
   mocks.byIds.mockResolvedValue([{ id: "event" }]);
+  mocks.otherDates.mockResolvedValue([]);
   mocks.bySlug.mockResolvedValue({ id: "event", slug: "concert", categorySlug: "koncerty", citySlug: "warszawa" });
   mocks.sitemapEvents.mockResolvedValue([]);
   mocks.categoryCityRoutes.mockResolvedValue([]);

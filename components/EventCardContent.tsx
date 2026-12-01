@@ -2,7 +2,8 @@ import { CalendarDays, ChevronRight, MapPin } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { EventItem } from "@/lib/events";
 import { isFreeEvent } from "@/lib/events";
-import { formatEventCardDate, formatEventCardDistance, formatEventCardLocation, formatEventCardPrice } from "@/lib/event-presentation";
+import { formatEventCardDate, formatEventCardDistance, formatEventCardLocation, formatEventCardPrice, formatOccurrenceList } from "@/lib/event-presentation";
+import { formatMoreOccurrences } from "@/lib/event-occurrences";
 import EventVisual from "./EventVisual";
 import CategoryIcon from "./CategoryIcon";
 
@@ -46,6 +47,11 @@ export default function EventCardContent({ event, distanceKm, decorative = false
               <CalendarDays size={14} aria-hidden="true" />
               {dateStr}
             </time>
+            {event.otherOccurrenceCount ? (
+              <span className="eventCardHMoreDates" title={formatOccurrenceList(event.otherOccurrences ?? [])}>
+                {formatMoreOccurrences(event.otherOccurrenceCount)}
+              </span>
+            ) : null}
           </div>
         </div>
         <h3 className="eventCardHTitle">{event.title}</h3>

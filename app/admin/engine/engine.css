@@ -983,3 +983,261 @@ html:root .engineLogError .engineLogAgent { background: #f8717126; color: #ffb8b
 .engineLiveRecent > li { padding: 6px 10px; }
 .engineLiveFailed { border-color: rgba(185, 28, 28, 0.35) !important; background: #fef2f2 !important; }
 html:root .engineLiveFailed { background: #dc262614 !important; }
+
+/* Wartość i wzrost (Event Engine 2.0) */
+.engineWhy { margin-top: 4px; font-size: 0.82rem; }
+.engineWhy summary { cursor: pointer; color: var(--muted, #8a93a6); }
+.engineWhy ul { margin: 4px 0 2px 18px; padding: 0; }
+.engineRanking { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.engineRanking strong { display: inline-block; min-width: 2.2em; }
+.engineWeights { display: grid; gap: 6px; }
+.engineWeights label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.88rem; }
+.engineWeights input { width: 5.5em; }
+
+.engineRoutineDecisions > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  cursor: pointer;
+  list-style-position: outside;
+}
+
+.engineRoutineDecisions > summary h2 {
+  display: inline;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.engineRoutineDecisions[open] > summary {
+  margin-bottom: 12px;
+}
+
+.engineRoutineForm {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+/* ---------- Konsola (live console) ---------- */
+.engineConsole {
+  display: grid;
+  gap: 12px;
+}
+
+.engineConsoleStatus {
+  --tone: var(--engine-idle);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
+  border-radius: var(--radius-sm, 10px);
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  padding: 12px 14px;
+}
+
+.engineConsoleStatus-ok { --tone: var(--engine-ok); }
+.engineConsoleStatus-warn { --tone: var(--engine-warn); }
+.engineConsoleStatus-bad { --tone: var(--engine-bad); }
+.engineConsoleStatus-idle { --tone: var(--engine-info); }
+
+.engineConsoleStatus h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.engineConsoleStatus p {
+  margin: 2px 0 0;
+  color: var(--ink-secondary);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.engineConsoleBeacon {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--tone);
+  animation: engineConsoleBeat 1.6s ease-out infinite;
+}
+
+.engineConsoleStatus-bad .engineConsoleBeacon,
+.engineConsoleBeaconPaused { animation: none; }
+.engineConsoleBeaconPaused { background: var(--engine-idle); }
+
+@keyframes engineConsoleBeat {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tone) 60%, transparent); }
+  70% { box-shadow: 0 0 0 10px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.engineConsoleToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.engineConsoleFilters,
+.engineConsoleActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.engineConsoleChip {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+
+.engineConsoleChipActive {
+  border-color: var(--engine-info);
+  background: color-mix(in srgb, var(--engine-info) 18%, transparent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.engineConsoleSelect select {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 6px 8px;
+}
+
+.engineConsoleFeedWrap { position: relative; }
+
+.engineConsoleFeed {
+  height: min(68vh, 680px);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 10px);
+  background: #0b0f17;
+  color: #d6dbe6;
+  font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, "Liberation Mono", monospace;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  padding: 10px 0;
+  overscroll-behavior: contain;
+}
+
+.engineConsoleEmpty {
+  margin: 0;
+  padding: 12px 14px;
+  color: #8b93a7;
+}
+
+.engineConsoleLine {
+  display: grid;
+  grid-template-columns: auto 1.2em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 14px;
+}
+
+.engineConsoleLine:hover { background: rgba(255, 255, 255, 0.04); }
+
+.engineConsoleTime {
+  color: #6b7389;
+  font-variant-numeric: tabular-nums;
+}
+
+.engineConsoleIcon {
+  text-align: center;
+  color: #8b93a7;
+}
+
+.engineConsoleBody {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 0;
+  min-width: 0;
+}
+
+.engineConsoleAgent {
+  color: #8fb3ff;
+  white-space: nowrap;
+}
+
+.engineConsoleBody strong {
+  color: #f1f4fa;
+  font-weight: 600;
+}
+
+.engineConsoleSubject { color: #c8b6ff; overflow-wrap: anywhere; }
+.engineConsoleText { color: #c3c9d6; overflow-wrap: anywhere; }
+.engineConsoleMs { color: #6b7389; white-space: nowrap; }
+
+.engineConsoleKind-done .engineConsoleIcon { color: #4ade80; }
+.engineConsoleKind-start .engineConsoleIcon { color: #60a5fa; }
+.engineConsoleKind-defer .engineConsoleIcon { color: #9ca3af; }
+.engineConsoleKind-fetch .engineConsoleText { color: #8b93a7; }
+.engineConsoleKind-fetch .engineConsoleAgent { color: #6f86b8; }
+.engineConsoleLevel-warn .engineConsoleIcon,
+.engineConsoleLevel-warn .engineConsoleText { color: #fbbf24; }
+.engineConsoleLevel-error { background: rgba(220, 38, 38, 0.12); }
+.engineConsoleLevel-error .engineConsoleIcon,
+.engineConsoleLevel-error .engineConsoleText { color: #f87171; }
+
+.engineConsoleRunning {
+  margin-top: 6px;
+  border-top: 1px dashed #263044;
+  padding-top: 6px;
+}
+
+.engineConsoleLineRunning { grid-template-columns: 1.2em minmax(0, 1fr); }
+
+.engineConsoleSpinner {
+  width: 0.85em;
+  height: 0.85em;
+  border: 2px solid #334160;
+  border-top-color: #60a5fa;
+  border-radius: 50%;
+  animation: engineConsoleSpin 0.9s linear infinite;
+  align-self: center;
+}
+
+@keyframes engineConsoleSpin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .engineConsoleBeacon, .engineConsoleSpinner { animation: none; }
+}
+
+.engineConsoleJump {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  border: 0;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 6px 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .engineConsoleFeed { height: 60vh; font-size: 0.75rem; }
+  .engineConsoleLine { grid-template-columns: 1.2em minmax(0, 1fr); gap: 6px; padding: 3px 10px; }
+  .engineConsoleLine .engineConsoleTime { grid-column: 1 / -1; font-size: 0.7rem; }
+  .engineConsoleLineRunning .engineConsoleSpinner { grid-column: auto; }
+}

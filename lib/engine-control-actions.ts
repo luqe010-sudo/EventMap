@@ -13,7 +13,7 @@ function text(formData: FormData, name: string, max = 500): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-const TABS = new Set(["overview", "decisions", "sources", "agents", "coverage", "costs", "log"]);
+const TABS = new Set(["overview", "console", "growth", "decisions", "sources", "agents", "coverage", "costs", "log"]);
 
 /** Panel URL with a notice/error that keeps the tab the form was submitted from (hidden "tab" field). */
 function back(formData: FormData, key: "notice" | "error", message: string): string {
@@ -88,11 +88,20 @@ export async function engineAddSourceAction(formData: FormData) {
 }
 
 export async function engineAiAction(formData: FormData) {
-  const tasks = Object.fromEntries(["extract", "categorize", "describe", "decide", "repair"].map(task => [task, formData.get(`task_${task}`) === "1"]));
+  const tasks = Object.fromEntries(["extract", "categorize", "describe", "rewrite", "decide", "repair"].map(task => [task, formData.get(`task_${task}`) === "1"]));
   const dailyCalls = Number(text(formData, "dailyCalls", 12));
   const dailyTokens = Number(text(formData, "dailyTokens", 14).replace(/\s/g, ""));
   if (![dailyCalls, dailyTokens].every(value => Number.isFinite(value) && value >= 0)) redirect(back(formData, "error", "Limity AI muszą być nieujemnymi liczbami."));
   await run(formData, "/api/ai", { tasks, dailyCalls, dailyTokens }, "Ustawienia modułu AI zapisane.");
+}
+
+const GROWTH_WEIGHT_KEYS = ["demand", "popularity", "audience", "timing", "seo", "monetization", "gap"] as const;
+
+/** Event Opportunity Score weights (0–100 each); the engine rejects an all-zero set. */
+export async function engineGrowthWeightsAction(formData: FormData) {
+  const weights = Object.fromEntries(GROWTH_WEIGHT_KEYS.map(key => [key, Number(text(formData, `w_${key}`, 6).replace(",", "."))]));
+  if (!Object.values(weights).every(value => Number.isFinite(value) && value >= 0 && value <= 100)) redirect(back(formData, "error", "Wagi muszą być liczbami 0–100."));
+  await run(formData, "/api/growth/weights", { weights }, "Wagi oceny potencjału zapisane — nowe oceny w ciągu godziny.");
 }
 
 export async function engineBudgetAction(formData: FormData) {

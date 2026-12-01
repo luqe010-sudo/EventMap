@@ -269,6 +269,51 @@ const MIGRATIONS: string[] = [
   // `facts`, so change detection must compare against the source observation.
   `
   ALTER TABLE candidates ADD COLUMN source_hash TEXT;
+  `,
+  // v3 — Event Engine 2.0: verified venues (local geocoder memory), opportunity scores.
+  `
+  CREATE TABLE venues (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    city_id TEXT NOT NULL,
+    name_norm TEXT NOT NULL,
+    name TEXT NOT NULL,
+    address TEXT,
+    latitude REAL,
+    longitude REAL,
+    origin TEXT NOT NULL,
+    uses INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    UNIQUE (city_id, name_norm)
+  );
+  ALTER TABLE candidates ADD COLUMN opportunity_score REAL;
+  ALTER TABLE candidates ADD COLUMN opportunity_detail TEXT;
+  ALTER TABLE sources ADD COLUMN opportunity_score REAL;
+  ALTER TABLE sources ADD COLUMN opportunity_detail TEXT;
+  CREATE INDEX candidates_source ON candidates (source_id, status);
+  `,
+  // v4 — live console for the admin panel: every job start/finish, log line and request,
+  // written by every process (worker, publisher, control) and read by GET /api/console.
+  // Short retention (console.ts prunes it); the long history stays in `activity`.
+  `
+  CREATE TABLE console (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    level TEXT NOT NULL,
+    agent TEXT,
+    job_id INTEGER,
+    job_type TEXT,
+    subject TEXT,
+    text TEXT NOT NULL,
+    ms INTEGER
+  );
+  CREATE INDEX console_at ON console (at);
+  `,
+  // v5 — richer event pages (owner 2026-12-01): the image chosen with a reusable licence
+  // (media.ts, JSON with url + credit) and when the event's own page was last read for details.
+  `
+  ALTER TABLE candidates ADD COLUMN image TEXT;
+  ALTER TABLE candidates ADD COLUMN enriched_at TEXT;
   `
 ];
 

@@ -14,7 +14,7 @@ function candidate(overrides: Partial<PublicRankedEventCandidate> = {}): PublicR
     id: "event-1", title: "Koncert", categorySlug: "koncerty", start_at: "2026-10-24T15:00:00Z", end_at: null,
     is_all_day: false, updated_at: null, price_type: "free", price_min: null, price_max: null, currency: "PLN",
     is_verified: false, short_description: null, main_image_url: null, ...centre, citySlug: "wroclaw", tags: [],
-    venueName: null, venueAddress: null, confidence_score: null, source_quality_score: null, sources: [], ...overrides
+    venueName: null, venueAddress: null, locationId: null, confidence_score: null, source_quality_score: null, sources: [], ...overrides
   };
 }
 

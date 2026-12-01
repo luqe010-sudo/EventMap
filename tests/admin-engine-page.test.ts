@@ -57,7 +57,8 @@ function overviewFromEngine(): EngineOverview {
     incidents: (get("/api/incidents") as { incidents: EngineOverview["incidents"] }).incidents,
     activity: (get("/api/activity") as { activity: EngineOverview["activity"] }).activity,
     reports: [],
-    live: JSON.parse(JSON.stringify(get("/api/live")))
+    live: JSON.parse(JSON.stringify(get("/api/live"))),
+    growth: JSON.parse(JSON.stringify(get("/api/growth")))
   };
 }
 
@@ -74,7 +75,16 @@ describe("admin Event Engine page", () => {
     expect(html).toContain("Zatwierdź reguły automatycznej akceptacji źródeł");
     expect(html).toContain("L5_organizer_own_channel: Własny kanał organizatora");
     expect(html).toContain("„Zabrania się kopiowania treści”");
+    expect(html).toContain("Ważne decyzje dla działania aplikacji");
+    expect(html).toContain("Drobne decyzje o pojedynczych źródłach");
+    expect(html.indexOf("Zatwierdź reguły automatycznej akceptacji źródeł")).toBeLessThan(html.indexOf("Drobne decyzje o pojedynczych źródłach"));
+    expect(html.indexOf("Drobne decyzje o pojedynczych źródłach")).toBeLessThan(html.indexOf("Regulamin może zakazywać pobierania."));
     expect(html).toContain("Mapa pokrycia Polski");
+    // Event Engine 2.0: value tab, labelled heuristics, no invented traffic, configurable weights.
+    expect(html).toContain("Wartość i wzrost");
+    expect(html).toContain("Search Console nie jest jeszcze podłączony");
+    expect(html).toContain("nie prognoza liczby wizyt");
+    expect(html).toContain("Zapisz wagi");
     expect(html).toContain("engineTile engineTileGap"); // podlaskie gap
     expect(html).toContain("GOK Przykładowo");
     expect(html).toContain("Wycofaj rekordy");
@@ -104,7 +114,9 @@ describe("admin Event Engine page", () => {
     let html = renderToStaticMarkup(await AdminEnginePage({ searchParams: Promise.resolve({}) }));
     expect(visible(html)).toEqual(["overview"]);
     expect(html).toContain("Wymaga uwagi");
-    expect(html).toMatch(/Decyzje<span class="engineTabBadge engineTabBadge-warn">2<\/span>/);
+    // Only the legal ruleset counts: the single-source approval is a routine decision.
+    expect(html).toMatch(/Decyzje<span class="engineTabBadge engineTabBadge-warn">1<\/span>/);
+    expect(html).toContain("ważnych decyzji czeka na Ciebie");
     html = renderToStaticMarkup(await AdminEnginePage({ searchParams: Promise.resolve({ tab: "agents" }) }));
     expect(visible(html)).toEqual(["agents"]);
     html = renderToStaticMarkup(await AdminEnginePage({ searchParams: Promise.resolve({ sources: "failing" }) }));
