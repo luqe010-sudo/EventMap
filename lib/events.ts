@@ -267,7 +267,8 @@ type SupabaseEventSitemapRecord = Pick<EventRow, "slug" | "start_at" | "updated_
 
 const DEFAULT_CATEGORY_COLOR = "#64748b";
 export const PUBLIC_EVENTS_PAGE_SIZE = 12;
-export const PUBLIC_EVENTS_MAX_RESULTS = 300;
+// Matches the candidate clamp in searchPublicEvents: "load more" can reach every matching event.
+export const PUBLIC_EVENTS_MAX_RESULTS = 10000;
 export const PUBLIC_EVENT_MARKER_LIMIT = 10000;
 // Above this volume, a database search/RPC is required. Never present a truncated pool as complete.
 export const PUBLIC_EVENT_CANDIDATE_LIMIT = 50000;
