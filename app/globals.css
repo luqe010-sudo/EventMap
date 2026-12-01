@@ -9579,3 +9579,64 @@ html:root .warningPill {
     border-bottom-color: rgba(139, 159, 179, 0.18) !important;
   }
 }
+
+/* Repeated events (docs/event-series-plan.md, phase 0): other dates of one event at one venue. */
+.eventCardHMoreDates {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--brand-light);
+  color: var(--brand-dark);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.mapEventPopupMoreDates {
+  margin: 6px 0 0;
+  color: var(--ink-secondary);
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+.mapEventPopupMoreDates strong {
+  color: var(--brand-dark);
+}
+
+.edOtherDatesList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edOtherDatesLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.edOtherDatesLink:hover,
+.edOtherDatesLink:focus-visible {
+  border-color: var(--brand);
+  background: var(--brand-light);
+}
+
+.edOtherDatesMore {
+  margin-top: 4px;
+  color: var(--ink-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+}

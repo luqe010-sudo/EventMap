@@ -36,6 +36,18 @@ export function formatEventCardDate(event: Pick<EventItem, "startDate" | "is_all
   return `${dateLabel} · ${time}`;
 }
 
+/** "pt 5 gru · 19:00" — one date of a repeated event; all-day dates without an hour. */
+export function formatOccurrenceDate(occurrence: { startDate: string; isAllDay: boolean }) {
+  const date = formatPolishDate(occurrence.startDate, { weekday: "short", day: "numeric", month: "short" });
+  if (occurrence.isAllDay) return date;
+  return `${date} · ${formatPolishDate(occurrence.startDate, { hour: "2-digit", minute: "2-digit" })}`;
+}
+
+/** Tooltip text for the other dates carried by a card. */
+export function formatOccurrenceList(occurrences: ReadonlyArray<{ startDate: string; isAllDay: boolean }>) {
+  return occurrences.map(formatOccurrenceDate).join(", ");
+}
+
 export function formatEventCardLocation(event: Pick<EventItem, "city" | "address" | "location">) {
   const city = event.city.trim();
   const venue = event.location?.name?.trim() || event.address.split(",")[0].trim();

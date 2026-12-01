@@ -13,6 +13,7 @@ import {
   resolveCityLocation,
   getEventBySlug,
   getActiveCityLocations,
+  listOtherPublicOccurrences,
   searchPublicEvents,
 } from "@/lib/events";
 import { appendPublicFilters, buildSearchUrl, toPluralCategorySlug, toPluralCategoryName, formatInCity, toSlug, eventPath } from "@/lib/slugs";
@@ -20,6 +21,8 @@ import { searchAddress } from "@/lib/geocoding";
 import { parsePublicFilterParams } from "@/lib/filters";
 import { normalizeCitySearchFilters } from "@/lib/public-search-params";
 import { hasLocationCoordinates } from "@/lib/event-search";
+import { occurrenceGroupKey } from "@/lib/event-occurrences";
+import type { EventItem } from "@/lib/events";
 
 type Params = { category: string; city: string; event: string };
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -204,13 +207,33 @@ export default async function EventOrTimePage({
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const nearby = await searchPublicEvents({
-    categoryId: event.categoryRelation?.id,
-    citySlug: event.citySlug,
-    dateFrom: today.toISOString(),
-    pageSize: 4,
-  });
-  const relatedEvents = nearby.events.filter((item) => item.id !== event.id).slice(0, 3);
+  const [nearby, otherOccurrences] = await Promise.all([
+    searchPublicEvents({
+      categoryId: event.categoryRelation?.id,
+      citySlug: event.citySlug,
+      dateFrom: today.toISOString(),
+      pageSize: 5,
+    }),
+    loadOtherOccurrences(event),
+  ]);
+  // Other dates of this event are listed under "Inne terminy", not as related events.
+  const eventGroup = occurrenceGroupKey(event);
+  const relatedEvents = nearby.events.filter((item) => item.id !== event.id && occurrenceGroupKey(item) !== eventGroup).slice(0, 3);
+  const eventWithDates: EventItem = otherOccurrences.length
+    ? { ...event, otherOccurrences: otherOccurrences.slice(0, DETAIL_OCCURRENCES_LIMIT), otherOccurrenceCount: otherOccurrences.length }
+    : event;
 
-  return <EventDetailView event={event} relatedEvents={relatedEvents} />;
+  return <EventDetailView event={eventWithDates} relatedEvents={relatedEvents} />;
+}
+
+const DETAIL_OCCURRENCES_LIMIT = 24;
+
+/** Other dates are an extra: a failed read must not take the event page down. */
+async function loadOtherOccurrences(event: EventItem) {
+  try {
+    return await listOtherPublicOccurrences(event);
+  } catch (error) {
+    console.error("[event-page] Failed to load other dates", error);
+    return [];
+  }
 }

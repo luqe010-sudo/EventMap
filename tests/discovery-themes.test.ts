@@ -10,7 +10,7 @@ function event(id: string, fields: Partial<PublicRankedEventCandidate> = {}): Pu
     id, title: `Wydarzenie ${id}`, categorySlug: "inne", tags: [],
     start_at: "2026-11-28T19:00:00+01:00", end_at: null, is_all_day: false, updated_at: null,
     price_type: "unknown", price_min: null, price_max: null, currency: "PLN",
-    citySlug: "wroclaw", venueName: "Centrum kultury", venueAddress: null, latitude: 51.1, longitude: 17,
+    citySlug: "wroclaw", venueName: "Centrum kultury", venueAddress: null, locationId: null, latitude: 51.1, longitude: 17,
     is_verified: false, main_image_url: null, short_description: null, confidence_score: null, source_quality_score: null,
     sources: [{ source_url: "https://example.test/program", last_seen_at: null }], ...fields,
   };

@@ -8,6 +8,8 @@ import type { EventItem, EventMapMarker, KnownLocation } from "@/lib/events";
 import { hasLocationCoordinates } from "@/lib/event-search";
 import { eventPath } from "@/lib/slugs";
 import { formatPolishDate } from "@/lib/date-format";
+import { formatOccurrenceList } from "@/lib/event-presentation";
+import { formatMoreOccurrences } from "@/lib/event-occurrences";
 import { getEventCoverPhoto } from "@/lib/event-cover-media";
 import { getMapSpiderLayout } from "@/lib/map-spider-layout";
 import * as LucideIcons from "lucide-react";
@@ -48,6 +50,10 @@ type EventFeatureProperties = {
   startDate?: string;
   city?: string;
   url?: string;
+  /** Other dates of the same event at this place, folded into this pin. */
+  moreCount?: number;
+  /** Their first dates, already formatted ("pt 5 gru · 19:00, …"). */
+  moreDates?: string;
 };
 
 type MapEvent = EventMapMarker | EventItem;
@@ -769,7 +775,8 @@ function buildEventFeatureCollection(events: MapEvent[]): EventFeatureCollection
         imageUrl: "imageUrl" in event ? event.imageUrl : undefined,
         startDate: event.startDate,
         city: event.city,
-        url: getMapEventUrl(event)
+        url: getMapEventUrl(event),
+        ...mapEventMoreDates(event)
       }
     }))
   };
@@ -1396,6 +1403,7 @@ function renderEventPopup(properties: EventFeatureProperties) {
       <div class="mapEventPopupBody">
         <a class="mapEventPopupTitle" href="${url}">${title}</a>
         <p class="mapEventPopupAddress">${address}</p>
+        ${properties.moreCount ? `<p class="mapEventPopupMoreDates"><strong>${escapeHtml(formatMoreOccurrences(properties.moreCount))}</strong>${properties.moreDates ? `: ${escapeHtml(properties.moreDates)}${properties.moreCount > POPUP_LISTED_DATES ? "…" : ""}` : ""}</p>` : ""}
         ${description ? `<p class="mapEventPopupDescription">${escapeHtml(description)}</p>` : ""}
       </div>
     </article>
@@ -1444,8 +1452,20 @@ function eventToFeatureProperties(event: EventItem): EventFeatureProperties {
     imageUrl: event.imageUrl,
     startDate: event.startDate,
     city: event.city,
-    url: eventPath(event)
+    url: eventPath(event),
+    ...mapEventMoreDates(event)
   };
+}
+
+const POPUP_LISTED_DATES = 3;
+
+function mapEventMoreDates(event: MapEvent): Pick<EventFeatureProperties, "moreCount" | "moreDates"> {
+  const count = event.otherOccurrenceCount ?? 0;
+  if (!count) return {};
+  const dates = "otherOccurrences" in event
+    ? (event.otherOccurrences ?? []).slice(0, POPUP_LISTED_DATES)
+    : ((event as EventMapMarker).otherOccurrenceDates ?? []).slice(0, POPUP_LISTED_DATES);
+  return { moreCount: count, moreDates: formatOccurrenceList(dates) };
 }
 
 function truncateText(value: string, maxLength: number) {

@@ -7,6 +7,7 @@ import {
 import { DISCOVERY_NEARBY_RADIUS_KM, DISCOVERY_REGIONS, DISCOVERY_THEMES, type DiscoveryTheme } from "./discovery-themes";
 import { discoveryThemeWindow, evaluateDiscoveryThemes, type ThemeMatches } from "./discovery-theme-rules";
 import { formatInCity, toPluralCategorySlug, toSlug } from "./slugs";
+import { groupOccurrences } from "./event-occurrences";
 
 const THEME_PAGE_SIZE = 24;
 const SITEMAP_CITIES = 8;
@@ -70,10 +71,15 @@ export const getDiscoveryThemeData = cache(async (place: DiscoveryPlace, theme: 
   const nearby = theme.rule.kind === "nearby";
   const matches = await getScopedThemeMatches(place, nearby, now);
   const match = matches.get(theme.slug);
-  const all: PublicRankedEventCandidate[] = match?.events ?? [];
-  const total = all.length;
+  // Several dates of one event at one venue are one card (its first matching date).
+  const groups = groupOccurrences((match?.events ?? []).map((candidate: PublicRankedEventCandidate) => ({
+    ...candidate, location: { id: candidate.locationId }
+  })), (candidate) => candidate.start_at);
+  const total = groups.length;
   const pageCount = Math.max(1, Math.ceil(total / THEME_PAGE_SIZE));
-  const candidates = all.slice((page - 1) * THEME_PAGE_SIZE, page * THEME_PAGE_SIZE);
+  const pageGroups = groups.slice((page - 1) * THEME_PAGE_SIZE, page * THEME_PAGE_SIZE);
+  const candidates = pageGroups.map(({ representative }) => representative);
+  const otherCounts = new Map(pageGroups.map(({ representative, others }) => [representative.id, others.length]));
   const details = await listPublicEventsByIds(candidates.map(({ id }) => id));
   const byId = new Map(details.map((event) => [event.id, event]));
   const events = candidates.flatMap((candidate) => {
@@ -83,7 +89,8 @@ export const getDiscoveryThemeData = cache(async (place: DiscoveryPlace, theme: 
     if (place.kind === "region" && (!event.location?.city?.is_active ||
       !regionNames(place).includes(event.location.city.voivodeship?.toLocaleLowerCase("pl-PL") ?? ""))) return [];
     const distance = place.kind === "city" && nearby ? distanceBetweenCoordinates(place.location, event) : Number.NaN;
-    return [{ event, distance }];
+    const otherOccurrenceCount = otherCounts.get(candidate.id) ?? 0;
+    return [{ event: otherOccurrenceCount ? { ...event, otherOccurrenceCount } : event, distance }];
   });
 
   // A modified/removed detail between the two reads can lower the immediately visible quality.

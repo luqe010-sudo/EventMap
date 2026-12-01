@@ -10,7 +10,10 @@ import { slugify } from "@/lib/slugify";
 import type { DateFilter, PriceFilterMode } from "@/lib/filters";
 import { comparePublicSearchItems, distanceBetweenCoordinates, hasLocationCoordinates, matchesPublicEventQuery, publicEventSearchTerms, radiusBoundingBox, type Coordinates, type PublicEventSort } from "./event-search";
 import { PUBLIC_DISCOVERY_TAG_SELECT, readDiscoveryTagSlugs, type DiscoveryTagJoin } from "./discovery-tags";
+import { LISTED_OCCURRENCES_LIMIT, groupOccurrences, occurrenceGroupKey, type EventOccurrence, type OccurrenceGroup } from "./event-occurrences";
+import { eventPath } from "./slugs";
 export { hasLocationCoordinates } from "./event-search";
+export type { EventOccurrence } from "./event-occurrences";
 
 type Tables = Database["public"]["Tables"];
 type EventRow = Tables["events"]["Row"];
@@ -97,6 +100,10 @@ export type EventItem = Omit<EventWithRelations, "category" | "organizer"> & {
   tags: string[];
   sourceType: "supabase";
   isFeatured: boolean;
+  /** Other dates of the same event at the same venue (soonest first, capped). */
+  otherOccurrences?: EventOccurrence[];
+  /** How many other dates there are; may exceed otherOccurrences.length. */
+  otherOccurrenceCount?: number;
 };
 
 export type KnownLocation = {
@@ -175,6 +182,9 @@ export type EventMapMarker = {
   categorySlug: string;
   categoryColor: string;
   categoryIcon: string | null;
+  /** Other dates of the same event at the same place, folded into this marker. */
+  otherOccurrenceCount?: number;
+  otherOccurrenceDates?: Array<Pick<EventOccurrence, "startDate" | "isAllDay">>;
 };
 
 export type PublicCategoryCount = {
@@ -221,7 +231,7 @@ type SupabaseEventMarkerRecord = Pick<EventRow, "id" | "title" | "slug" | "start
   }) | null;
 };
 
-type PublicSearchRecord = SupabaseEventMarkerRecord & {
+type PublicSearchRecord = SupabaseEventMarkerRecord & Pick<EventRow, "is_all_day"> & {
   location: (NonNullable<SupabaseEventMarkerRecord["location"]> & Pick<LocationRow, "id">) | null;
 };
 
@@ -232,6 +242,8 @@ export type PublicRankedEventCandidate = Pick<EventItem,
 > & {
   venueName: string | null;
   venueAddress: string | null;
+  /** Database location; with the title it identifies other dates of the same event. */
+  locationId: string | null;
   confidence_score: number | null;
   source_quality_score: number | null;
   sources: Array<Pick<EventSourceSummary, "source_url" | "last_seen_at">>;
@@ -247,7 +259,7 @@ type PublicRankedSearchRecord = PublicSearchRecord & Pick<PublicRankedEventCandi
   classificationTags?: DiscoveryTagJoin[] | null;
 };
 
-const PUBLIC_RANKED_EVENT_SELECT = ", end_at, is_all_day, price_type, price_min, price_max, currency, is_verified, short_description, main_image_url, updated_at, sources:event_sources(source_url, last_seen_at)";
+const PUBLIC_RANKED_EVENT_SELECT = ", end_at, price_type, price_min, price_max, currency, is_verified, short_description, main_image_url, updated_at, sources:event_sources(source_url, last_seen_at)";
 
 type PublicMarkerInventoryRecord = PublicSearchRecord & Pick<
   EventRow, "end_at" | "category_id" | "price_type" | "price_min" | "price_max"
@@ -333,6 +345,7 @@ const PUBLIC_SEARCH_SELECT = `
   title,
   slug,
   start_at,
+  is_all_day,
   category:categories(name, slug, icon, color),
   location:locations(id, name, address, city_id, latitude, longitude, city:cities(name, slug))
 `;
@@ -342,6 +355,7 @@ const PUBLIC_SEARCH_SELECT_WITH_INNER_LOCATION = `
   title,
   slug,
   start_at,
+  is_all_day,
   category:categories(name, slug, icon, color),
   location:locations!inner(id, name, address, city_id, latitude, longitude, city:cities(name, slug))
 `;
@@ -426,10 +440,13 @@ export async function searchPublicEvents(options: PublicEventSearchOptions = {})
     options.sortBy,
     context.origin
   ));
-  // The display cap is applied after filtering and sorting the whole candidate pool.
-  const selectedRecords = records.slice(offset, Math.min(offset + pageSize, maxResults));
-  const events = await readPublicSearchPage(context, selectedRecords);
-  const totalCount = records.length;
+  // Several dates of one event at one venue become one card, represented by its first date in this order.
+  const groups = groupPublicSearchRecords(records);
+  // The display cap is applied after filtering, sorting and grouping the whole candidate pool.
+  const selectedGroups = groups.slice(offset, Math.min(offset + pageSize, maxResults));
+  const pageEvents = await readPublicSearchPage(context, selectedGroups.map(group => group.representative));
+  const events = pageEvents.map((event, index) => withOtherOccurrences(event, selectedGroups[index].others));
+  const totalCount = groups.length;
   const cappedTotal = Math.min(totalCount, maxResults);
   const shownCount = Math.min(offset + events.length, cappedTotal);
 
@@ -464,16 +481,21 @@ export async function rankPublicEvents<T>(
     { id: left.record.id, startDate: left.record.start_at, ...getSearchRecordCoordinates(left.record) },
     { id: right.record.id, startDate: right.record.start_at, ...getSearchRecordCoordinates(right.record) }
   ));
-  const selected = ranked.slice(0, limit);
-  const events = await readPublicSearchPage(context, selected.map(item => item.record));
+  // The best-ranked date represents an event; its other dates travel with the card.
+  const groups = groupOccurrences(
+    ranked.map(item => ({ ...item, id: item.record.id, title: item.record.title, location: item.record.location })),
+    item => item.record.start_at
+  );
+  const selected = groups.slice(0, limit);
+  const events = await readPublicSearchPage(context, selected.map(group => group.representative.record));
   const results = events.map((event, index) => {
-    const { record, match, candidate } = selected[index];
+    const { representative: { record, match, candidate }, others } = selected[index];
     if (event.updated_at !== record.updated_at) {
       throw new Error("Katalog wydarzeń zmienił się podczas wyszukiwania. Spróbuj ponownie.");
     }
-    return { event: { ...event, tags: candidate.tags }, match };
+    return { event: withOtherOccurrences({ ...event, tags: candidate.tags }, others.map(other => other.record)), match };
   });
-  return { results, totalCount: ranked.length };
+  return { results, totalCount: groups.length };
 }
 
 export async function listPublicEventRankCandidates(options: PublicEventSearchOptions): Promise<PublicRankedEventCandidate[]> {
@@ -511,6 +533,7 @@ function mapPublicRankedCandidate(record: PublicRankedSearchRecord): PublicRanke
     citySlug: record.location?.city?.slug ?? "",
     venueName: record.location?.name ?? null,
     venueAddress: record.location?.address ?? null,
+    locationId: record.location?.id ?? null,
     confidence_score: record.confidence_score ?? null,
     source_quality_score: record.source_quality_score ?? null,
     sources: record.sources ?? [],
@@ -527,7 +550,14 @@ export async function searchPublicEventMarkers(
   if (!context) return [];
   const cachedRecords = readInventory ? await filterPublicMarkerInventory(context, readInventory) : null;
   const records = cachedRecords ?? await collectPublicSearchRecords(context);
-  const markers = records.map(mapEventMarkerRecord).filter(hasMarkerCoordinates);
+  // Records arrive in date order: one pin per event and venue, at its next date.
+  const markers = groupPublicSearchRecords(records).map(({ representative, others }) => ({
+    ...mapEventMarkerRecord(representative),
+    ...(others.length ? {
+      otherOccurrenceCount: others.length,
+      otherOccurrenceDates: others.slice(0, LISTED_OCCURRENCES_LIMIT).map(other => ({ startDate: other.start_at, isAllDay: other.is_all_day === true }))
+    } : {})
+  })).filter(hasMarkerCoordinates);
   const markerLimit = clampPublicInteger(options.maxResults, PUBLIC_EVENT_MARKER_LIMIT, 1, PUBLIC_EVENT_MARKER_LIMIT);
   if (markers.length > markerLimit) {
     throw new Error("Zbyt wiele wydarzeń na mapie. Zawęź termin, kategorię lub obszar wyszukiwania.");
@@ -540,7 +570,8 @@ export async function searchPublicEventCategoryCounts(options: PublicEventSearch
   if (!context) return [];
   const records = await collectPublicSearchRecords(context);
   const counts = new Map<EventCategory, PublicCategoryCount>();
-  for (const record of records) {
+  // Counts match the cards: several dates of one event at one venue count once.
+  for (const { representative: record } of groupPublicSearchRecords(records)) {
     const category = toPluralCategoryName(record.category?.name ?? "Inne");
     const existing = counts.get(category);
     if (existing) {
@@ -751,6 +782,42 @@ function getSearchRecordCoordinates(record: PublicSearchRecord) {
   return { latitude: record.location?.latitude ?? null, longitude: record.location?.longitude ?? null };
 }
 
+function groupPublicSearchRecords<T extends PublicSearchRecord>(records: readonly T[]): OccurrenceGroup<T>[] {
+  return groupOccurrences(records, record => record.start_at);
+}
+
+type OccurrenceRecord = Pick<EventRow, "id" | "title" | "slug" | "start_at" | "is_all_day"> & {
+  category: Pick<CategoryRow, "name" | "slug"> | null;
+  location: { city: Pick<CityRow, "name" | "slug"> | null } | null;
+};
+
+function toEventOccurrence(record: OccurrenceRecord): EventOccurrence {
+  const categoryName = toPluralCategoryName(record.category?.name ?? "Inne");
+  const city = record.location?.city?.name ?? "";
+  return {
+    id: record.id,
+    path: eventPath({
+      categorySlug: toPluralCategorySlug(record.category?.slug ?? createSlug(categoryName)),
+      category: categoryName,
+      citySlug: record.location?.city?.slug ?? createSlug(city || "polska"),
+      city,
+      slug: record.slug,
+      title: record.title
+    }),
+    startDate: record.start_at,
+    isAllDay: record.is_all_day === true
+  };
+}
+
+function withOtherOccurrences(event: EventItem, others: readonly OccurrenceRecord[]): EventItem {
+  if (!others.length) return event;
+  return {
+    ...event,
+    otherOccurrences: others.slice(0, LISTED_OCCURRENCES_LIMIT).map(toEventOccurrence),
+    otherOccurrenceCount: others.length
+  };
+}
+
 async function collectPublicSearchRecords<T extends PublicSearchRecord = PublicSearchRecord>(context: PublicSearchContext, extraSelect = "") {
   const select = publicLocationSelect(context, PUBLIC_SEARCH_SELECT, PUBLIC_SEARCH_SELECT_WITH_INNER_LOCATION);
   const records = await readAllPublicRows((from, to) => buildPublicSearchQuery(context, select + extraSelect)
@@ -953,6 +1020,40 @@ export async function listPublicCategoryCityRoutes(
     const byCategory = first.categorySlug.localeCompare(second.categorySlug, "pl");
     return byCategory || first.citySlug.localeCompare(second.citySlug, "pl");
   });
+}
+
+const OTHER_OCCURRENCES_SCAN_LIMIT = 200;
+
+/**
+ * Upcoming public dates of the same event at the same venue (phase 0 of docs/event-series-plan.md):
+ * same database location and the same title, the event itself excluded, soonest first.
+ */
+export async function listOtherPublicOccurrences(
+  event: Pick<EventItem, "id" | "title" | "location">,
+  now: Date = new Date()
+): Promise<EventOccurrence[]> {
+  const locationId = event.location?.id;
+  if (!locationId || !event.title.trim()) return [];
+  const supabase = createSupabaseServerClient();
+  // Escape LIKE metacharacters: the title is matched literally (case-insensitively), then normalised below.
+  const literalTitle = event.title.trim().replace(/[\\%_]/g, "\\$&");
+  const { data, error } = await supabase
+    .from("events")
+    .select("id, title, slug, start_at, is_all_day, category:categories(name, slug), location:locations(id, city:cities(name, slug))")
+    .eq("location_id", locationId)
+    .eq("status", "published")
+    .eq("visibility", "public")
+    .or("is_cancelled.is.null,is_cancelled.eq.false")
+    .or(publicDateLowerBoundExpression(now.toISOString()))
+    .ilike("title", literalTitle)
+    .order("start_at", { ascending: true })
+    .limit(OTHER_OCCURRENCES_SCAN_LIMIT)
+    .returns<Array<OccurrenceRecord & { location: { id: string; city: Pick<CityRow, "name" | "slug"> | null } | null }>>();
+  if (error) throw new Error(`Nie udalo sie pobrac innych terminow: ${error.message}`);
+  const key = occurrenceGroupKey(event);
+  return (data ?? [])
+    .filter(record => record.id !== event.id && occurrenceGroupKey(record) === key)
+    .map(toEventOccurrence);
 }
 
 export async function getEventBySlug(slug: string): Promise<EventItem | null> {
