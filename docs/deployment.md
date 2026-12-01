@@ -1,5 +1,12 @@
 # Deployment
 
+## Wydanie 2026-12-01 — Event Engine 2.0 i jedna karta dla powtarzających się terminów
+
+- `mapaimprez.pl` wskazuje `dpl_7K3aA84Pjs11FKiE64vVd9Q5bUxd`, zbudowane na Vercel z czystego eksportu commita `75618b1` (gałąź `release/2026-12-01`, PR #13), przez `vercel deploy --prod --skip-domain` i `vercel promote`. `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd. Wydanie do ewentualnego wycofania: `dpl_EQoKoM9rPb7Ua8nKMcv5G3XqUKrN` (z 30.11.2026, `main` po scaleniu `fix/engine-pilot-quality`).
+- Przed przełączeniem: typecheck, 877 testów, lint bez błędów, lokalny `next build`. Przez `vercel curl` sprawdzono stronę główną, stronę miasta z etykietami „jeszcze N terminów”, stronę wydarzenia z „Inne terminy w tym miejscu”, API wyszukiwania, manifest (`display: browser`), kreator, mapę witryny, przekierowanie `/admin` do logowania i 404 dla usuniętego `/bot`. Po przełączeniu te same adresy sprawdzono na domenie.
+- Bez migracji, nowych zmiennych środowiskowych i zmian w Supabase. Propozycja migracji serii (`docs/event-series-proposal.sql`) czeka na ręczne wykonanie. Event Engine działa osobno (lokalny pilot) i nie był restartowany; poprawka czytnika HTML działa dopiero po restarcie silnika.
+- Uwaga dla lokalnych buildów z `NEXT_DIST_DIR`: Next dopisuje wtedy katalog typów do `tsconfig.json`; tej zmiany nie commitujemy.
+
 ## Manifest mobilny
 
 Produkcja korzysta z `dpl_AXG9S9WKrPRZ6jioGFaHU3qhAxyv` zbudowanego z commita `37ea2e8b8d6038aae9d8ae0c85da60826c6ef933` na gałęzi `codex/discovery-release-2026-11-28`. Poprzednie wydanie to `dpl_4mAroLXJChvPrRnzV4SpyHdTHEei`. Po publikacji potwierdzono manifest, przekierowanie `/wroclaw/w-weekend` i wspólny wariant kart na listach tematycznych i sezonowych.
