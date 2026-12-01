@@ -27,7 +27,8 @@ Staging: ten sam obraz z `env/staging.env.example` (tryb `dry_run`, bez klucza s
 ## 3. Codzienna obsługa (docelowo: żadna)
 
 - Raport dzienny po 7:00 (panel + powiadomienie, jeśli skonfigurowano kanał).
-- Panel ma zakładki (Przegląd, Decyzje, Źródła, Agenci, Pokrycie, Koszty i AI, Dziennik); bezpośredni link do zakładki: `/admin/engine?tab=decisions` (`sources`, `agents`, `coverage`, `costs`, `log`). Zacznij od „Wymaga uwagi” na Przeglądzie.
+- Panel ma zakładki (Przegląd, Konsola, Decyzje, Źródła, Agenci, Pokrycie, Koszty i AI, Dziennik); bezpośredni link do zakładki: `/admin/engine?tab=decisions` (`console`, `sources`, `agents`, `coverage`, `costs`, `log`). Zacznij od „Wymaga uwagi” na Przeglądzie.
+- **Konsola na żywo** (`/admin/engine?tab=console`): strumień wszystkiego, co robi silnik — start/koniec/błąd każdego zadania, wpisy agentów, każde żądanie Fetchera — odświeżany co 2 s. Dane: tabela SQLite `console` (migracja v4; zapisują ją wszystkie procesy, przycinana do ok. 20 tys. ostatnich wierszy) i sygnał życia `meta.beat:<rola>` (co 5 s: stan `working`/`idle`/`kill`/`vpn`/`waking`/`stopped`, zajęte sloty). Silnik: `GET /api/console?after=<id>`; aplikacja: `GET /api/admin/engine/console` (tylko admin). „Brak sygnału życia” = proces nie zapisał sygnału od > 30 s: sprawdź, czy proces żyje (launcher / `docker compose ps`) i jego log. Konsola nie zastępuje dziennika: długą historię trzyma `activity` (30 dni).
 - Podgląd na żywo: sekcja „Teraz w toku” w zakładce Agenci `/admin/engine` pokazuje zadania w toku (zadanie, domena lub tytuł wydarzenia, od kiedy) i ostatnio zakończone, odświeża się co 10 s, gdy karta przeglądarki i zakładka Agenci są widoczne. Dane: `GET /api/live` silnika (bez treści payloadu) przez `GET /api/admin/engine/live` aplikacji (tylko admin). Zadanie z „próba 2” po restarcie to zwykle przejęte zadanie poprzedniej kopii silnika.
 - Kolejka decyzji: źródła z niejasnym regulaminem, brakujące miasta, zgłoszenia naprawy kodu. Gdy w „Zgody i limity AI” jest włączone zadanie „Decyzje o źródłach zamiast właściciela”, zgody na źródła rozstrzyga Codex (sekcja „Ostatnie decyzje AI”, przycisk „Zmień decyzję” oddaje sprawę właścicielowi). Brakujące miasta: zawsze jedna otwarta pozycja (starsze miesiące wygasają same).
 - `pending_review`: wydarzenia silnika trafiają do istniejącego `/admin/review` (marker `EventMap engine v1` w notatce).
@@ -72,12 +73,29 @@ Panel → Rejestr źródeł → „Wycofaj rekordy”. Wszystkie wydarzenia źr�
 
 W `env/common.env`: `ENGINE_PUBLISH_MODE` (`off` → `dry_run` → `pending_review` → `publish`), `ENGINE_PUBLISH_DAILY_CAP`, `ENGINE_AUTOPUBLISH_MIN_SCORE`; potem `update.sh` lub `up -d`. Autopublikację włączasz per źródło w panelu. Każda zmiana trybu na `publish` wymaga decyzji właściciela (ROADMAP, etap 5).
 
-## 10. Moduł AI (lokalny Codex)
+## 10. Moduł AI (darmowe modele OpenCode; Ollama i Codex opcjonalnie)
 
-- Włączenie dostawcy: `ENGINE_AI_PROVIDER=codex` w env silnika (w `local-pilot.env` już ustawione) i restart. Zadania włącza się osobno w `/admin/engine` → „Zgody i limity AI”.
+- Dostawca: `ENGINE_AI_PROVIDER` w env silnika i restart. Od 2026-12-01 na lokalnym pilocie `opencode` (darmowe modele OpenCode, tylko przez VPN); `ollama` = lokalny model na karcie graficznej (nic nie wychodzi z komputera). `codex` zostaje możliwy (jedyny, który robi naprawy parserów), `openai` = dowolne API zgodne z OpenAI (darmowe plany w chmurze — tylko za zgodą właściciela, bo mogą trenować na danych). Zadania włącza się osobno w `/admin/engine` → „Zgody i limity AI”.
+- OpenCode: `npm i -g opencode-ai` (≥ 1.18; starsze dostają „OpenCode 1.18.0 or newer is required to use the free tier”). Lista darmowych modeli: `opencode models opencode`. Silnik używa własnego, odizolowanego katalogu `engine/.data/opencode` i neutralnego katalogu roboczego `<dysk>:\ai-work`; logowanie do opencode nie jest potrzebne. „Free usage limit reached” = limit darmowego planu albo niestandardowa sesja (nie podmieniaj agenta ani nie wyłączaj narzędzi w konfiguracji — darmowy plan wtedy odmawia). Szybki test ręczny: `opencode run -m opencode/deepseek-v4.1-flash-free "ok?"` w pustym katalogu.
+- Ollama: instalacja `winget install Ollama.Ollama`, model `ollama pull <model>` (lista: `ollama list`, załadowane: `ollama ps`). Serwer startuje sam po zalogowaniu (ikona w zasobniku) na `127.0.0.1:11434`; ruch do niego nie przechodzi przez strażnika VPN, bo nie opuszcza komputera. Sprawdzenie: `curl http://127.0.0.1:11434/api/version`. Gdy serwer nie odpowiada, silnik przez minutę nie próbuje (bez zużywania limitu), a wstrzymane kandydaty wracają do ścieżki bez AI.
+- Rezerwa (od 2026-12-01): `ENGINE_AI_FALLBACK_PROVIDER=ollama` + `ENGINE_AI_FALLBACK_MODEL=qwen3:4b` — gdy OpenCode wyczerpie darmowy limit (silnik rozpoznaje to w ~3 s i wstrzymuje OpenCode na 30 min) albo padnie VPN, AI działa na lokalnej Ollamie. Wymaga pobranego modelu (`ollama list`); bez niego rezerwa jest pomijana. W `costs` wywołania rezerwy mają dostawcę `ollama:…`.
+- Model per zadanie: `ENGINE_AI_TASK_MODELS` (np. `extract=qwen3:8b`), reszta `ENGINE_AI_MODEL`. `ENGINE_AI_CONTEXT_TOKENS` (domyślnie 12288) ustawia kontekst Ollamy i zmniejsza paczki decyzji oraz tekst strony, żeby się zmieściły.
 - Szybkie wyłączenie: odznacz zadania w panelu, wstrzymaj agenta `ai` albo ustaw `ENGINE_AI_PROVIDER=off` i zrestartuj. Wyłącznik awaryjny zatrzymuje także AI.
-- Gdy Codex jest niedostępny (wylogowanie, limit konta, aktualizacja aplikacji), wywołania kończą się błędem zapisanym w `costs` (`!failed`). Wstrzymane kandydaty wracają do ścieżki bez AI. Sprawdzenie ręczne: `codex login status` najnowszą binarką z `%LOCALAPPDATA%\OpenAI\Codex\bin\*\`.
+- Przy `codex`: gdy Codex jest niedostępny (wylogowanie, limit konta, aktualizacja aplikacji), wywołania kończą się błędem zapisanym w `costs` (`!failed`). Wstrzymane kandydaty wracają do ścieżki bez AI. Sprawdzenie ręczne: `codex login status` najnowszą binarką z `%LOCALAPPDATA%\OpenAI\Codex\bin\*\`.
 - Poprawki parserów: gałęzie `engine-repair/*` w `ENGINE_AI_REPAIR_REPO`. Przegląd: `git diff HEAD...refs/heads/<gałąź>`, scalenie ręcznie.
+
+## 10b. Prywatność: neutralny User-Agent i VPN
+
+- `ENGINE_USER_AGENT` nie ustawiaj na nic, co wskazuje serwis lub właściciela (domyślnie `Mozilla/5.0 (compatible)`).
+- Na komputerze właściciela w `local-pilot.env`: `ENGINE_REQUIRE_VPN_INTERFACE=ProTUN` (fragment nazwy karty sieciowej VPN; ProtonVPN na Windows: „ProTUN”, sprawdzenie: `Get-NetAdapter | Where-Object Status -eq Up`). Bez działającej karty silnik nic nie robi (wpis „Wstrzymano pracę: wymagany VPN …” w dzienniku co 10 min) i wraca do pracy sam po połączeniu VPN. W ProtonVPN włącz też Kill Switch i ochronę przed wyciekiem DNS/IPv6.
+- Na VPS zmiennej nie ustawiaj (ruch wychodzi z adresu serwera).
+
+## 10a. Eksploracja stron (Crawlee)
+
+- Działa sama (`site.explore_due` co 10 min). Ręcznie dla wybranych źródeł: `node engine/src/main.ts once site.explore '{"sourceIds":[123,456]}'`.
+- Strojenie (env): `ENGINE_EXPLORE_BATCH_SIZE` (źródeł na przebieg, domyślnie 8), `ENGINE_EXPLORE_CONCURRENCY` (równoległe żądania między hostami, domyślnie 4), `ENGINE_EXPLORE_MAX_REQUESTS_PER_SITE` (domyślnie 18). Odstęp na host = `ENGINE_HOST_MIN_INTERVAL_MS` — nie zmniejszaj go dla przyspieszenia; tempo rośnie z liczbą źródeł w paczce.
+- Ponowna eksploracja wszystkich źródeł bez kanału: podbij `EXPLORER_VERSION` w `engine/src/agents/ingest.ts`.
+- Metryki dzienne: `explore_sites`, `explore_pages`, `explore_found_channel`.
 
 ## 11. Autostart na komputerze właściciela (lokalny pilotaż)
 

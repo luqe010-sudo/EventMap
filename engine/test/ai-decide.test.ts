@@ -73,7 +73,7 @@ function setup(enabled: boolean) {
   const db = openDb(":memory:");
   const requests: AiRequest[] = [];
   const provider: AiProvider = {
-    name: "fake", available: () => ({ ok: true, reason: null }),
+    name: "fake", callOverheadTokens: 10_000, contextTokens: null, supportsWorkspace: true, available: () => ({ ok: true, reason: null }),
     run: async request => {
       requests.push(request);
       const items = request.data.split("\n").map(line => JSON.parse(line) as { id: number; domena: string }).map(line => line.domena.startsWith("muzeum")

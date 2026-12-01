@@ -20,6 +20,8 @@ export type EngineStatus = {
   sources: Record<string, number>;
   candidates: Record<string, number>;
   openDecisions: number;
+  /** system: rules and policies for the whole engine; routine: single sources, parsers, monthly city list. */
+  openDecisionsByTier?: { system: number; routine: number };
   openIncidents: number;
   costs: {
     limits: { dailyPln: number; monthlyPln: number; updatedAt: string | null; updatedBy: string | null };
@@ -34,13 +36,15 @@ export type EngineStatus = {
   ai?: EngineAiStatus;
 };
 
-export type EngineAiTask = "extract" | "categorize" | "describe" | "decide" | "repair";
+export type EngineAiTask = "extract" | "categorize" | "describe" | "rewrite" | "decide" | "repair";
 
 export type EngineAiStatus = {
   provider: string;
   available: boolean;
   unavailableReason: string | null;
   model: string;
+  /** Local backend used while the main one is out of quota or unavailable. */
+  fallback?: { provider: string; model: string } | null;
   repairModel: string;
   repairRepo: boolean;
   settings: { tasks: Record<EngineAiTask, boolean>; dailyCalls: number; dailyTokens: number; updatedAt: string | null; updatedBy: string | null };
@@ -52,7 +56,7 @@ export type EngineAiStatus = {
 };
 
 export type EngineDecision = {
-  id: number; kind: string; subject_type: string; subject_id: string; title: string; details: Record<string, unknown>;
+  id: number; kind: string; tier?: "system" | "routine"; subject_type: string; subject_id: string; title: string; details: Record<string, unknown>;
   status: string; resolution_note: string | null; resolved_by: string | null; resolved_at: string | null; created_at: string;
 };
 
@@ -80,6 +84,49 @@ export type EngineLive = {
   recent: Array<EngineLiveJob & { finishedAt: string; error: string | null }>;
   queued: { total: number; due: number };
   doneLastHour: number;
+};
+
+export type EngineConsoleEntry = {
+  id: number; at: string; kind: "start" | "done" | "retry" | "fail" | "defer" | "log" | "fetch" | "system";
+  level: "debug" | "info" | "ok" | "warn" | "error"; agent: string | null; job_id: number | null; job_type: string | null;
+  subject: string | null; text: string; ms: number | null;
+};
+export type EngineRuntimeBeat = {
+  at: string; role: string; workerId: string; running: number; capacity: number;
+  state: "working" | "idle" | "kill" | "vpn" | "waking" | "stopped";
+};
+/** GET /api/console — live console entries after a cursor plus what runs right now. */
+export type EngineConsole = {
+  generatedAt: string; entries: EngineConsoleEntry[]; cursor: number; more: boolean;
+  running: EngineLive["running"]; queued: EngineLive["queued"]; doneLastHour: number;
+  kill: EngineStatus["kill"]; beats: EngineRuntimeBeat[];
+};
+
+export type EngineScoreDetail = { score: number; confidence: "low" | "medium" | "high"; parts: Record<string, number>; signals: string[]; heuristic: boolean };
+type Pair = { today?: number; d7: number; d30: number };
+
+/** GET /api/growth — the value the engine delivers (Event Engine 2.0). */
+export type EngineGrowth = {
+  generatedAt: string;
+  value: {
+    newPublished: Pair & { today: number }; fromModeration: Pair & { today: number }; updates: Pair; duplicates: Pair;
+    avgDailyPublished7: number; futurePublishedByEngine: number; futureOnSite60d: number | null; highPotentialUpcoming: number; potentialIndex: number;
+    organicTraffic: { clicks: number; impressions: number } | null; organicTrafficNote: string;
+    activeSources: number; integrationRate: number | null; extractionRate: number | null; autopublishRate7: number | null; costPer1000Pln: number | null;
+    regionsCovered: number | null; categoriesCovered: number | null; integrations: Record<string, number>;
+  };
+  bottlenecks: Array<{ key: string; label: string; count: number }>;
+  rankings: {
+    topSources: Array<{ id: number; domain: string; name: string | null; integration_type: string; opportunity_score: number; opportunity_detail: EngineScoreDetail | null; events_published_total: number }>;
+    topEvents: Array<{ id: number; title: string; start_at: string; city_name: string | null; category_slug: string | null; status: string; opportunity_score: number; opportunity_detail: EngineScoreDetail | null; domain: string }>;
+    categories: Array<{ slug: string; events: number; avg_score: number | null }>;
+    cities: Array<{ city: string; engineEvents: number; siteEvents: number | null; growthRoom: number }>;
+    waitingSources: Array<{ id: number; domain: string; name: string | null; status: string; legal_rule: string | null; opportunity_score: number; opportunity_detail: EngineScoreDetail | null; last_error: string | null }>;
+    adapters: Array<{ reason: string; sources: number; avg_score: number | null }>;
+  };
+  daily: Array<{ day: string; published: number; promoted: number; pending: number; updated: number; duplicates: number }>;
+  weights: { current: Record<string, number>; defaults: Record<string, number>; explorationShare: number };
+  policies: { html_l5: boolean; html_autopublish: boolean };
 };
 
 export class EngineUnavailableError extends Error {}
@@ -123,12 +170,14 @@ export type EngineOverview = {
   incidents: EngineIncident[]; activity: EngineActivity[]; reports: EngineReport[];
   /** Null when the engine predates GET /api/live. */
   live: EngineLive | null;
+  /** Null when the engine predates GET /api/growth (Event Engine 2.0). */
+  growth: EngineGrowth | null;
 };
 
 export async function getEngineOverview(sourceStatus: string | null): Promise<EngineOverview> {
   const actor = await adminActor();
   const sourcePath = `/api/sources?limit=100${sourceStatus ? `&status=${encodeURIComponent(sourceStatus)}` : ""}`;
-  const [status, decisions, sources, coverage, incidents, activity, reports, live, aiDecisions] = await Promise.all([
+  const [status, decisions, sources, coverage, incidents, activity, reports, live, aiDecisions, growth] = await Promise.all([
     call<EngineStatus>("GET", "/api/status", actor),
     call<{ decisions: EngineDecision[] }>("GET", "/api/decisions?status=open", actor),
     call<{ sources: EngineSource[] }>("GET", sourcePath, actor),
@@ -137,9 +186,10 @@ export async function getEngineOverview(sourceStatus: string | null): Promise<En
     call<{ activity: EngineActivity[] }>("GET", "/api/activity", actor),
     call<{ reports: EngineReport[] }>("GET", "/api/reports", actor),
     call<EngineLive>("GET", "/api/live", actor).catch(() => null),
-    call<{ decisions: EngineDecision[] }>("GET", "/api/decisions?status=ai", actor).catch(() => ({ decisions: [] as EngineDecision[] }))
+    call<{ decisions: EngineDecision[] }>("GET", "/api/decisions?status=ai", actor).catch(() => ({ decisions: [] as EngineDecision[] })),
+    call<EngineGrowth>("GET", "/api/growth", actor).catch(() => null)
   ]);
-  return { status, decisions: decisions.decisions, aiDecisions: aiDecisions.decisions.slice(0, 40), sources: sources.sources, coverage, incidents: incidents.incidents.slice(0, 30), activity: activity.activity.slice(0, 60), reports: reports.reports.slice(0, 7), live };
+  return { status, decisions: decisions.decisions, aiDecisions: aiDecisions.decisions.slice(0, 40), sources: sources.sources, coverage, incidents: incidents.incidents.slice(0, 30), activity: activity.activity.slice(0, 60), reports: reports.reports.slice(0, 7), live, growth };
 }
 
 /**
@@ -148,6 +198,11 @@ export async function getEngineOverview(sourceStatus: string | null): Promise<En
  */
 export async function getEngineLive(adminUserId: string): Promise<EngineLive> {
   return call<EngineLive>("GET", "/api/live", `admin:${adminUserId}`);
+}
+
+/** Live console page after `after` (null = latest entries). The caller must have checked the admin role. */
+export async function getEngineConsole(adminUserId: string, after: number | null): Promise<EngineConsole> {
+  return call<EngineConsole>("GET", `/api/console${after === null ? "" : `?after=${after}`}`, `admin:${adminUserId}`);
 }
 
 export async function engineCommand(path: string, body: Record<string, unknown>): Promise<void> {

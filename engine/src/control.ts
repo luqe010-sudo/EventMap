@@ -6,16 +6,24 @@
 import { timingSafeEqual, createHash } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { resolveCodexBinary } from "./ai/provider.ts";
+import { resolveOpencodeBinary } from "./ai/opencode-provider.ts";
+import { modelForTask } from "./ai/providers.ts";
 import { AI_TASK_INFO, AI_TASKS, type AiTask, aiUsage, getAiSettings, setAiSettings } from "./ai/settings.ts";
 import { costSummary, setLimits } from "./budget.ts";
 import { type EngineConfig, describeConfig } from "./config.ts";
+import { jobSubject, readBeats, readConsole } from "./console.ts";
 import { type Db, json, nowIso } from "./db.ts";
 import { LEGAL_RULES, LEGAL_RULES_VERSION } from "./legal/policy.ts";
 import { enqueue, queueStats } from "./queue.ts";
 import { AGENTS } from "./runtime.ts";
 import { getSource, registerSource, sourceCounts, updateSource } from "./sources.ts";
 import { applySourceDecision, closeDecision, isAiResolver } from "./decisions.ts";
-import { audit, getMeta, killState, latestResolution, listAgents, listDecisions, metricsForDay, recall, requestDecision, setMeta, warsawDay } from "./store.ts";
+import { setOwnerPolicy } from "./owner-policy.ts";
+import { setEventWeights } from "./growth.ts";
+import { growthPayload } from "./growth-report.ts";
+import { audit, decisionTier, getMeta, killState, latestResolution, listAgents, listDecisions, metricsForDay, openDecisionCounts, recall, requestDecision, setMeta, warsawDay } from "./store.ts";
+
+export { jobSubject };
 
 export type ControlRequest = { method: string; path: string; query: URLSearchParams; body: Record<string, unknown>; actor: string };
 export type ControlResponse = { status: number; body: unknown };
@@ -55,6 +63,7 @@ export function statusPayload(db: Db, config: EngineConfig) {
     sources: sourceCounts(db),
     candidates: Object.fromEntries((db.prepare("SELECT status, COUNT(*) AS n FROM candidates GROUP BY status").all() as Array<{ status: string; n: number }>).map(row => [row.status, row.n])),
     openDecisions: (db.prepare("SELECT COUNT(*) AS n FROM decisions WHERE status = 'open'").get() as { n: number }).n,
+    openDecisionsByTier: openDecisionCounts(db),
     openIncidents: (db.prepare("SELECT COUNT(*) AS n FROM incidents WHERE status = 'open'").get() as { n: number }).n,
     costs: costSummary(db, config),
     legalRules: { version: LEGAL_RULES_VERSION, rules: LEGAL_RULES, approved: json<{ approved: string[]; version: string } | null>(getMeta(db, "legal_rules"), null) },
@@ -67,42 +76,6 @@ type LiveJobRow = {
   id: number; type: string; agent: string; payload: string; status: string; attempts: number;
   updated_at: string; finished_at: string | null; last_error: string | null;
 };
-
-/**
- * Short human label for what a job works on (domain, event title, city). Built
- * only from fields the engine already stores; the raw payload never leaves.
- */
-export function jobSubject(db: Db, payloadText: string): string | null {
-  const payload = json<Record<string, unknown>>(payloadText, {});
-  const num = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : null;
-  const domainOf = (sourceId: number | null) => sourceId === null ? null
-    : (db.prepare("SELECT domain FROM sources WHERE id = ?").get(sourceId) as { domain: string } | undefined)?.domain ?? `źródło #${sourceId}`;
-  const candidateId = num(payload.candidateId);
-  if (candidateId !== null) {
-    const row = db.prepare("SELECT c.facts, c.city_name, s.domain FROM candidates c LEFT JOIN sources s ON s.id = c.source_id WHERE c.id = ?").get(candidateId) as { facts: string; city_name: string | null; domain: string | null } | undefined;
-    if (!row) return `wydarzenie #${candidateId}`;
-    const title = json<{ title?: unknown }>(row.facts, {}).title;
-    const parts = [typeof title === "string" ? title.slice(0, 120) : `wydarzenie #${candidateId}`, row.city_name, row.domain].filter(Boolean);
-    return parts.join(" · ");
-  }
-  const rawItemId = num(payload.rawItemId);
-  if (rawItemId !== null) {
-    const row = db.prepare("SELECT source_id FROM raw_items WHERE id = ?").get(rawItemId) as { source_id: number } | undefined;
-    return row ? domainOf(row.source_id) : `pobranie #${rawItemId}`;
-  }
-  const sourceId = num(payload.sourceId);
-  if (sourceId !== null) {
-    const domain = domainOf(sourceId);
-    if (typeof payload.url === "string") {
-      try { return `${domain} · ${new URL(payload.url).pathname.slice(0, 80)}`; } catch { return domain; }
-    }
-    return domain;
-  }
-  if (typeof payload.requestedName === "string") return payload.requestedName.slice(0, 80);
-  if (typeof payload.name === "string") return [payload.name, payload.voivodeship].filter(item => typeof item === "string").join(", ").slice(0, 120);
-  if (typeof payload.set === "string") return `Wikidata: ${payload.set}${num(payload.offset) !== null ? ` od ${payload.offset}` : ""}`;
-  return null;
-}
 
 /** Live view for the admin panel: jobs running now and the most recently finished ones. */
 export function livePayload(db: Db, now: Date = new Date()) {
@@ -119,20 +92,40 @@ export function livePayload(db: Db, now: Date = new Date()) {
   return { generatedAt: nowText, running, recent, queued: { total: queued.n, due: queued.due ?? 0 }, doneLastHour: lastHour.n };
 }
 
+/**
+ * Live console for the admin panel: new entries after the cursor plus a pulse (what runs now,
+ * queue, kill switch, runtime heartbeats), so the panel can tell "working", "waiting" and "stopped" apart.
+ */
+export function consolePayload(db: Db, config: EngineConfig, after: number | null, limit = 300, now: Date = new Date()) {
+  const { entries, more } = readConsole(db, after, limit);
+  const live = livePayload(db, now);
+  const cursor = entries.length ? entries[entries.length - 1].id : after ?? 0;
+  return {
+    generatedAt: live.generatedAt, entries, cursor, more,
+    running: live.running, queued: live.queued, doneLastHour: live.doneLastHour,
+    kill: killState(db, config.killFile), beats: readBeats(db)
+  };
+}
+
 export function aiStatus(db: Db, config: EngineConfig) {
-  const binary = config.aiProvider === "codex" ? resolveCodexBinary(config) : null;
+  const binary = config.aiProvider === "codex" ? resolveCodexBinary(config) : config.aiProvider === "opencode" ? resolveOpencodeBinary(config) : null;
+  const unavailableReason = config.aiProvider === "off" ? "ENGINE_AI_PROVIDER=off"
+    : config.aiProvider === "codex" && !binary ? "Nie znaleziono Codex CLI"
+    : config.aiProvider === "opencode" && !binary ? "Nie znaleziono opencode CLI" : null;
   return {
     provider: config.aiProvider,
-    available: config.aiProvider !== "off" && Boolean(binary),
-    unavailableReason: config.aiProvider === "off" ? "ENGINE_AI_PROVIDER=off" : binary ? null : "Nie znaleziono Codex CLI",
+    available: unavailableReason === null,
+    unavailableReason,
     model: config.aiModel,
-    repairModel: config.aiRepairModel,
+    fallback: config.aiFallbackProvider !== "off" && config.aiProvider !== config.aiFallbackProvider ? { provider: config.aiFallbackProvider, model: config.aiFallbackModel } : null,
+    taskModels: Object.fromEntries(AI_TASKS.map(task => [task, modelForTask(config, task)])),
+    repairModel: modelForTask(config, "repair"),
     repairRepo: Boolean(config.aiRepairRepo),
     settings: getAiSettings(db, config),
     ceilings: { dailyCalls: config.aiMaxDailyCalls, dailyTokens: config.aiMaxDailyTokens },
     usage: aiUsage(db),
     tasks: AI_TASK_INFO,
-    pending: Object.fromEntries((db.prepare("SELECT status, COUNT(*) AS n FROM candidates WHERE status IN ('ai_category_pending','ai_text_pending') GROUP BY status").all() as Array<{ status: string; n: number }>).map(row => [row.status, row.n])),
+    pending: Object.fromEntries((db.prepare("SELECT status, COUNT(*) AS n FROM candidates WHERE status IN ('ai_category_pending','ai_text_pending','ai_rewrite_pending') GROUP BY status").all() as Array<{ status: string; n: number }>).map(row => [row.status, row.n])),
     aiSources: (db.prepare("SELECT COUNT(*) AS n FROM sources WHERE integration_type = 'ai_html'").get() as { n: number }).n
   };
 }
@@ -145,6 +138,20 @@ export function handleControl(db: Db, config: EngineConfig, request: ControlRequ
 
   if (route === "GET /status") return { status: 200, body: statusPayload(db, config) };
   if (route === "GET /live") return { status: 200, body: livePayload(db) };
+  if (route === "GET /console") {
+    const afterText = request.query.get("after");
+    const after = afterText !== null && /^\d+$/.test(afterText) ? Number(afterText) : null;
+    const limit = Number(request.query.get("limit") ?? "300");
+    return { status: 200, body: consolePayload(db, config, after, Number.isFinite(limit) ? limit : 300) };
+  }
+  if (route === "GET /growth") return { status: 200, body: growthPayload(db, config) };
+  if (route === "POST /growth/weights") {
+    try {
+      const weights = setEventWeights(db, (body.weights && typeof body.weights === "object" ? body.weights : {}) as Record<string, number>);
+      audit(db, actor, "growth.weights", { weights });
+      return { status: 200, body: { weights } };
+    } catch (error) { return { status: 400, body: { error: error instanceof Error ? error.message : "invalid" } }; }
+  }
 
   if (route === "GET /sources") {
     const status = str(query.get("status"), 40);
@@ -195,7 +202,7 @@ export function handleControl(db: Db, config: EngineConfig, request: ControlRequ
 
   if (route === "GET /decisions") {
     const status = (str(query.get("status"), 20) ?? "open") as "open" | "approved" | "rejected" | "all" | "ai";
-    return { status: 200, body: { decisions: listDecisions(db, status, 300).map(decision => ({ ...decision, details: json(decision.details, {}) })) } };
+    return { status: 200, body: { decisions: listDecisions(db, status, 300).map(decision => ({ ...decision, tier: decisionTier(decision.kind), details: json(decision.details, {}) })) } };
   }
 
   const decisionMatch = /^POST \/decisions\/(\d+)$/.exec(route);
@@ -214,6 +221,11 @@ export function handleControl(db: Db, config: EngineConfig, request: ControlRequ
       // The owner's approval is the consent for one sandboxed repair attempt (the repair task must also be enabled).
       const details = json<{ fixtureRawItemId?: number | null }>(decision.details, {});
       enqueue(db, "ai", "ai.repair", { sourceId: Number(decision.subject_id), fixtureRawItemId: details.fixtureRawItemId ?? null, decisionId: id }, { dedupeKey: `ai:repair:${decision.subject_id}`, priority: 70, maxAttempts: 2 });
+    }
+    if (decision.kind === "owner_policy" && (decision.subject_id === "html_l5" || decision.subject_id === "html_autopublish")) {
+      setOwnerPolicy(db, decision.subject_id, resolution === "approved");
+      // L5 sources that waited for this channel get a fresh integration attempt.
+      if (decision.subject_id === "html_l5" && resolution === "approved") enqueue(db, "integration", "integration.reprocess", { reason: "html_l5" }, { dedupeKey: "reprocess:html_l5", priority: 30 });
     }
     if (decision.kind === "legal_ruleset") {
       const requested = Array.isArray(body.rules) ? (body.rules as unknown[]).map(String).filter(rule => rule in LEGAL_RULES) : Object.keys(LEGAL_RULES);

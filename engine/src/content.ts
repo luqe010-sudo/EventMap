@@ -1,8 +1,9 @@
-// Content Agent core. Our own short descriptions written only from facts. The
-// source's description is never read here, so nothing creative is copied and
-// injected text from a page cannot reach the output.
+// Content Agent core. Our own descriptions written only from facts and labelled details
+// (performers, age, duration…). The organiser's description (details.sourceText) is never
+// used here — only the AI rewrite reads it, and code verifies that result (ai/tasks.ts).
 
-import type { EventFacts } from "./facts.ts";
+import { cleanPerformers } from "./extract/details.ts";
+import { type EventFacts, normalizeText } from "./facts.ts";
 
 const CATEGORY_NOUN: Record<string, string> = {
   koncerty: "Koncert", kultura: "Wydarzenie kulturalne", rodzinne: "Wydarzenie rodzinne", targi: "Targi / jarmark",
@@ -66,19 +67,46 @@ function formatPrice(facts: EventFacts): string {
   return "Informacje o biletach i zasadach wstępu podaje organizator.";
 }
 
+function formatDuration(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} godz. ${rest} min` : `${hours} godz.`;
+}
+
+/** Sentences from labelled details: performers, festival, duration, doors, age, language, registration. */
+export function detailSentences(facts: EventFacts): string[] {
+  const d = facts.details ?? {};
+  const out: string[] = [];
+  const performers = cleanPerformers(d.performers, facts.title);
+  if (performers.length) out.push(`${performers.length > 1 ? "Wykonawcy" : "Wykonawca"}: ${performers.join(", ")}.`);
+  if (d.festival && normalizeText(d.festival) !== normalizeText(facts.title)) out.push(`Wydarzenie w ramach: ${d.festival.replace(/[.\s]+$/, "")}.`);
+  if (d.durationMinutes) out.push(`Czas trwania: ok. ${formatDuration(d.durationMinutes)}.`);
+  if (d.doorsTime) out.push(`Otwarcie drzwi: godz. ${d.doorsTime}.`);
+  if (d.ageLimit) out.push(`Wiek uczestników: ${d.ageLimit}.`);
+  if (d.language) out.push(`W języku ${d.language}${d.subtitles ? ", z polskimi napisami" : ""}.`);
+  else if (d.subtitles) out.push("Z polskimi napisami.");
+  if (d.signLanguage) out.push("Z tłumaczeniem na polski język migowy.");
+  if (d.registrationRequired) out.push("Obowiązują wcześniejsze zapisy — szczegóły u organizatora.");
+  return out;
+}
+
 export function writeDescriptions(facts: EventFacts, categorySlug: string, cityName: string): { short: string; long: string } {
   const noun = CATEGORY_NOUN[categorySlug] ?? "Wydarzenie";
   const place = [facts.venueName, facts.address].filter(Boolean).join(", ");
   const where = place ? `${place}, ${cityName}` : cityName;
   const when = formatWhen(facts);
   const price = formatPrice(facts);
-  const short = `${noun}: ${when}, ${where}. ${price}`.slice(0, 480);
+  const named = cleanPerformers(facts.details?.performers, facts.title);
+  const performers = named.length ? ` Wystąpią: ${named.slice(0, 3).join(", ")}.` : "";
+  const short = `${noun}: ${when}, ${where}.${performers} ${price}`.slice(0, 480);
   const sentences = [
     `${noun} ${quoteTitle(facts.title)} odbędzie się ${formatWhenSentence(facts.startAt, facts.isAllDay)}`.replace(/([^.])$/, "$1."),
     `Miejsce: ${where}.`,
     formatEnd(facts),
+    ...detailSentences(facts),
     facts.organizerName ? `Organizator: ${facts.organizerName}.` : null,
-    price,
+    facts.details?.soldOut ? "Według organizatora bilety są wyprzedane." : price,
     SOURCE_NOTE
   ].filter(Boolean);
   return { short, long: sentences.join(" ") };
@@ -87,8 +115,9 @@ export function writeDescriptions(facts: EventFacts, categorySlug: string, cityN
 export const SOURCE_NOTE = "Informacje pochodzą ze strony organizatora. Przed wyjściem sprawdź aktualne szczegóły, ewentualne zmiany terminu i zasady wstępu u źródła.";
 
 /**
- * The only input the AI description writer gets: facts already formatted by code.
- * No source text (keywords, descriptions) is included.
+ * The only input the AI description writer ("describe") gets: facts and labelled details
+ * already formatted by code. No source text (keywords, descriptions) is included; the
+ * "rewrite" task adds the organiser's text separately (ai/tasks.ts).
  */
 export function factsForWriter(facts: EventFacts, categorySlug: string, cityName: string): Record<string, string | null> {
   return {
@@ -99,6 +128,7 @@ export function factsForWriter(facts: EventFacts, categorySlug: string, cityName
     miejsce: [facts.venueName, facts.address].filter(Boolean).join(", ") || null,
     miasto: cityName,
     organizator: facts.organizerName,
-    bilety: formatPrice(facts)
+    bilety: facts.details?.soldOut ? "Bilety wyprzedane (według organizatora)." : formatPrice(facts),
+    szczegoly: detailSentences(facts).join(" ") || null
   };
 }

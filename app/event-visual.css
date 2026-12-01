@@ -86,3 +86,7 @@
   .mobileEventView .edShellEmbedded .eventVisual--detail .eventVisualFooter { font-size: 11px; padding-top: 7px; }
   .accountSavedCardLink > .eventVisual { aspect-ratio: 2 / 1; min-height: 0; }
 }
+/* Credit of a freely licensed engine image (author, licence, Wikimedia Commons link). */
+.eventVisual--image { position: relative; }
+.eventVisualCredit { position: absolute; z-index: 2; right: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 3px 7px; border-radius: 6px; background: rgba(7, 18, 30, .72); color: #f7f9fc; font-size: 10.5px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eventVisualCredit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

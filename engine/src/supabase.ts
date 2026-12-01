@@ -85,17 +85,30 @@ export function engineSlug(title: string, city: string, startAt: string, key: st
 }
 
 /** Existing events in the same city on the same local day — for cross-source deduplication. */
-export async function sameDayEvents(client: Client, cityId: string, startAt: string): Promise<Array<{ id: string; title: string; start_at: string; review_note: string | null }>> {
+export type SameDayEvent = { id: string; title: string; start_at: string; is_all_day: boolean | null; review_note: string | null; sourceUrls: string[]; engineSourceId: number | null };
+
+export async function sameDayEvents(client: Client, cityId: string, startAt: string): Promise<SameDayEvent[]> {
   const day = localDay(startAt);
   const from = new Date(`${day}T00:00:00Z`).getTime() - 3 * 3600_000;
   const to = from + 30 * 3600_000;
   const { data, error } = await client.from("events")
-    .select("id,title,start_at,review_note,status,locations!inner(city_id)")
+    .select("id,title,start_at,is_all_day,review_note,status,locations!inner(city_id),event_sources(source_url)")
     .eq("locations.city_id", cityId)
     .gte("start_at", new Date(from).toISOString()).lt("start_at", new Date(to).toISOString())
-    .neq("status", "rejected").limit(500);
+    .neq("status", "rejected").limit(1000);
   if (error) throw new Error(`Odczyt duplikatów: ${error.message}`);
-  return (data ?? []).filter(row => localDay(row.start_at) === day).map(row => ({ id: row.id, title: row.title, start_at: row.start_at, review_note: row.review_note }));
+  return (data ?? []).filter(row => localDay(row.start_at) === day).map(row => ({
+    id: row.id, title: row.title, start_at: row.start_at, is_all_day: row.is_all_day, review_note: row.review_note,
+    sourceUrls: (row.event_sources ?? []).map(source => source.source_url).filter((url): url is string => Boolean(url)),
+    engineSourceId: engineSourceOf(row.review_note)
+  }));
+}
+
+/** Engine source id from our review_note marker; null for curated/manual records. */
+export function engineSourceOf(reviewNote: string | null): number | null {
+  if (!reviewNote?.startsWith(ENGINE_MARKER_PREFIX)) return null;
+  const match = /source=(\d+);/.exec(reviewNote);
+  return match ? Number(match[1]) : null;
 }
 
 export async function ensureLocation(client: Client, cityId: string, facts: EventFacts): Promise<string> {
@@ -115,6 +128,8 @@ export async function ensureLocation(client: Client, cityId: string, facts: Even
 export type PublishInput = {
   sourceId: number; sourceName: string; facts: EventFacts; cityId: string; cityName: string; categoryId: string;
   shortDescription: string; description: string; publish: boolean; checkedAt: string; confidenceScore: number | null;
+  /** Image with a reusable licence, credit in the URL fragment (media.ts); null = licensed EventVisual cover. */
+  mainImageUrl?: string | null;
 };
 
 export type PublishResult = { eventId: string; status: "published" | "pending_review"; updatedAt: string | null; slug: string };
@@ -122,7 +137,7 @@ export type PublishResult = { eventId: string; status: "published" | "pending_re
 /**
  * Same safe order as scripts/import-curated-events.mjs: insert as pending_review,
  * attach the source, confirm it, and only then publish with an optimistic guard.
- * Images are never set (main_image_url stays null → licensed EventVisual covers).
+ * main_image_url is set only for an image with a reusable licence (media.ts), else null → EventVisual covers.
  */
 export async function insertEvent(client: Client, input: PublishInput): Promise<PublishResult> {
   const key = eventKey(input.facts.title, input.cityName, input.facts.startAt);
@@ -136,7 +151,7 @@ export async function insertEvent(client: Client, input: PublishInput): Promise<
     price_type: input.facts.priceType, price_min: input.facts.priceMin, price_max: input.facts.priceMax, currency: input.facts.currency,
     confidence_score: input.confidenceScore,
     organizer_id: null, submitted_by_organizer_id: null, status: "pending_review", visibility: "public",
-    is_cancelled: false, is_featured: false, is_verified: false, published_at: null, main_image_url: null, review_note: marker
+    is_cancelled: false, is_featured: false, is_verified: false, published_at: null, main_image_url: input.mainImageUrl ?? null, review_note: marker
   }).select("id,updated_at").single();
   if (created.error || !created.data) throw new Error(`Zapis wydarzenia: ${created.error?.message ?? "brak ID"}`);
   const eventId = created.data.id;

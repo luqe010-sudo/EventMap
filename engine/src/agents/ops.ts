@@ -6,8 +6,12 @@ import { costSummary } from "../budget.ts";
 import { backupTo, nowIso } from "../db.ts";
 import { pruneJobs, queueStats, requeueExpired } from "../queue.ts";
 import { sourceCounts, updateSource, VOIVODESHIPS } from "../sources.ts";
-import { listAgents, listDecisions, metricsForDay, openIncident, recall, remember, requestDecision, warsawDay } from "../store.ts";
+import { isArchiveDomain } from "../legal/policy.ts";
+import { audit, listAgents, listDecisions, metricsForDay, openIncident, recall, remember, requestDecision, warsawDay } from "../store.ts";
 import { upcomingCoverage } from "../supabase.ts";
+import { normalizeText } from "../facts.ts";
+import { priorityFromScore, sourceOpportunity } from "../growth.ts";
+import { scoreCandidate } from "./pipeline.ts";
 import { type AgentDefinition, DAY, DeferError, HOUR } from "./types.ts";
 
 export const supervisorAgent: AgentDefinition = {
@@ -92,7 +96,8 @@ export const maintenanceAgent: AgentDefinition = {
   role: "worker",
   schedules: [
     { jobType: "maintenance.scan", everyMs: HOUR },
-    { jobType: "maintenance.backup", everyMs: 6 * HOUR }
+    { jobType: "maintenance.backup", everyMs: 6 * HOUR },
+    { jobType: "maintenance.registry_cleanup", everyMs: DAY }
   ],
   handlers: {
     async "maintenance.scan"(_job, ctx) {
@@ -139,6 +144,41 @@ export const maintenanceAgent: AgentDefinition = {
       return { failing: failing.length, remediated, regressions: regressions.length };
     },
 
+    /**
+     * Registry hygiene (Event Engine 2.0): web archives are never sources of current events
+     * (blocked; their records retracted = archived, never deleted), and duplicate registrations of
+     * one domain are merged into the most productive row. Rows are kept for history and links.
+     */
+    async "maintenance.registry_cleanup"(_job, ctx) {
+      let archives = 0;
+      for (const source of ctx.db.prepare("SELECT id, domain, status FROM sources WHERE status NOT IN ('blocked','retracted','merged')").all() as Array<{ id: number; domain: string; status: string }>) {
+        if (!isArchiveDomain(source.domain)) continue;
+        updateSource(ctx.db, source.id, { status: "blocked", legal_basis: "Archiwum internetowe — kopie starych stron, nie źródło bieżących wydarzeń.", last_error: null });
+        const published = (ctx.db.prepare("SELECT COUNT(*) AS n FROM candidates WHERE source_id = ? AND supabase_event_id IS NOT NULL AND status != 'retracted'").get(source.id) as { n: number }).n;
+        if (published) ctx.enqueue("publish.retract_source", { sourceId: source.id, actor: "engine:registry_cleanup" }, { dedupeKey: `retract:${source.id}`, priority: 5 });
+        else ctx.db.prepare("UPDATE candidates SET status = 'retracted' WHERE source_id = ?").run(source.id);
+        audit(ctx.db, "engine", "source.blocked_archive", { id: source.id, domain: source.domain, published });
+        archives += 1;
+      }
+      let merged = 0;
+      const groups = ctx.db.prepare("SELECT domain FROM sources WHERE status != 'merged' GROUP BY domain HAVING COUNT(*) > 1").all() as Array<{ domain: string }>;
+      for (const { domain } of groups) {
+        const rows = ctx.db.prepare(`SELECT s.id, s.status, s.events_found_total,
+            (SELECT COUNT(*) FROM candidates c WHERE c.source_id = s.id) AS candidates
+          FROM sources s WHERE s.domain = ? AND s.status != 'merged'
+          ORDER BY (s.status = 'active') DESC, s.events_found_total DESC, s.id ASC`).all(domain) as Array<{ id: number; status: string; events_found_total: number; candidates: number }>;
+        const [primary, ...others] = rows;
+        for (const other of others) {
+          // Two working feeds of one site stay; a row with its own events keeps its history as is.
+          if (other.status === "active" || other.candidates > 0) continue;
+          updateSource(ctx.db, other.id, { status: "merged", last_error: `Połączone ze źródłem #${primary.id} (ta sama domena).` });
+          audit(ctx.db, "engine", "source.merged", { id: other.id, into: primary.id, domain });
+          merged += 1;
+        }
+      }
+      return { archives, merged };
+    },
+
     async "maintenance.backup"(_job, ctx) {
       const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
       const file = path.join(ctx.config.backupDir, `engine-${stamp}.sqlite`);
@@ -154,10 +194,48 @@ export const maintenanceAgent: AgentDefinition = {
 export const growthAgent: AgentDefinition = {
   name: "growth",
   title: "Growth Agent",
-  description: "Analizuje pokrycie województw i kategorii, wskazuje luki i kieruje tam odkrywanie źródeł; zgłasza brakujące miasta.",
+  description: "Growth Intelligence: ocenia potencjał wydarzeń (EOS) i źródeł (SOS), ustawia priorytety kolejek (20% na eksplorację nowych źródeł), analizuje pokrycie województw i kategorii, zgłasza brakujące miasta.",
   role: "worker",
-  schedules: [{ jobType: "growth.analyze", everyMs: 12 * HOUR }],
+  schedules: [{ jobType: "growth.analyze", everyMs: 12 * HOUR }, { jobType: "growth.score", everyMs: HOUR }],
   handlers: {
+    /**
+     * Source Opportunity Score for every source and EOS for events still without one; the scores
+     * set the sources' queue priority (owner-added sources keep their boost).
+     */
+    async "growth.score"(_job, ctx) {
+      const since = new Date(ctx.now().getTime() - 30 * DAY).toISOString();
+      const stats = new Map((ctx.db.prepare(`SELECT source_id,
+          COUNT(*) AS candidates, SUM(status != 'duplicate') AS uniq, SUM(status = 'duplicate') AS dups,
+          AVG(opportunity_score) AS avg_eos, SUM(opportunity_score >= 70) AS high, SUM(published_at IS NOT NULL) AS published
+        FROM candidates WHERE first_seen_at >= ? GROUP BY source_id`).all(since) as Array<{ source_id: number; candidates: number; uniq: number; dups: number; avg_eos: number | null; high: number; published: number }>)
+        .map(row => [row.source_id, row]));
+      const fetches = new Map((ctx.db.prepare("SELECT source_id, COUNT(*) AS n FROM pages WHERE last_fetched_at >= ? GROUP BY source_id").all(since) as Array<{ source_id: number; n: number }>).map(row => [row.source_id, row.n]));
+      const sources = ctx.db.prepare("SELECT id, status, integration_type, kind, city, name, legal_rule, consecutive_failures, discovered_via, priority, voivodeship FROM sources WHERE status NOT IN ('blocked','retracted','merged')").all() as Array<{ id: number; status: string; integration_type: string; kind: string; city: string | null; name: string | null; legal_rule: string | null; consecutive_failures: number; discovered_via: string | null; priority: number; voivodeship: string | null }>;
+      // Regions where the site has the biggest coverage gap (growth.analyze) get a visible bonus.
+      const focus = new Set(recall<{ regions: string[] } | null>(ctx.db, "growth", "focus_regions", null)?.regions ?? []);
+      let scored = 0;
+      for (const source of sources) {
+        const row = stats.get(source.id);
+        const detail = sourceOpportunity({
+          status: source.status, integration: source.integration_type, kind: source.kind, city: source.city, name: source.name, legalRule: source.legal_rule,
+          candidates30d: row?.candidates ?? 0, unique30d: row?.uniq ?? 0, duplicates30d: row?.dups ?? 0, avgEos: row?.avg_eos == null ? null : Math.round(row.avg_eos),
+          highEos: row?.high ?? 0, failures: source.consecutive_failures, aiHtml: source.integration_type === "ai_html", published30d: row?.published ?? 0,
+          fetches30d: (fetches.get(source.id) ?? 0) + 30
+        });
+        if (source.voivodeship && focus.has(source.voivodeship)) {
+          detail.score = Math.min(100, detail.score + 8);
+          detail.signals.push(`województwo z luką w pokryciu: ${source.voivodeship} (+8)`);
+        }
+        const ownerBoost = source.discovered_via?.startsWith("owner:") ? 30 : 200;
+        ctx.db.prepare("UPDATE sources SET opportunity_score = ?, opportunity_detail = ?, priority = ? WHERE id = ?")
+          .run(detail.score, JSON.stringify(detail), Math.min(ownerBoost, priorityFromScore(detail.score, 20, 120)), source.id);
+        scored += 1;
+      }
+      const backfill = ctx.db.prepare("SELECT id FROM candidates WHERE opportunity_score IS NULL AND status IN ('published','pending_review','ready','quality_ok') ORDER BY id DESC LIMIT 500").all() as Array<{ id: number }>;
+      for (const candidate of backfill) scoreCandidate(ctx.db, candidate.id, ctx.now());
+      return { sources: scored, events: backfill.length };
+    },
+
     async "growth.analyze"(_job, ctx) {
       const client = ctx.services.publicDb;
       const catalog = await ctx.services.catalog();
@@ -186,6 +264,19 @@ export const growthAgent: AgentDefinition = {
       const categoryTotals: Record<string, number> = {};
       for (const event of events) categoryTotals[event.category ?? "inne"] = (categoryTotals[event.category ?? "inne"] ?? 0) + 1;
       ctx.db.prepare("INSERT INTO coverage (computed_at, data) VALUES (?, ?)").run(nowIso(), JSON.stringify({ totalEvents: events.length, regions: gaps, categories: categoryTotals }));
+      // Inputs of the Event Opportunity Score: competition per city and category shares per region.
+      const cityInventory: Record<string, number> = {};
+      for (const event of events) if (event.city) cityInventory[normalizeText(event.city)] = (cityInventory[normalizeText(event.city)] ?? 0) + 1;
+      remember(ctx.db, "growth", "city_inventory", { at: nowIso(), cities: cityInventory });
+      const shares: Record<string, Record<string, number>> = {};
+      for (const region of gaps) {
+        shares[region.name] = {};
+        for (const [category, count] of Object.entries(region.categories)) {
+          const global = (categoryTotals[category] ?? 0) / totalEvents;
+          shares[region.name][category] = global > 0 && region.events > 0 ? Math.round((count / region.events / global) * 100) / 100 : 1;
+        }
+      }
+      remember(ctx.db, "growth", "category_shares", { at: nowIso(), regions: shares });
       ctx.db.prepare("DELETE FROM coverage WHERE id NOT IN (SELECT id FROM coverage ORDER BY id DESC LIMIT 60)").run();
       // Steer: boost probing priority for discovered sources in the 4 biggest gaps.
       const focus = gaps.filter(gap => gap.gap > 0).slice(0, 4).map(gap => gap.name);

@@ -33,7 +33,9 @@ Profil lokalnego pilota engine/deploy/env/local-pilot.env ma ENGINE_PUBLISH_MODE
 - Nowe opcjonalne zmienne Vercel (serwerowe, nie `NEXT_PUBLIC_*`): `ENGINE_CONTROL_URL`, `ENGINE_CONTROL_TOKEN`. Bez nich `/admin/engine` pokazuje instrukcję, reszta aplikacji działa bez zmian.
 - Silnik wdraża się osobno na VPS: `engine/deploy/bootstrap-vps.sh`, potem `engine/deploy/update.sh` (build z tagiem commita, test dymny, healthcheck, automatyczny rollback). Klucz serwisowy Supabase tylko w `engine/deploy/secrets/publisher.env` na VPS. Instrukcja: [event-engine/RUNBOOK.md](event-engine/RUNBOOK.md).
 - `npm run typecheck` sprawdza też `engine/tsconfig.json`; testy silnika są w `engine/test` (vitest).
-- Moduł AI silnika (2026-11-27): zmienne `ENGINE_AI_*` tylko w env silnika (nie w Vercel). `ENGINE_AI_PROVIDER=codex` działa wyłącznie na maszynie z zalogowanym Codex CLI (lokalny pilotaż); obraz Docker go nie zawiera, więc na VPS zostaje `off`. Szczegóły: [event-engine/ai-module.md](event-engine/ai-module.md).
+- Moduł AI silnika (2026-11-27): zmienne `ENGINE_AI_*` tylko w env silnika (nie w Vercel). Od 2026-12-01 lokalny pilot używa `ENGINE_AI_PROVIDER=opencode` (darmowe modele OpenCode przez opencode CLI ≥ 1.18, `npm i -g opencode-ai`; zmienne `ENGINE_AI_MODEL`, `ENGINE_AI_TASK_MODELS`, `ENGINE_AI_OPENCODE_BIN`). Zapasowo `ollama` (serwer na `127.0.0.1:11434`, `ENGINE_AI_CONTEXT_TOKENS`). Obraz Dockera nie zawiera opencode. `codex` działa wyłącznie na maszynie z zalogowanym Codex CLI. Na VPS bez karty graficznej: `off` albo `openai` (`ENGINE_AI_BASE_URL`, `ENGINE_AI_API_KEY` tylko w env silnika) — wybór chmury to decyzja właściciela. Szczegóły: [event-engine/ai-module.md](event-engine/ai-module.md).
+- Crawlee w silniku (2026-11-30): nowe zależności produkcyjne `@crawlee/basic`, `@crawlee/utils`, `@crawlee/memory-storage` (3.18.2, przypięte) — obraz silnika instaluje je przez `npm ci --omit=dev`; frontend ich nie importuje. Opcjonalne zmienne silnika `ENGINE_EXPLORE_BATCH_SIZE`, `ENGINE_EXPLORE_CONCURRENCY`, `ENGINE_EXPLORE_MAX_REQUESTS_PER_SITE`. Szczegóły: [event-engine/architecture.md](event-engine/architecture.md).
+- Sloty silnika (2026-11-30): opcjonalna zmienna `ENGINE_AGENT_CAPS` (np. `integration=16`) podnosi limit wybranego agenta ponad 1/3 `ENGINE_WORKER_CONCURRENCY`; 4 sloty zawsze zostają dla pozostałych agentów. Lokalny pilot: 28 slotów, integracja 16.
 - Lokalny pilotaż silnika (2026-11-28): autostart po zalogowaniu przez zadanie Windows „MapaImprez Event Engine” (`engine/deploy/windows/`), limit `ENGINE_PUBLISH_DAILY_CAP=1000`. Obsługa: [event-engine/RUNBOOK.md](event-engine/RUNBOOK.md) §11.
 
 ## Płatne polecanie z datą końca — 2026-11-23
@@ -193,6 +195,8 @@ Start developerski:
 ```bash
 npm run dev
 ```
+
+Drugi serwer deweloperski w tym samym folderze (np. równoległy podgląd) powinien mieć własny katalog buildu, żeby nie dzielić `.next` z pierwszym: `NEXT_DIST_DIR=.next-alt npx next dev -p 3007` (konfiguracja `next-dev-alt` w `.claude/launch.json`). Bez zmiennej `next.config.ts` używa domyślnego `.next`; katalogi `.next-*` są w `.gitignore`.
 
 Build produkcyjny:
 

@@ -4,6 +4,7 @@
 import { type EventFacts, localDay, normalizeText } from "./facts.ts";
 
 export type QualityIssue = { code: string; blocking: boolean; message: string };
+type HtmlEvidence = { reader: "listing" | "detail"; confirmedByDetail: boolean; yearInferred: boolean; venueAssumed: boolean };
 
 export const POLAND_BBOX = { minLat: 49.0, maxLat: 54.9, minLon: 14.1, maxLon: 24.2 };
 
@@ -18,7 +19,9 @@ const NOT_EVENT = /^(specjalne\s+ceny|zmiana\s+godzin|nieczynn|og[lł]oszenie|na
 const FOREIGN_VENUE = /\((de|cz|sk|lt|ua|by|ru)\)|\b(niemcy|germany|deutschland|czechy|czech republic|cesko|slowacja|slovakia|litwa|lithuania|ukraina|bialorus)\b/;
 
 /** How sure the fallback category is: "strong" = the source's history is ≥85% that category. */
-export type QualityContext = { now?: Date; cityId: string | null; categorySlug: string | null; categoryFromFallback?: boolean | "strong" | "weak"; categoryFromAi?: boolean };
+export type QualityContext = { now?: Date; cityId: string | null; categorySlug: string | null; categoryFromFallback?: boolean | "strong" | "weak"; categoryFromAi?: boolean;
+  /** Registry kind of the source; a "venue" source's own calendar takes place at its seat. */
+  sourceKind?: string | null };
 
 /** Categories where a start time matters: a date without time is not publishable automatically. */
 const TIMED_CATEGORIES = new Set(["koncerty", "stand-up", "kabaret", "mecze", "imprezy"]);
@@ -55,9 +58,13 @@ export function assessQuality(facts: EventFacts, context: QualityContext): { sco
     add("foreign_venue", true, "Miejsce poza Polską.");
   }
   if (!facts.venueName && !facts.address) add("no_venue", true, "Brak nazwy miejsca i adresu.");
-  if (!facts.address) add("no_address", false, "Brak adresu.");
+  // A missing street matters less once the venue has a verified pin.
+  if (!facts.address) add(inPoland(facts.latitude, facts.longitude) ? "no_address_pinned" : "no_address", false, "Brak adresu.");
   if (!context.cityId) add("city_unresolved", true, "Miasto nie występuje jednoznacznie w tabeli cities.");
-  if (!inPoland(facts.latitude, facts.longitude)) add("coords_missing", true, "Brak wiarygodnych współrzędnych w Polsce.");
+  // Event Engine 2.0: a verified city and venue without a verified pin is published without coordinates
+  // (lists, city pages; no map marker). Coordinates outside Poland or an unchecked missing pin still block.
+  if (facts.pin === "none" && facts.latitude === null && facts.longitude === null) add("no_pin", false, "Brak pewnej pinezki — wydarzenie bez znacznika na mapie (miasto i miejsce znane).");
+  else if (!inPoland(facts.latitude, facts.longitude)) add("coords_missing", true, "Brak wiarygodnych współrzędnych w Polsce.");
   if (!context.categorySlug) add("category_unresolved", true, "Nie przypisano kategorii.");
   else if (context.categorySlug === "inne") add("category_generic", false, "Kategoria ogólna „inne” — wymaga przeglądu przed publikacją.");
   else if (context.categoryFromAi) add("category_ai", false, "Kategoria przypisana przez AI na podstawie samego tytułu.");
@@ -70,14 +77,27 @@ export function assessQuality(facts: EventFacts, context: QualityContext): { sco
   if (facts.priceMin !== null && facts.priceMax !== null && facts.priceMin > facts.priceMax) add("price_inverted", true, "Odwrócony zakres ceny.");
   if ((facts.priceMax ?? 0) > 3000) add("price_implausible", false, "Cena powyżej 3000 zł — prawdopodobnie błąd odczytu.");
   if (facts.method === "ai_html") add("ai_extracted", false, "Fakty odczytane przez AI z tekstu strony (zweryfikowane w tekście) — zawsze moderacja.");
+  if (facts.venueAssumed && facts.method !== "html") add("venue_assumed", false, "Miejsce przyjęte z siedziby źródła (źródło go nie podaje).");
+  if (facts.method === "html") {
+    const evidence = (facts as EventFacts & { evidence?: HtmlEvidence }).evidence;
+    if (evidence?.reader === "listing" && !evidence.confirmedByDetail) add("html_unconfirmed", false, "Wydarzenie z listy HTML niepotwierdzone na własnej stronie szczegółów.");
+    if (evidence?.yearInferred) add("year_inferred", false, "Rok daty wywnioskowany (strona podaje dzień i miesiąc).");
+    if (evidence?.venueAssumed) add("venue_assumed", false, "Miejsce przyjęte z siedziby źródła (strona go nie podaje).");
+  }
   try { const url = new URL(facts.url); if (!/^https?:$/.test(url.protocol)) add("url_scheme", true, "Nieprawidłowy URL źródła."); }
   catch { add("url_invalid", true, "Nieprawidłowy URL źródła."); }
 
-  const weights: Record<string, number> = { title_caps: 0.05, midnight_start: 0.25, very_long: 0.1, no_address: 0.15, category_generic: 0.2, category_default: 0.1, category_default_weak: 0.2, category_ai: 0.1, ai_extracted: 0.15, time_unknown: 0.2, class_like: 0.2, price_implausible: 0.3 };
+  const weights: Record<string, number> = { title_caps: 0.05, midnight_start: 0.25, very_long: 0.1, no_address: 0.1, no_address_pinned: 0.03, no_pin: 0.05,
+    html_unconfirmed: 0.15, year_inferred: 0.05, venue_assumed: 0.15, category_generic: 0.2, category_default: 0.1, category_default_weak: 0.2, category_ai: 0.1, ai_extracted: 0.15, time_unknown: 0.2, class_like: 0.2, price_implausible: 0.3 };
+  // A single venue's own calendar (arena, club, cultural centre) is held at that venue: assuming its seat
+  // is a small risk. Institutions keep the full penalty — libraries and museums often run branches.
+  if (context.sourceKind === "venue") weights.venue_assumed = 0.05;
   let score = 1;
   for (const issue of issues) score -= issue.blocking ? 1 : (weights[issue.code] ?? 0.1);
   // Structured data (ICS, schema.org) carries no penalty; looser channels do.
   if (facts.method === "rss") score -= 0.1;
+  // Plain HTML is read by a generic parser: a small base penalty against structured channels.
+  if (facts.method === "html") score -= 0.05;
   return { score: Math.max(0, Math.min(1, Number(score.toFixed(3)))), issues };
 }
 
@@ -134,4 +154,89 @@ export function fallbackStrength(sourceDefaultShare: number | null): "strong" | 
 /** Same rule as the curated importer: title + local day + city. */
 export function sameOccurrence(a: { title: string; startAt: string; city: string }, b: { title: string; startAt: string; city: string }): boolean {
   return normalizeText(a.title) === normalizeText(b.title) && localDay(a.startAt) === localDay(b.startAt) && normalizeText(a.city) === normalizeText(b.city);
+}
+
+/** One announcement of an event, as known to the engine or read back from Supabase (same city assumed). */
+export type EventRef = {
+  title: string; startAt: string; city: string;
+  isAllDay?: boolean | null;
+  /** Organiser's page of the event (facts.url / event_sources.source_url). */
+  url?: string | null;
+  /** Engine source id; null for curated/manual records. */
+  sourceId?: number | null;
+};
+
+const HOUR_MS = 3600_000;
+const TITLE_NOISE = new Set([
+  "i", "w", "we", "na", "z", "ze", "do", "the", "a", "o", "oraz", "pl", "of",
+  "koncert", "spektakl", "wystawa", "nowy", "termin", "wydarzenie",
+  "stycznia", "lutego", "marca", "kwietnia", "maja", "czerwca", "lipca", "sierpnia", "wrzesnia", "pazdziernika", "listopada", "grudnia"
+]);
+const MIRROR_HOST_PREFIX = /^(www\d?|old\d*|ftp|m|mobile|new|beta)\./;
+const WARSAW_TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** Date-only announcement: flagged all-day, or stored at local midnight because the source gave no time. */
+export function isDateOnly(ref: Pick<EventRef, "startAt" | "isAllDay">): boolean {
+  return Boolean(ref.isAllDay) || WARSAW_TIME.format(new Date(ref.startAt)) === "00:00";
+}
+
+/** Event page address without scheme, mirror subdomain (www., old., ftp.…), query, fragment and trailing slash. */
+export function canonicalEventUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    const path = decodeURIComponent(parsed.pathname).replace(/\/+$/, "").toLowerCase();
+    if (!path) return null; // a home page is not the page of one event
+    return `${parsed.hostname.toLowerCase().replace(MIRROR_HOST_PREFIX, "")}${path}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Title similarity for deduplication. Like `titleSimilarity`, but also ignores the decorations
+ * editors add ("— koncert w Warszawie", "(4 grudnia)", "2026"), including inflected city names.
+ */
+export function eventTitleSimilarity(a: string, b: string, city: string): number {
+  const cityTokens = normalizeText(city).split(" ").filter(token => token.length >= 4);
+  const isCity = (token: string) => cityTokens.some(cityToken => {
+    let shared = 0;
+    while (shared < token.length && shared < cityToken.length && token[shared] === cityToken[shared]) shared += 1;
+    return shared >= Math.min(cityToken.length, 5);
+  });
+  const tokens = (value: string) => new Set(normalizeText(value).split(" ")
+    .filter(token => token.length > 1 && !TITLE_NOISE.has(token) && !/^(19|20)\d\d$/.test(token) && !isCity(token)));
+  const left = tokens(a);
+  const right = tokens(b);
+  if (!left.size || !right.size) return normalizeText(a) === normalizeText(b) ? 1 : 0;
+  let shared = 0;
+  for (const token of left) if (right.has(token)) shared += 1;
+  // A one-word title ("Sylwester", "Jarmark") is contained in many others: only an exact match counts.
+  if (Math.min(left.size, right.size) === 1 && left.size !== right.size) return 2 * shared / (left.size + right.size);
+  return (shared / Math.min(left.size, right.size) + 2 * shared / (left.size + right.size)) / 2;
+}
+
+/**
+ * Whether two announcements in the same city describe the same occurrence. One rule for the
+ * engine's own candidates and for records already in Supabase (curated, manual, engine):
+ * - the same local day is required;
+ * - a date-only announcement matches any time that day (the source simply gave no hour);
+ *   otherwise start times must be within 2 h (doors vs. show, rounding) — 18:00 and 21:00 are two shows;
+ * - one engine source listed both separately, so only an identical title (and hour, if both have one)
+ *   makes them one event;
+ * - otherwise: same title, a similar title (≥ 0.8, decorations ignored), or the same organiser page
+ *   with some title overlap.
+ */
+export function isSameEvent(a: EventRef, b: EventRef): boolean {
+  if (localDay(a.startAt) !== localDay(b.startAt)) return false;
+  const dateOnly = isDateOnly(a) || isDateOnly(b);
+  const gap = Math.abs(Date.parse(a.startAt) - Date.parse(b.startAt));
+  if (!dateOnly && gap > 2 * HOUR_MS) return false;
+  const sameTitle = normalizeText(a.title) === normalizeText(b.title);
+  if (a.sourceId != null && a.sourceId === b.sourceId) return sameTitle && (dateOnly || gap === 0);
+  if (sameTitle) return true;
+  const similarity = eventTitleSimilarity(a.title, b.title, a.city || b.city);
+  if (similarity >= 0.8) return true;
+  const url = canonicalEventUrl(a.url);
+  return url !== null && url === canonicalEventUrl(b.url) && similarity >= 0.4;
 }

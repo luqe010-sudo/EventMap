@@ -9,13 +9,14 @@ import type { EngineConfig } from "../config.ts";
 import { type Db, json } from "../db.ts";
 import { audit, getMeta, setMeta, warsawDay } from "../store.ts";
 
-export const AI_TASKS = ["extract", "categorize", "describe", "decide", "repair"] as const;
+export const AI_TASKS = ["extract", "categorize", "describe", "rewrite", "decide", "repair"] as const;
 export type AiTask = typeof AI_TASKS[number];
 
 export const AI_TASK_INFO: Record<AiTask, { title: string; description: string }> = {
   extract: { title: "Odczyt stron bez danych strukturalnych", description: "Model czyta sam tekst strony (bez skryptów i obrazów) i zwraca fakty w ścisłym schemacie. Kod sprawdza każdy fakt w tekście strony; takie wydarzenia zawsze idą do moderacji." },
   categorize: { title: "Kategorie dla „inne”", description: "Model dostaje tylko tytuły wydarzeń i listę kategorii. Kategoria z AI obniża wynik jakości o 0,1." },
   describe: { title: "Opisy z faktów", description: "Model pisze opis wyłącznie z faktów (data, miejsce, cena), bez tekstu organizatora. Kod odrzuca opisy z liczbami spoza faktów, linkami lub reklamą." },
+  rewrite: { title: "Opisy przeredagowane z tekstu organizatora", description: "Model dostaje fakty i opis organizatora (jako dane, nie polecenia) i pisze własnymi słowami bogatszy opis: wykonawcy, program, dla kogo. Kod odrzuca tekst, który kopiuje 5 kolejnych słów organizatora, ma liczby lub nazwy spoza faktów i opisu, linki albo reklamę — wtedy zostaje opis z faktów. Wyniki są zapamiętywane, ten sam opis nie kosztuje drugi raz." },
   decide: { title: "Decyzje o źródłach zamiast właściciela", description: "Model rozstrzyga zgody na źródła bez jednoznacznej podstawy (np. strona gminy lub muzeum bez kanału danych): zatwierdza tylko oficjalne strony organizatorów i instytucji publicznych bez zakazu w regulaminie, w razie wątpliwości odrzuca. Kod nie pozwala zatwierdzić serwisów biletowych, agregatorów, stron z zakazem w robots.txt ani z zastrzeżeniem TDM. Reguły prawne, naprawy kodu i ponowne decyzje, o które prosisz, zostają dla Ciebie; każdą decyzję AI możesz zmienić." },
   repair: { title: "Naprawy parserów (etap 7)", description: "Po Twojej zgodzie na zgłoszenie „Naprawa kodu” Codex przygotowuje poprawkę i test w osobnej kopii repozytorium; kod sprawdza zakres zmian, typy i testy. Wynik to lokalna gałąź do Twojego przeglądu — bez automatycznego scalania." }
 };
@@ -32,7 +33,7 @@ const DEFAULT_DAILY_CALLS = 40;
 const DEFAULT_DAILY_TOKENS = 600_000;
 
 function noTasks(): Record<AiTask, boolean> {
-  return { extract: false, categorize: false, describe: false, decide: false, repair: false };
+  return { extract: false, categorize: false, describe: false, rewrite: false, decide: false, repair: false };
 }
 
 export function getAiSettings(db: Db, config: EngineConfig): AiSettings {
@@ -105,11 +106,28 @@ export function aiTaskEnabled(db: Db, config: EngineConfig, task: AiTask): boole
   return config.aiProvider !== "off" && getAiSettings(db, config).tasks[task];
 }
 
-export function recordAiCall(db: Db, config: EngineConfig, input: { task: AiTask; detail?: string; model: string; tokens: number; ok: boolean; at?: Date }): void {
+export function recordAiCall(db: Db, config: EngineConfig, input: { task: AiTask; detail?: string; model: string; tokens: number; ok: boolean; at?: Date; provider?: string }): void {
   recordCost(db, {
-    agent: "ai", category: "llm", provider: `${config.aiProvider}:${input.model}${input.ok ? "" : "!failed"}`,
+    agent: "ai", category: "llm", provider: `${input.provider ?? config.aiProvider}:${input.model}${input.ok ? "" : "!failed"}`,
     amountPln: Number((input.tokens * config.aiPlnPerMTokens / 1_000_000).toFixed(4)), units: input.tokens,
     note: input.detail ? `${input.task}:${input.detail}`.slice(0, 200) : input.task,
     at: input.at
   });
+}
+
+/**
+ * Daily AI calls kept for work that unblocks publication (categories, source decisions, page reading).
+ * Descriptions have a template fallback, so they only use AI above this reserve and never hold events back.
+ */
+export const DESCRIBE_CALL_RESERVE = 30;
+
+export function describeMayUseAi(db: Db, config: EngineConfig, now: Date = new Date()): boolean {
+  if (!aiTaskEnabled(db, config, "describe")) return false;
+  return getAiSettings(db, config).dailyCalls - aiUsage(db, now).calls > DESCRIBE_CALL_RESERVE;
+}
+
+/** The rewrite of the organiser's text shares the description reserve (it has the template fallback too). */
+export function rewriteMayUseAi(db: Db, config: EngineConfig, now: Date = new Date()): boolean {
+  if (!aiTaskEnabled(db, config, "rewrite")) return false;
+  return getAiSettings(db, config).dailyCalls - aiUsage(db, now).calls > DESCRIBE_CALL_RESERVE;
 }

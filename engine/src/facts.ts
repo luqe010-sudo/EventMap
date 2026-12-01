@@ -1,8 +1,9 @@
-// Canonical event facts extracted from a source. Only facts — never creative text,
-// images or posters from the source. Descriptions are written later by the
-// Content agent from these fields only.
+// Canonical event facts extracted from a source. Facts are published; the organiser's
+// own text (details.sourceText) is working data for the AI rewrite and is never published
+// as such. Images are published only with a reusable licence (see media.ts).
 
 import { createHash } from "node:crypto";
+import type { EventDetails } from "./extract/details.ts";
 
 export const TIMEZONE = "Europe/Warsaw";
 
@@ -28,7 +29,13 @@ export type EventFacts = {
   /** Free-text keywords used only for category classification; never published. */
   keywords: string[];
   /** "ai_html": read by the AI module from plain page text, verified against it; never auto-published. */
-  method: "ics" | "jsonld" | "rss" | "json_api" | "ai_html";
+  method: "ics" | "jsonld" | "rss" | "json_api" | "ai_html" | "html";
+  /** Where the coordinates came from; "none" = verified city and venue name, but no pin (no map marker). */
+  pin?: "source" | "venue" | "geocode" | "none";
+  /** The venue is the source's own seat because the source gave no place (penalised in quality). */
+  venueAssumed?: boolean;
+  /** Performers, age limit, duration, the organiser's text (AI rewrite input only), image candidates… */
+  details?: EventDetails;
 };
 
 export function normalizeText(value: unknown): string {

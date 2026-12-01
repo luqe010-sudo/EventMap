@@ -7,8 +7,10 @@
 import { normalizeText } from "./facts.ts";
 import { VOIVODESHIPS } from "./sources.ts";
 
-export const CITY_MIN_WAITING_EVENTS = 3;
-export const CITY_DAILY_CAP = 30;
+/** Event Engine 2.0: one waiting event is enough to verify a place (owner brief 2026-11-30). */
+export const CITY_MIN_WAITING_EVENTS = 1;
+/** Raised from 30 (2026-11-30): every city is OSM-verified; 30/day held back hundreds of events. */
+export const CITY_DAILY_CAP = 150;
 
 export type NominatimPlace = {
   name?: string; lat?: string; lon?: string; addresstype?: string; type?: string; category?: string; class?: string;

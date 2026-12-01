@@ -45,7 +45,7 @@ describe("missing city verification", () => {
 });
 
 describe("missing city flow", () => {
-  it("verifies a city once enough events wait, adds it through the publisher and re-runs the waiting events", async () => {
+  it("verifies a city once an event waits, adds it through the publisher and re-runs the waiting events", async () => {
     const db = openDb(":memory:");
     // Real clock: jobs enqueued by handlers get the current time as run_after.
     const now = new Date();
@@ -85,7 +85,8 @@ describe("missing city flow", () => {
       const runtime = createRuntime(db, config, { get: async () => { throw new Error("network disabled"); }, robotsAllows: async () => true }, services, { now: () => now });
       const runNext = async (agent: string) => { const job = claim(db, [agent], "test", 1000, new Date(Date.now() + 1000))!; await runtime.runJob(job); return { type: job.type, result: JSON.parse((db.prepare("SELECT result FROM jobs WHERE id = ?").get(job.id) as { result: string }).result) }; };
       for (const id of ids) {
-        enqueue(db, "geo", "geo.resolve", { candidateId: id }, { runAfter: now });
+        // Waiting events are resolved first; one is enough to queue the verification (Event Engine 2.0).
+        enqueue(db, "geo", "geo.resolve", { candidateId: id }, { runAfter: now, priority: 10 });
         expect(await runNext("geo")).toMatchObject({ type: "geo.resolve", result: { needsCity: "Świdnica" } });
       }
       expect(await runNext("geo")).toMatchObject({ type: "geo.verify_city", result: { verified: { name: "Świdnica", voivodeship: "dolnośląskie" } } });

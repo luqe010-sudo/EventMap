@@ -3,6 +3,7 @@
 // rule approval) live in control.ts and are not exposed to agent handlers.
 
 import { existsSync } from "node:fs";
+import { consoleEmit } from "./console.ts";
 import { type Db, json, nowIso } from "./db.ts";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
@@ -31,9 +32,11 @@ export function killState(db: Db, killFile?: string): KillState {
 
 // ---------- activity / audit ----------
 
-export function log(db: Db, level: LogLevel, agent: string | null, message: string, data?: unknown): void {
+/** Activity log (kept 30 days) and, unless `console: false`, the live console. */
+export function log(db: Db, level: LogLevel, agent: string | null, message: string, data?: unknown, options: { console?: boolean } = {}): void {
   db.prepare("INSERT INTO activity (at, level, agent, message, data) VALUES (?, ?, ?, ?, ?)")
     .run(nowIso(), level, agent, message.slice(0, 2000), data === undefined ? null : JSON.stringify(data).slice(0, 20000));
+  if (options.console !== false) consoleEmit(db, { kind: "log", level, agent, text: message });
   if (level === "error" || level === "warn") {
     const line = `[${level}]${agent ? ` [${agent}]` : ""} ${message}`;
     if (level === "error") console.error(line); else console.warn(line);
@@ -95,6 +98,26 @@ export type DecisionRow = {
   resolved_at: string | null; created_at: string;
 };
 
+/**
+ * Two kinds of owner decisions (owner request 2026-11-30): "system" ones change how the whole engine
+ * works (legal rules, owner policies) and must stand out; "routine" ones concern a single source,
+ * parser or the monthly list of cities and can wait or be handled in bulk. Unknown kinds count as
+ * system, so a new decision type is never buried among routine ones.
+ */
+export const ROUTINE_DECISION_KINDS = ["source_approval", "code_repair", "code_repair_review", "missing_cities"];
+export type DecisionTier = "system" | "routine";
+
+export function decisionTier(kind: string): DecisionTier {
+  return ROUTINE_DECISION_KINDS.includes(kind) ? "routine" : "system";
+}
+
+export function openDecisionCounts(db: Db): Record<DecisionTier, number> {
+  const rows = db.prepare("SELECT kind, COUNT(*) AS n FROM decisions WHERE status = 'open' GROUP BY kind").all() as Array<{ kind: string; n: number }>;
+  const counts: Record<DecisionTier, number> = { system: 0, routine: 0 };
+  for (const row of rows) counts[decisionTier(row.kind)] += row.n;
+  return counts;
+}
+
 /** Idempotent: one open decision per (kind, subject). Returns the decision id. */
 export function requestDecision(db: Db, kind: string, subjectType: string, subjectId: string, title: string, details: unknown): number {
   const existing = db.prepare("SELECT id FROM decisions WHERE kind = ? AND subject_type = ? AND subject_id = ? AND status = 'open'")
@@ -109,7 +132,9 @@ export function requestDecision(db: Db, kind: string, subjectType: string, subje
 export function listDecisions(db: Db, status: DecisionRow["status"] | "all" | "ai" = "open", limit = 200): DecisionRow[] {
   if (status === "ai") return db.prepare("SELECT * FROM decisions WHERE status IN ('approved','rejected') AND resolved_by LIKE 'ai:%' ORDER BY resolved_at DESC, id DESC LIMIT ?").all(limit) as unknown as DecisionRow[];
   if (status === "all") return db.prepare("SELECT * FROM decisions ORDER BY id DESC LIMIT ?").all(limit) as unknown as DecisionRow[];
-  return db.prepare("SELECT * FROM decisions WHERE status = ? ORDER BY id DESC LIMIT ?").all(status, limit) as unknown as DecisionRow[];
+  // System decisions first, so hundreds of routine ones never push them past the limit.
+  const routine = ROUTINE_DECISION_KINDS.map(() => "?").join(",");
+  return db.prepare(`SELECT * FROM decisions WHERE status = ? ORDER BY kind IN (${routine}), id DESC LIMIT ?`).all(status, ...ROUTINE_DECISION_KINDS, limit) as unknown as DecisionRow[];
 }
 
 export function latestResolution(db: Db, kind: string, subjectType: string, subjectId: string): DecisionRow | null {

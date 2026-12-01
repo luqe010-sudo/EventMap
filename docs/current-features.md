@@ -1,5 +1,12 @@
 # Current Features
 
+## Powtarzające się terminy jako jedna karta — 2026-12-01
+
+- Ten sam tytuł w tym samym miejscu (`locations.id`) to kilka terminów jednego wydarzenia, np. spektakl grany kilka razy, cotygodniowy pubquiz, parkrun. Listy (strona główna, kategorie, miasta, strony tematyczne, kreator) pokazują je jako jedną kartę z najbliższym pasującym terminem i etykietą „jeszcze N terminów”. Najechanie na etykietę pokazuje kolejne daty. Licznik wyników i liczby w kategoriach liczą karty.
+- Na mapie takie terminy dają jedną pinezkę zamiast stosu identycznych, a dymek pokazuje „jeszcze N terminów” z pierwszymi datami.
+- Strona wydarzenia ma w „Szczegółach wydarzenia” pozycję „Inne terminy w tym miejscu” z linkami do pozostałych nadchodzących dat. W „Podobnych wydarzeniach” nie powtarza się to samo wydarzenie.
+- Grupowanie dzieje się przy odczycie (`lib/event-occurrences.ts`, `lib/events.ts`), bez zmian w bazie. Wydarzenia w innym miejscu albo z innym tytułem zostają osobno. To faza 0 planu [docs/event-series-plan.md](event-series-plan.md).
+
 ## Ciemny wygląd portalu — 2026-11-30
 
 - Strony publiczne oraz panele konta, organizatora i administratora zawsze wyświetlają się w ciemnej palecie. Usunięto przełączniki desktopowy i mobilny oraz zapis wyboru motywu w przeglądarce.
@@ -28,14 +35,20 @@
 
 ## Panel Event Engine w zakładkach — 2026-11-30
 
-- `/admin/engine` jest podzielony na zakładki: Przegląd, Decyzje, Źródła, Agenci, Pokrycie, Koszty i AI, Dziennik. Przegląd mieści na jednym ekranie stan silnika, wskaźniki dnia z porównaniem do wczoraj, listę „Wymaga uwagi” z odnośnikami, pasek statusów źródeł, zużycie budżetu i limitów AI oraz stan agentów. Plakietki na zakładkach pokazują liczbę spraw do załatwienia.
+- `/admin/engine` jest podzielony na zakładki: Przegląd, Konsola, Decyzje, Źródła, Agenci, Pokrycie, Koszty i AI, Dziennik. Przegląd mieści na jednym ekranie stan silnika, wskaźniki dnia z porównaniem do wczoraj, listę „Wymaga uwagi” z odnośnikami, pasek statusów źródeł, zużycie budżetu i limitów AI oraz stan agentów. Plakietki na zakładkach pokazują liczbę spraw do załatwienia. Zakładka Decyzje oddziela ważne decyzje dla działania aplikacji (reguły prawne, polityki właściciela) od drobnych decyzji o pojedynczych źródłach, parserach i brakujących miastach. Drobne są w zwiniętej tabeli i nie liczą się do plakietek.
+- Zakładka **Konsola** w `/admin/engine` to podgląd pracy silnika na żywo w stylu konsoli agenta: każde rozpoczęte, zakończone (z krótkim wynikiem i czasem), ponawiane, odłożone i nieudane zadanie, każdy wpis agenta i każde żądanie sieciowe (adres, status, rozmiar, czas). Na dole widać zadania w toku z licznikiem czasu. Pasek stanu mówi wprost, czy silnik pracuje, czeka, jest zatrzymany wyłącznikiem, stoi bez VPN, czy nie daje sygnału życia (brak sygnału > 30 s = proces mógł się wysypać). Odświeżanie co 2 s, gdy zakładka jest widoczna; filtry: wszystko / zadania / sieć / ostrzeżenia i błędy oraz wybór agenta; przy przewinięciu w górę konsola nie przeskakuje, tylko pokazuje przycisk „↓ N nowych wpisów”.
 - Agenci są pokazani jako karty (kolejka, w toku, martwe zadania, odsetek udanych przebiegów), kategorie pokrycia jako paski, a formularz dodawania źródła jest zwinięty. Aktywna zakładka jest w adresie (`?tab=`) i zostaje po zapisaniu formularza.
+
+## Usunięta strona /bot — 2026-11-30
+
+- Na polecenie właściciela usunięto publiczną stronę **/bot** (wcześniej opisywała automat MapaImprezBot i jego nagłówek). Adres zwraca 404. Silnik nie przedstawia się już nazwą ani domeną serwisu (neutralny User-Agent), patrz `docs/event-engine/legal-policy.md`.
 
 ## Event Engine i strona /bot — 2026-11-26
 
 - Panel admina ma nową sekcję **Event Engine** (`/admin/engine`): status 13 agentów z pauzą, liczby nowych/aktualizowanych wydarzeń, mapa pokrycia województw, rejestr źródeł z podstawą prawną (wstrzymanie, ponowna weryfikacja, autopublikacja, wycofanie rekordów), kolejka decyzji właściciela, incydenty, historia działań, koszty i twarde limity budżetu, raport dzienny oraz globalny wyłącznik awaryjny. Bez skonfigurowanego silnika strona pokazuje instrukcję podłączenia. Szczegóły: [docs/event-engine](event-engine/AGENTS.md).
-- Publiczna strona **/bot** opisuje automat MapaImprezBot (User-Agent crawlera): co pobiera (tylko fakty), poszanowanie robots.txt/TDM, sposób wyłączenia i kontakt.
-- Wydarzenia z silnika trafiają do istniejącej moderacji (`pending_review`) z markerem `EventMap engine v1` w notatce, bez zdjęć (okładki EventVisual) i z linkiem do strony organizatora.
+- (Usunięte 2026-11-30.) Publiczna strona **/bot** opisywała automat MapaImprezBot.
+- Wydarzenia z silnika trafiają do istniejącej moderacji (`pending_review`) z markerem `EventMap engine v1` w notatce i z linkiem do strony organizatora. Od 2026-12-01 opis zawiera fakty szczegółowe ze strony wydarzenia (wykonawcy, wiek, czas trwania, otwarcie drzwi, zapisy) albo opis przeredagowany własnymi słowami przez AI; zdjęcie tylko z wolną licencją (licencja zadeklarowana przez organizatora albo Wikimedia Commons), w przeciwnym razie okładka EventVisual.
+- Zdjęcie z wolną licencją ma na stronie wydarzenia podpis „Fot. autor, licencja · Wikimedia Commons” z linkiem do strony pliku (dane atrybucji we fragmencie `main_image_url`, `lib/image-credit.ts`); na kartach podpis jest w podpowiedzi (`title`).
 
 ## Spójność podstron i stopki — 2026-11-26
 

@@ -88,3 +88,17 @@ it("an existing uploaded image takes precedence over a thematic photo", () => {
   expect(html).not.toContain("/images/editorial/");
   expect(html).not.toContain("Zdjęcie ilustracyjne");
 });
+
+it("a freely licensed engine image shows its credit and loads without the credit fragment", () => {
+  const url = "https://upload.wikimedia.org/thumb/Filharmonia.jpg/1280px-Filharmonia.jpg#fot=Jan+Kowalski&lic=CC+BY-SA+4.0&src=https%3A%2F%2Fcommons.wikimedia.org%2Fwiki%2FFile%3AFilharmonia.jpg";
+  const html = renderToStaticMarkup(createElement(EventVisual, { event: { ...event, main_image_url: url }, decorative: false, variant: "detail" }));
+  expect(html).toContain('src="https://upload.wikimedia.org/thumb/Filharmonia.jpg/1280px-Filharmonia.jpg"');
+  expect(html).not.toContain("#fot=");
+  expect(html).toContain("eventVisualCredit");
+  expect(html).toContain("Fot. Jan Kowalski, CC BY-SA 4.0");
+  expect(html).toContain('href="https://commons.wikimedia.org/wiki/File:Filharmonia.jpg"');
+  expect(html).toContain("Wikimedia Commons");
+  const card = renderToStaticMarkup(createElement(EventVisual, { event: { ...event, main_image_url: url } }));
+  expect(card).toContain('title="Fot. Jan Kowalski, CC BY-SA 4.0, Wikimedia Commons"');
+  expect(card).not.toContain("eventVisualCredit");
+});

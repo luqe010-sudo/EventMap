@@ -1,8 +1,10 @@
-// schema.org Event extraction from JSON-LD embedded by organisers. Only factual
-// fields are read; `description` and `image` are deliberately ignored.
+// schema.org Event extraction from JSON-LD embedded by organisers. Facts are read into
+// EventFacts; performers, age, duration, the organiser's description (AI rewrite input only)
+// and image candidates with their stated licence go to `details` (extract/details.ts).
 
 import { type EventFacts, canonicalUrl, cleanText, decodeEntities, parseFlexibleDate, warsawLocalToIso } from "../facts.ts";
 import { parseLocationString } from "./common.ts";
+import { detailsFromJsonLd, mergeDetails, ogImage, pageLicenseOf } from "./details.ts";
 
 export type DomainQuirks = {
   /** Site writes local Warsaw time with a "Z"/UTC suffix (e.g. Progresja, Nov 2026). */
@@ -135,6 +137,9 @@ export function extractJsonLdEvents(html: string, pageUrl: string, quirks: Domai
   const eventNodes = extractJsonLdBlocks(html).flatMap(block => flatten(block)).filter(node => types(node).some(t => EVENT_TYPES.has(t)));
   // A labelled start time can only belong to the page's one event.
   const pageTime = quirks.startTimeLabel && eventNodes.length === 1 ? labelledTime(html, quirks.startTimeLabel) : null;
+  const pageLicense = pageLicenseOf(html);
+  // The page's og:image belongs to the event only on a single-event page.
+  const pageImage = eventNodes.length === 1 ? ogImage(html, pageUrl) : null;
   for (const node of eventNodes) {
     const nodeTypes = types(node);
     const title = text(node.name, 300);
@@ -174,8 +179,18 @@ export function extractJsonLdEvents(html: string, pageUrl: string, quirks: Domai
       status,
       organizerName: typeof organizer === "string" ? cleanText(organizer, 200) : text(organizer?.name, 200),
       keywords: [...nodeTypes, title, ...(Array.isArray(node.keywords) ? node.keywords.map(String) : typeof node.keywords === "string" ? [node.keywords] : [])].slice(0, 20),
-      method: "jsonld"
+      method: "jsonld",
+      details: withPageLicense(mergeDetails(detailsFromJsonLd(node, pageUrl), pageImage ? { images: [pageImage] } : undefined), pageLicense)
     });
   }
   return { events, skipped };
+}
+
+/** A page-wide rel="license" covers images without their own licence statement. */
+function withPageLicense(details: ReturnType<typeof mergeDetails>, page: { license: string; url: string } | null): ReturnType<typeof mergeDetails> {
+  if (!page) return details;
+  return {
+    ...details, pageLicense: page.license,
+    images: details.images?.map(image => image.license ? image : { ...image, license: page.license, licenseUrl: page.url })
+  };
 }

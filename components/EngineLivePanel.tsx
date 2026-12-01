@@ -18,6 +18,8 @@ const JOB_LABELS: Record<string, string> = {
   "content.write": "Pisze opis",
   "crawl.due": "Planuje pobrania",
   "crawl.page": "Pobiera stronę wydarzenia",
+  "site.explore_due": "Wybiera strony do eksploracji",
+  "site.explore": "Eksploruje strony (Crawlee)",
   "crawl.source": "Pobiera kalendarz źródła",
   "discovery.probe": "Sprawdza stronę pod kątem kalendarza",
   "discovery.probe_due": "Planuje sondowanie stron",

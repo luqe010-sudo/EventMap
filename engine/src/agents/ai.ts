@@ -7,11 +7,13 @@ import { factsForWriter, SOURCE_NOTE, writeDescriptions } from "../content.ts";
 import { json, nowIso } from "../db.ts";
 import { type EventFacts, normalizeText, sha256 } from "../facts.ts";
 import { AiCallError, type AiRequest, type AiResult } from "../ai/provider.ts";
+import { modelForTask } from "../ai/providers.ts";
 import { runRepair } from "../ai/repair.ts";
-import { type AiTask, aiTaskEnabled, aiUsage, authorizeAi, getAiSettings, recordAiCall } from "../ai/settings.ts";
+import { type AiTask, aiTaskEnabled, aiUsage, authorizeAi, describeMayUseAi, getAiSettings, recordAiCall, rewriteMayUseAi } from "../ai/settings.ts";
 import {
   categorizeInstructions, categorizeSchema, DECIDE_INSTRUCTIONS, DECIDE_SCHEMA, decisionDataLine, type DecisionSubject, DESCRIBE_INSTRUCTIONS, DESCRIBE_SCHEMA,
-  EXTRACT_SCHEMA, type ExtractedItem, extractInstructions, hardDecision, htmlToText, verifyCategories, verifyDecisions, verifyDescription, verifyExtraction
+  EXTRACT_SCHEMA, type ExtractedItem, extractInstructions, hardDecision, htmlToText, REWRITE_INSTRUCTIONS, REWRITE_SCHEMA, rewriteKey, verifyCategories, verifyDecisions,
+  verifyDescription, verifyExtraction, verifyRewrite
 } from "../ai/tasks.ts";
 import { resolveSourceDecisionByAi } from "../decisions.ts";
 import { FetchRefused } from "../net/fetcher.ts";
@@ -21,20 +23,47 @@ import { storeRaw, upsertCandidate } from "./ingest.ts";
 import { type AgentContext, type AgentDefinition, DAY, DeferError, HOUR, PermanentError } from "./types.ts";
 
 /** Candidate statuses that wait for an AI batch. Released after HOLD_MS without an answer. */
-export const AI_HOLD_STATUSES = ["ai_category_pending", "ai_text_pending"] as const;
+export const AI_HOLD_STATUSES = ["ai_category_pending", "ai_text_pending", "ai_rewrite_pending"] as const;
 const HOLD_MS = 2 * HOUR;
 const CATEGORY_BATCH = 40;
+/** Moderation records in "inne" sent back to categorisation per sweep (two model batches). */
+const RECATEGORIZE_PER_SWEEP = 80;
 const DESCRIBE_BATCH = 12;
-/** Fixed overhead of one Codex call (agent instructions) measured locally, ~9k tokens. */
-const CALL_OVERHEAD_TOKENS = 10_000;
+/** Events per rewrite call (each carries up to REWRITE_SOURCE_CHARS of the organiser's text). */
+const REWRITE_BATCH = 6;
+export const REWRITE_SOURCE_CHARS = 1800;
+/** Fixed overhead of one call when no provider is known (Codex measured ~9k tokens; HTTP providers report their own). */
+const DEFAULT_CALL_OVERHEAD_TOKENS = 10_000;
 const DECIDE_BATCH = 25;
+/** Prompt + answer tokens one source costs in a decide batch (Codex: ~22k per full batch of 25 incl. ~10k overhead). */
+const DECIDE_TOKENS_PER_SOURCE = 480;
+/** Room kept in the context window for instructions and the answer of a batch. */
+const CONTEXT_RESERVE_TOKENS = 2_500;
 /** Daily calls and tokens the decide task leaves for extraction, categories and descriptions. */
 const DECIDE_RESERVE_CALLS = 10;
 const DECIDE_RESERVE_TOKENS = 150_000;
-/** Measured on real decisions: ~15k tokens for 14 sources, so ~22k for a full batch. */
-const DECIDE_CALL_TOKENS = 22_000;
 /** An unanswered decision is offered to the model again after this time. */
 const DECIDE_RETRY_MS = DAY;
+
+type MaybeServices = { services?: Pick<AgentContext["services"], "ai"> };
+
+function callOverhead(ctx: MaybeServices): number {
+  return ctx.services?.ai?.callOverheadTokens ?? DEFAULT_CALL_OVERHEAD_TOKENS;
+}
+
+/** Decide batch that fits the provider's context window (small local models get smaller batches). */
+export function decideBatchSize(ctx: MaybeServices): number {
+  const context = ctx.services?.ai?.contextTokens;
+  if (!context) return DECIDE_BATCH;
+  return Math.max(3, Math.min(DECIDE_BATCH, Math.floor((context - CONTEXT_RESERVE_TOKENS - callOverhead(ctx)) / DECIDE_TOKENS_PER_SOURCE)));
+}
+
+/** Characters of page text sent to extraction: 14k for Codex, less when the context window is small. */
+export function extractTextChars(ctx: MaybeServices): number {
+  const context = ctx.services?.ai?.contextTokens;
+  if (!context) return 14_000;
+  return Math.max(3_000, Math.min(14_000, Math.floor((context - callOverhead(ctx) - 1_000 - 4_000) * 2.5)));
+}
 
 type DecisionRowLite = { id: number; subject_id: string; details: string };
 
@@ -57,11 +86,11 @@ export function decisionsForAi(ctx: Pick<AgentContext, "db" | "now">, limit: num
 }
 
 /** Decide batches still allowed today without eating the reserve of the other AI tasks. */
-export function decideCallsLeft(ctx: Pick<AgentContext, "db" | "config" | "now">): number {
+export function decideCallsLeft(ctx: Pick<AgentContext, "db" | "config" | "now"> & MaybeServices): number {
   const settings = getAiSettings(ctx.db, ctx.config);
   const used = aiUsage(ctx.db, ctx.now());
   const byCalls = settings.dailyCalls - used.calls - DECIDE_RESERVE_CALLS;
-  const byTokens = Math.floor((settings.dailyTokens - used.tokens - DECIDE_RESERVE_TOKENS) / DECIDE_CALL_TOKENS);
+  const byTokens = Math.floor((settings.dailyTokens - used.tokens - DECIDE_RESERVE_TOKENS) / (callOverhead(ctx) + DECIDE_TOKENS_PER_SOURCE * decideBatchSize(ctx)));
   return Math.min(byCalls, byTokens);
 }
 
@@ -75,10 +104,10 @@ export async function callAi(ctx: AgentContext, task: AiTask, detail: string, es
   if (!availability.ok) return { ok: false, reason: availability.reason ?? "provider_unavailable" };
   const auth = authorizeAi(ctx.db, ctx.config, task, estimatedTokens, ctx.now());
   if (!auth.allowed) return { ok: false, reason: auth.reason };
-  const model = request.model ?? ctx.config.aiModel;
+  const model = request.model ?? modelForTask(ctx.config, task);
   try {
     const result = await provider.run({ effort: "low", timeoutMs: ctx.config.aiTimeoutMs, ...request, model });
-    recordAiCall(ctx.db, ctx.config, { task, detail, model, tokens: result.inputTokens + result.outputTokens, ok: true, at: ctx.now() });
+    recordAiCall(ctx.db, ctx.config, { task, detail, model: result.model, provider: result.provider, tokens: result.inputTokens + result.outputTokens, ok: true, at: ctx.now() });
     bumpMetric(ctx.db, `ai_${task}_calls`);
     return { ok: true, result };
   } catch (error) {
@@ -112,14 +141,14 @@ export function cachedAiCategory(ctx: Pick<AgentContext, "db">, title: string): 
 
 /** Shared by the first read of a source and later crawls of an AI-read source. */
 async function extractPage(ctx: AgentContext, source: SourceRow, html: string, pageUrl: string, rawItemId: number | null, force = false) {
-  const text = htmlToText(html);
+  const text = htmlToText(html, extractTextChars(ctx));
   if (text.length < 200) return { skipped: "too_little_text" };
   const textHash = sha256(text);
   const last = recall<{ hash: string; at: string } | null>(ctx.db, "ai_extract", String(source.id), null);
   if (last?.hash === textHash) return { skipped: "text_unchanged" };
   if (!force && last && ctx.now().getTime() - Date.parse(last.at) < 20 * HOUR) return { skipped: "read_today" };
   const today = warsawDay(ctx.now());
-  const call = await callAi(ctx, "extract", source.domain, CALL_OVERHEAD_TOKENS + Math.ceil(text.length / 2.5) + 4000, {
+  const call = await callAi(ctx, "extract", source.domain, callOverhead(ctx) + Math.ceil(text.length / 2.5) + 4000, {
     label: `extract:${source.domain}`, instructions: extractInstructions(today, source.city), data: text, schema: EXTRACT_SCHEMA as unknown as Record<string, unknown>
   });
   if (!call.ok) return { skipped: call.reason };
@@ -144,7 +173,7 @@ async function extractPage(ctx: AgentContext, source: SourceRow, html: string, p
 export const aiAgent: AgentDefinition = {
   name: "ai",
   title: "AI Agent",
-  description: "Opcjonalna pomoc modelu (lokalny Codex): odczyt stron bez danych strukturalnych, kategorie dla „inne”, opisy z faktów, decyzje o źródłach, naprawy parserów. Każde zadanie wymaga zgody właściciela i mieści się w dziennych limitach.",
+  description: "Opcjonalna pomoc modelu (OpenCode, Codex, Ollama lub zgodne API): odczyt stron bez danych strukturalnych, kategorie dla „inne”, opisy z faktów i przeredagowane z tekstu organizatora, decyzje o źródłach, naprawy parserów. Każde zadanie wymaga zgody właściciela i mieści się w dziennych limitach.",
   role: "worker",
   leaseMs: 40 * 60_000,
   usesPaidServices: true,
@@ -152,11 +181,24 @@ export const aiAgent: AgentDefinition = {
   handlers: {
     async "ai.sweep"(_job, ctx) {
       const cutoff = new Date(ctx.now().getTime() - HOLD_MS).toISOString();
-      const stale = ctx.db.prepare(`SELECT id, status FROM candidates WHERE status IN ('ai_category_pending','ai_text_pending') AND updated_at < ?`).all(cutoff) as Array<{ id: number; status: string }>;
+      const stale = ctx.db.prepare(`SELECT id, status FROM candidates WHERE status IN ('ai_category_pending','ai_text_pending','ai_rewrite_pending') AND updated_at < ?`).all(cutoff) as Array<{ id: number; status: string }>;
       for (const row of stale) release(ctx, row.id, row.status);
-      const pending = Object.fromEntries((ctx.db.prepare("SELECT status, COUNT(*) AS n FROM candidates WHERE status IN ('ai_category_pending','ai_text_pending') GROUP BY status").all() as Array<{ status: string; n: number }>).map(row => [row.status, row.n]));
+      const pending = Object.fromEntries((ctx.db.prepare("SELECT status, COUNT(*) AS n FROM candidates WHERE status IN ('ai_category_pending','ai_text_pending','ai_rewrite_pending') GROUP BY status").all() as Array<{ status: string; n: number }>).map(row => [row.status, row.n]));
+      if (pending.ai_rewrite_pending) ctx.enqueue("ai.rewrite_batch", {}, { dedupeKey: "ai:rewrite", priority: 61 });
       if (pending.ai_category_pending) ctx.enqueue("ai.categorize_batch", {}, { dedupeKey: "ai:categorize", priority: 60 });
       if (pending.ai_text_pending) ctx.enqueue("ai.describe_batch", {}, { dedupeKey: "ai:describe", priority: 60 });
+      // Events written to moderation as "inne" while the AI quota was spent: ask again once there is quota.
+      let recategorized = 0;
+      if (aiTaskEnabled(ctx.db, ctx.config, "categorize") && getAiSettings(ctx.db, ctx.config).dailyCalls - aiUsage(ctx.db, ctx.now()).calls > 3) {
+        const generic = ctx.db.prepare(`SELECT id, facts FROM candidates WHERE status = 'pending_review' AND category_slug = 'inne'
+          AND json_extract(facts, '$.startAt') > ? ORDER BY id ASC LIMIT 400`).all(new Date(ctx.now().getTime() + HOUR).toISOString()) as Array<{ id: number; facts: string }>;
+        for (const row of generic) {
+          if (recategorized >= RECATEGORIZE_PER_SWEEP) break;
+          const title = json<EventFacts | null>(row.facts, null)?.title ?? "";
+          if (recall(ctx.db, "ai_category", normalizeText(title), null)) continue;
+          if (ctx.enqueue("quality.check", { candidateId: row.id }, { dedupeKey: `quality:${row.id}`, priority: 44 })) recategorized += 1;
+        }
+      }
       let decisionsQueued = false;
       if (aiTaskEnabled(ctx.db, ctx.config, "decide") && decideCallsLeft(ctx) > 0 && decisionsForAi(ctx, 1).length) {
         decisionsQueued = ctx.enqueue("ai.decide_batch", {}, { dedupeKey: "ai:decide", priority: 62 }) !== null;
@@ -178,7 +220,7 @@ export const aiAgent: AgentDefinition = {
           }
         }
       }
-      return { released: stale.length, pending, queuedSources, decisionsQueued };
+      return { released: stale.length, pending, queuedSources, decisionsQueued, recategorized };
     },
 
     /**
@@ -188,7 +230,7 @@ export const aiAgent: AgentDefinition = {
      */
     async "ai.decide_batch"(job, ctx) {
       if (!aiTaskEnabled(ctx.db, ctx.config, "decide")) return { skipped: "task_disabled" };
-      const rows = decisionsForAi(ctx, DECIDE_BATCH);
+      const rows = decisionsForAi(ctx, decideBatchSize(ctx));
       if (!rows.length) return { pending: 0 };
       const subjects = new Map<number, DecisionSubject & { decision: DecisionRowLite }>();
       let hard = 0;
@@ -218,7 +260,7 @@ export const aiAgent: AgentDefinition = {
       }
       if (!subjects.size) return { decided: 0, hard, expired };
       const data = [...subjects.entries()].map(([index, subject]) => decisionDataLine(index, subject)).join("\n");
-      const call = await callAi(ctx, "decide", `${subjects.size} źródeł`, CALL_OVERHEAD_TOKENS + Math.ceil(data.length / 2.5) + 120 * subjects.size, {
+      const call = await callAi(ctx, "decide", `${subjects.size} źródeł`, callOverhead(ctx) + Math.ceil(data.length / 2.5) + 120 * subjects.size, {
         label: "decide", instructions: DECIDE_INSTRUCTIONS, data, schema: DECIDE_SCHEMA as unknown as Record<string, unknown>
       });
       if (!call.ok) return { decided: 0, hard, expired, reason: call.reason };
@@ -295,7 +337,7 @@ export const aiAgent: AgentDefinition = {
       }
       const batch = [...byTitle.entries()].slice(0, CATEGORY_BATCH);
       const data = batch.map(([, entry], index) => `${index + 1}. ${entry.title.slice(0, 200)}`).join("\n");
-      const call = await callAi(ctx, "categorize", `${batch.length} tytułów`, CALL_OVERHEAD_TOKENS + data.length + 60 * batch.length, {
+      const call = await callAi(ctx, "categorize", `${batch.length} tytułów`, callOverhead(ctx) + data.length + 60 * batch.length, {
         label: "categorize", instructions: categorizeInstructions(slugs), data, schema: categorizeSchema(slugs)
       });
       let classified = 0;
@@ -324,9 +366,21 @@ export const aiAgent: AgentDefinition = {
         return { index: index + 1, row, facts, writer, key: sha256(JSON.stringify(writer)) };
       });
       const data = batch.map(item => JSON.stringify({ id: item.index, fakty: item.writer })).join("\n");
-      const call = await callAi(ctx, "describe", `${batch.length} opisów`, CALL_OVERHEAD_TOKENS + data.length + 350 * batch.length, {
+      // Below the reserve the calls belong to categories and decisions: template text right away.
+      const call: CallOutcome = !describeMayUseAi(ctx.db, ctx.config, ctx.now()) ? { ok: false, reason: "reserved_for_publication" } : await callAi(ctx, "describe", `${batch.length} opisów`, callOverhead(ctx) + data.length + 350 * batch.length, {
         label: "describe", instructions: DESCRIBE_INSTRUCTIONS, data, schema: DESCRIBE_SCHEMA as unknown as Record<string, unknown>
       });
+      if (!call.ok) {
+        // No AI answer today (limit reached, unavailable): every waiting event gets the template text now,
+        // instead of 12 per minute — descriptions must never hold back publication.
+        for (const row of rows) {
+          const facts = json<EventFacts>(row.facts, null as unknown as EventFacts);
+          const text = writeDescriptions(facts, row.category_slug ?? "inne", row.city_name ?? facts.city ?? "");
+          setStatus(ctx, row.id, { status: "ready", short_description: text.short, description: text.long });
+          ctx.enqueue("publish.candidate", { candidateId: row.id }, { dedupeKey: `publish:${row.id}`, priority: 42 });
+        }
+        return { described: rows.length, accepted: 0, rejected: 0, reason: call.reason, template: rows.length };
+      }
       const answers = new Map<number, { short: string; long: string }>();
       if (call.ok) {
         for (const item of ((call.result.output as { items?: Array<{ id: number; short: string; long: string }> }).items ?? [])) {
@@ -352,7 +406,56 @@ export const aiAgent: AgentDefinition = {
       }
       if (rows.length > batch.length) ctx.enqueue("ai.describe_batch", {}, { dedupeKey: `ai:describe:after:${job.id}`, priority: 60, runAfter: new Date(ctx.now().getTime() + 60_000) });
       if (rejected.length) ctx.log("info", `AI opisy odrzucone przez weryfikację: ${rejected.slice(0, 10).join(", ")}`);
-      return { described: batch.length, accepted, rejected: rejected.length, reason: call.ok ? null : call.reason };
+      return { described: batch.length, accepted, rejected: rejected.length, reason: null };
+    },
+
+    /**
+     * Rewrites the organiser's description in our own words (task "rewrite", owner consent in the
+     * panel). The organiser's text goes to the model as fenced data; verifyRewrite rejects copied
+     * runs of 5 words, numbers and names that are in neither the facts nor that text, links and
+     * advertising. Rejected or unanswered events fall back to the description from facts.
+     */
+    async "ai.rewrite_batch"(job, ctx) {
+      const rows = ctx.db.prepare("SELECT id, facts, category_slug, city_name FROM candidates WHERE status = 'ai_rewrite_pending' ORDER BY COALESCE(opportunity_score, 50) DESC, id ASC LIMIT 200").all() as Array<{ id: number; facts: string; category_slug: string | null; city_name: string | null }>;
+      if (!rows.length) return { pending: 0 };
+      const batch = rows.slice(0, REWRITE_BATCH).map((row, index) => {
+        const facts = json<EventFacts>(row.facts, null as unknown as EventFacts);
+        const writer = factsForWriter(facts, row.category_slug ?? "inne", row.city_name ?? facts.city ?? "");
+        const sourceText = (facts.details?.sourceText ?? "").slice(0, REWRITE_SOURCE_CHARS);
+        return { index: index + 1, row, facts, writer, sourceText, key: rewriteKey(writer, facts.details?.sourceText ?? "") };
+      });
+      const data = batch.map(item => JSON.stringify({ id: item.index, fakty: item.writer, opis_organizatora: item.sourceText })).join("\n");
+      const call: CallOutcome = !rewriteMayUseAi(ctx.db, ctx.config, ctx.now()) ? { ok: false, reason: "reserved_for_publication" } : await callAi(ctx, "rewrite", `${batch.length} opisów`, callOverhead(ctx) + Math.ceil(data.length / 2.5) + 450 * batch.length, {
+        label: "rewrite", instructions: REWRITE_INSTRUCTIONS, data, schema: REWRITE_SCHEMA as unknown as Record<string, unknown>
+      });
+      if (!call.ok) {
+        // No answer today: every waiting event gets the description from facts now.
+        for (const row of rows) release(ctx, row.id, "ai_rewrite_pending");
+        return { rewritten: 0, released: rows.length, reason: call.reason };
+      }
+      const answers = new Map<number, { short: string; long: string }>();
+      for (const item of ((call.result.output as { items?: Array<{ id: number; short: string; long: string }> }).items ?? [])) {
+        if (typeof item?.short === "string" && typeof item?.long === "string") answers.set(Number(item.id), item);
+      }
+      let accepted = 0;
+      const rejected: string[] = [];
+      for (const item of batch) {
+        const answer = answers.get(item.index);
+        const problem = answer ? verifyRewrite(answer, Object.values(item.writer).filter(Boolean).join(" "), item.facts.details?.sourceText ?? "") : "no_answer";
+        remember(ctx.db, "ai_rewrite", item.key, answer && !problem ? {
+          short: answer.short.replace(/\s+/g, " ").trim(),
+          long: `${answer.long.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim()}\n\n${SOURCE_NOTE}`
+        } : { rejected: problem });
+        if (answer && !problem) accepted += 1; else rejected.push(`${item.row.id}:${problem}`);
+        // content.write picks the cached rewrite (or the description from facts when it was rejected).
+        setStatus(ctx, item.row.id, { status: "quality_ok" });
+        ctx.enqueue("content.write", { candidateId: item.row.id, skipAi: !(answer && !problem) }, { dedupeKey: `content:${item.row.id}`, priority: 43 });
+      }
+      bumpMetric(ctx.db, "ai_rewrite_accepted", accepted);
+      bumpMetric(ctx.db, "ai_rewrite_rejected", rejected.length);
+      if (rows.length > batch.length) ctx.enqueue("ai.rewrite_batch", {}, { dedupeKey: `ai:rewrite:after:${job.id}`, priority: 61, runAfter: new Date(ctx.now().getTime() + 30_000) });
+      if (rejected.length) ctx.log("info", `AI: przeredagowane opisy odrzucone przez weryfikację: ${rejected.slice(0, 10).join(", ")}`);
+      return { rewritten: batch.length, accepted, rejected: rejected.length, reason: null };
     },
 
     /** Runs only for a "code_repair" decision approved by the owner (see control.ts). */
@@ -363,6 +466,7 @@ export const aiAgent: AgentDefinition = {
       if (!ctx.config.aiRepairRepo) throw new PermanentError("Brak ENGINE_AI_REPAIR_REPO — naprawy kodu niedostępne na tym serwerze.");
       const provider = ctx.services.ai;
       if (!provider?.available().ok) throw new PermanentError("Moduł AI niedostępny (ENGINE_AI_PROVIDER/Codex).");
+      if (!provider.supportsWorkspace) throw new PermanentError(`Naprawy kodu wymagają ENGINE_AI_PROVIDER=codex (teraz: ${provider.name}); napraw parser ręcznie.`);
       const auth = authorizeAi(ctx.db, ctx.config, "repair", 400_000, ctx.now());
       if (!auth.allowed) {
         if (auth.reason === "task_disabled" || auth.reason === "provider_off") return { skipped: auth.reason };
@@ -375,10 +479,10 @@ export const aiAgent: AgentDefinition = {
       if (!raw) throw new PermanentError("Brak próbki danych (raw_items) dla tego źródła.");
       const ext = /json/i.test(raw.content_type ?? "") ? "json" : /calendar/i.test(raw.content_type ?? "") ? "ics" : /xml|rss/i.test(raw.content_type ?? "") ? "xml" : "html";
       const result = await runRepair({
-        repo: ctx.config.aiRepairRepo, provider, model: ctx.config.aiRepairModel, timeoutMs: Math.max(ctx.config.aiTimeoutMs, 20 * 60_000),
+        repo: ctx.config.aiRepairRepo, provider, model: modelForTask(ctx.config, "repair"), timeoutMs: Math.max(ctx.config.aiTimeoutMs, 20 * 60_000),
         domain: source.domain, integration: source.integration_type, fixture: raw.body, fixtureExt: ext, now: ctx.now()
       });
-      recordAiCall(ctx.db, ctx.config, { task: "repair", detail: source.domain, model: ctx.config.aiRepairModel, tokens: result.ok ? result.tokens : result.tokens ?? 0, ok: result.ok, at: ctx.now() });
+      recordAiCall(ctx.db, ctx.config, { task: "repair", detail: source.domain, model: modelForTask(ctx.config, "repair"), tokens: result.ok ? result.tokens : result.tokens ?? 0, ok: result.ok, at: ctx.now() });
       if (result.ok) {
         requestDecision(ctx.db, "code_repair_review", "source", String(sourceId), `Poprawka parsera gotowa do przeglądu: ${source.domain}`, {
           branch: result.branch, files: result.files, summary: result.summary,

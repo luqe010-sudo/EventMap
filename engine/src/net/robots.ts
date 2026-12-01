@@ -1,10 +1,15 @@
 // Minimal RFC 9309 robots.txt evaluation: groups by user-agent, longest match
 // wins, Allow beats Disallow on equal length, `*` and `$` patterns supported.
 
-export type RobotsRules = { groups: Array<{ agents: string[]; rules: Array<{ allow: boolean; pattern: string }>; crawlDelay: number | null }> };
+export type RobotsRules = {
+  groups: Array<{ agents: string[]; rules: Array<{ allow: boolean; pattern: string }>; crawlDelay: number | null }>;
+  /** `Sitemap:` lines (independent of user-agent groups); absolute http(s) URLs only. */
+  sitemaps?: string[];
+};
 
 export function parseRobots(text: string): RobotsRules {
   const groups: RobotsRules["groups"] = [];
+  const sitemaps: string[] = [];
   let current: RobotsRules["groups"][number] | null = null;
   let lastWasAgent = false;
   for (const rawLine of text.split(/\r?\n/)) {
@@ -14,6 +19,10 @@ export function parseRobots(text: string): RobotsRules {
     if (index < 0) continue;
     const field = line.slice(0, index).trim().toLowerCase();
     const value = line.slice(index + 1).trim();
+    if (field === "sitemap") {
+      if (/^https?:\/\//i.test(value) && sitemaps.length < 20) sitemaps.push(value);
+      continue;
+    }
     if (field === "user-agent") {
       if (!current || !lastWasAgent) {
         current = { agents: [], rules: [], crawlDelay: null };
@@ -33,7 +42,7 @@ export function parseRobots(text: string): RobotsRules {
       if (Number.isFinite(delay) && delay >= 0) current.crawlDelay = delay;
     }
   }
-  return { groups };
+  return { groups, sitemaps };
 }
 
 function patternToRegex(pattern: string): RegExp {

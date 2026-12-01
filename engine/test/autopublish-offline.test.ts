@@ -33,25 +33,57 @@ describe("automatic autopublish for new sources", () => {
     const db = openDb(":memory:");
     try {
       const good = sourceWithSample(db, "good.example.pl", [0.9, 0.95, 1, 0.8, 0.9]);
-      sourceWithSample(db, "small.example.pl", [1, 1, 1, 1]);
+      // Event Engine 2.0: four strong events are enough; a source is not blocked for being small.
+      const small = sourceWithSample(db, "small.example.pl", [1, 1, 1, 1]);
       sourceWithSample(db, "failed.example.pl", [0.9, 0.9, 0.9, 0.9, 0.9, 0.3], ["pending_review", "pending_review", "pending_review", "pending_review", "pending_review", "quality_failed"]);
       sourceWithSample(db, "weak.example.pl", [0.8, 0.8, 0.8, 0.9, 0.9]);
       const ownerOff = sourceWithSample(db, "owner-off.example.pl", [1, 1, 1, 1, 1]);
       audit(db, "admin:owner", "source.autopublish", { id: ownerOff, domain: "owner-off.example.pl", enabled: false });
       const ai = sourceWithSample(db, "ai.example.pl", [1, 1, 1, 1, 1]);
       updateSource(db, ai, { integration_type: "ai_html" });
-      expect(sourcesReadyForAutopublish(db, 0.85).map(source => source.domain)).toEqual(["good.example.pl"]);
+      // Plain HTML never qualifies without the owner's html_autopublish policy.
+      const html = sourceWithSample(db, "html.example.pl", [1, 1, 1, 1, 1, 1]);
+      updateSource(db, html, { integration_type: "html" });
+      expect(sourcesReadyForAutopublish(db, 0.85, now).map(source => source.domain)).toEqual(["good.example.pl", "small.example.pl"]);
 
       const config = loadConfig({ ENGINE_ENV: "staging", ENGINE_PUBLISH_MODE: "publish" });
       const services: Services = { publicDb: null, serviceDb: null, geocode: async () => null, notify: async () => undefined, catalog: async () => null };
       const runtime = createRuntime(db, config, { get: async () => { throw new Error("network disabled"); }, robotsAllows: async () => true }, services, { now: () => now });
       const jobId = enqueue(db, "publisher", "publish.enable_autopublish", {}, { runAfter: now });
       await runtime.runJob(claim(db, ["publisher"], "test", 1000, now)!);
-      expect(JSON.parse((db.prepare("SELECT result FROM jobs WHERE id = ?").get(jobId) as { result: string }).result)).toEqual({ enabled: ["good.example.pl"] });
+      expect(JSON.parse((db.prepare("SELECT result FROM jobs WHERE id = ?").get(jobId) as { result: string }).result)).toEqual({ enabled: ["good.example.pl", "small.example.pl"] });
       expect(getSource(db, good)!.autopublish).toBe(1);
+      expect(getSource(db, small)!.autopublish).toBe(1);
+      expect(getSource(db, html)!.autopublish).toBe(0);
       expect(getSource(db, ownerOff)!.autopublish).toBe(0);
-      expect(db.prepare("SELECT actor FROM audit WHERE action = 'source.autopublish_auto'").all()).toEqual([{ actor: "engine" }]);
-      expect(sourcesReadyForAutopublish(db, 0.85)).toEqual([]);
+      expect(db.prepare("SELECT actor FROM audit WHERE action = 'source.autopublish_auto'").all()).toEqual([{ actor: "engine" }, { actor: "engine" }]);
+      expect(sourcesReadyForAutopublish(db, 0.85, now)).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("lets a tiny structured source qualify once all its events are strong and it was watched for 12 hours", () => {
+    const db = openDb(":memory:");
+    try {
+      sourceWithSample(db, "tiny.example.pl", [0.95]);
+      expect(sourcesReadyForAutopublish(db, 0.85, new Date(now.getTime() + 3600_000))).toEqual([]);
+      expect(sourcesReadyForAutopublish(db, 0.85, new Date(now.getTime() + 13 * 3600_000))).toMatchObject([{ domain: "tiny.example.pl", reason: "small_source_all_strong" }]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("lets HTML sources graduate only with the owner's policy and confirmed events", async () => {
+    const { setOwnerPolicy } = await import("../src/owner-policy.ts");
+    const db = openDb(":memory:");
+    try {
+      const html = sourceWithSample(db, "html.example.pl", [1, 1, 1, 1, 1]);
+      updateSource(db, html, { integration_type: "html" });
+      setOwnerPolicy(db, "html_autopublish", true);
+      expect(sourcesReadyForAutopublish(db, 0.85, now)).toEqual([]);
+      db.prepare("UPDATE candidates SET facts = json_set(facts, '$.method', 'html', '$.evidence', json('{\"reader\":\"listing\",\"confirmedByDetail\":true}'))").run();
+      expect(sourcesReadyForAutopublish(db, 0.85, now)).toMatchObject([{ domain: "html.example.pl", reason: "html_trial_passed", confirmed: 5 }]);
     } finally {
       db.close();
     }

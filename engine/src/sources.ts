@@ -4,7 +4,7 @@ import { type Db, nowIso } from "./db.ts";
 
 export type SourceStatus =
   | "discovered" | "probing" | "legal_review" | "needs_owner" | "approved" | "blocked" | "active"
-  | "paused" | "failing" | "no_integration" | "retracted";
+  | "paused" | "failing" | "no_integration" | "retracted" | "merged";
 
 export type SourceRow = {
   id: number; url: string; domain: string; name: string | null; kind: string; integration_type: string; feed_url: string | null;
@@ -14,6 +14,7 @@ export type SourceRow = {
   last_crawl_at: string | null; last_success_at: string | null; consecutive_failures: number; last_error: string | null;
   etag: string | null; last_modified: string | null; content_hash: string | null; events_found_total: number; events_valid_total: number;
   events_published_total: number; last_yield: number | null; best_yield: number; autopublish: number; priority: number;
+  opportunity_score?: number | null; opportunity_detail?: string | null;
   created_at: string; updated_at: string;
 };
 
@@ -48,9 +49,10 @@ export function registerSource(db: Db, input: NewSource): { id: number; created:
   if (!url) return null;
   const existing = db.prepare("SELECT id FROM sources WHERE url = ? OR (domain = ? AND kind = ?)").get(url, domainOf(url), input.kind ?? "organizer") as { id: number } | undefined;
   if (existing) {
+    // A stronger importance signal found later (Wikidata sitelinks, capacity, links from other sources) moves the source up.
     db.prepare(`UPDATE sources SET voivodeship = COALESCE(voivodeship, ?), teryt = COALESCE(teryt, ?), city = COALESCE(city, ?),
-      wikidata_id = COALESCE(wikidata_id, ?), name = COALESCE(name, ?), updated_at = ? WHERE id = ?`)
-      .run(input.voivodeship ?? null, input.teryt ?? null, input.city ?? null, input.wikidataId ?? null, input.name ?? null, nowIso(), existing.id);
+      wikidata_id = COALESCE(wikidata_id, ?), name = COALESCE(name, ?), priority = MIN(priority, ?), updated_at = ? WHERE id = ?`)
+      .run(input.voivodeship ?? null, input.teryt ?? null, input.city ?? null, input.wikidataId ?? null, input.name ?? null, input.priority ?? 1000, nowIso(), existing.id);
     return { id: existing.id, created: false };
   }
   const now = nowIso();

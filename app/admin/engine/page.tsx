@@ -1,5 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import EngineConsole from "@/components/EngineConsole";
+import EngineGrowthPanel from "@/components/EngineGrowthPanel";
 import EngineLivePanel from "@/components/EngineLivePanel";
 import EngineTabs, { type EngineTab } from "@/components/EngineTabs";
 import { requireAdmin } from "@/lib/auth";
@@ -10,7 +12,7 @@ import "./engine.css";
 
 export const dynamic = "force-dynamic";
 
-const TAB_KEYS = ["overview", "decisions", "sources", "agents", "coverage", "costs", "log"] as const;
+const TAB_KEYS = ["overview", "console", "growth", "decisions", "sources", "agents", "coverage", "costs", "log"] as const;
 type TabKey = typeof TAB_KEYS[number];
 
 const SOURCE_TABS: Array<{ key: string; label: string }> = [
@@ -20,7 +22,7 @@ const SOURCE_TABS: Array<{ key: string; label: string }> = [
 
 const STATUS_LABELS: Record<string, string> = {
   discovered: "odkryte", probing: "sondowanie", legal_review: "weryfikacja prawna", needs_owner: "decyzja właściciela", approved: "zatwierdzone",
-  blocked: "zablokowane", active: "aktywne", paused: "wstrzymane", failing: "awaria", no_integration: "bez kanału", retracted: "wycofane"
+  blocked: "zablokowane", active: "aktywne", paused: "wstrzymane", failing: "awaria", no_integration: "bez kanału", retracted: "wycofane", merged: "połączone"
 };
 
 // Order and colour family of source statuses in the overview bar.
@@ -96,7 +98,9 @@ function EngineDashboard({ overview, sourceStatus, tab }: { overview: EngineOver
 
   const tabs: EngineTab[] = [
     { key: "overview", label: "Przegląd" },
-    { key: "decisions", label: "Decyzje", badge: status.openDecisions, tone: "warn" },
+    { key: "console", label: "Konsola" },
+    { key: "growth", label: "Wartość i wzrost", badge: overview.growth?.bottlenecks.length ?? 0, tone: "warn" },
+    { key: "decisions", label: "Decyzje", badge: systemDecisionCount(overview), tone: "warn" },
     { key: "sources", label: "Źródła", badge: failing, tone: "danger" },
     { key: "agents", label: "Agenci", badge: agentIssues, tone: "warn" },
     { key: "coverage", label: "Pokrycie" },
@@ -104,18 +108,22 @@ function EngineDashboard({ overview, sourceStatus, tab }: { overview: EngineOver
     { key: "log", label: "Dziennik", badge: openIncidents, tone: "danger" }
   ];
 
+  const agentTitles = Object.fromEntries(status.agents.map(agent => [agent.name, agent.title]));
   const panels: Record<TabKey, ReactNode> = {
     overview: <Overview overview={overview} agentIssues={agentIssues} openIncidents={openIncidents} />,
+    console: <EngineConsole agentTitles={agentTitles} />,
+    growth: <EngineGrowthPanel growth={overview.growth} />,
     decisions: (
       <>
-        <Decisions decisions={overview.decisions} legal={status.legalRules} aiDecides={status.ai?.settings.tasks.decide === true} />
+        <Decisions decisions={overview.decisions.filter(decision => !isRoutineDecision(decision))} legal={status.legalRules} />
+        <RoutineDecisions decisions={overview.decisions.filter(isRoutineDecision)} total={status.openDecisionsByTier?.routine} aiDecides={status.ai?.settings.tasks.decide === true} />
         {overview.aiDecisions.length ? <AiDecisions decisions={overview.aiDecisions} /> : null}
       </>
     ),
     sources: <Sources overview={overview} sourceStatus={sourceStatus} />,
     agents: (
       <>
-        <EngineLivePanel initial={overview.live} agentTitles={Object.fromEntries(status.agents.map(agent => [agent.name, agent.title]))} />
+        <EngineLivePanel initial={overview.live} agentTitles={agentTitles} />
         <Agents agents={status.agents} />
       </>
     ),
@@ -137,7 +145,7 @@ function Overview({ overview, agentIssues, openIncidents }: { overview: EngineOv
   const failing = status.sources.failing ?? 0;
 
   const attention: Array<{ count: number; label: string; tone: "warn" | "danger"; tab?: TabKey; href?: string }> = [
-    { count: status.openDecisions, label: "decyzji czeka na Ciebie", tone: "warn" as const, tab: "decisions" as const },
+    { count: systemDecisionCount(overview), label: "ważnych decyzji czeka na Ciebie", tone: "warn" as const, tab: "decisions" as const },
     { count: openIncidents, label: "otwartych incydentów", tone: "danger" as const, tab: "log" as const },
     { count: failing, label: "źródeł z awarią", tone: "danger" as const, href: "/admin/engine?tab=sources&sources=failing" },
     { count: agentIssues, label: "agentów wstrzymanych lub bez sygnału", tone: "warn" as const, tab: "agents" as const },
@@ -155,6 +163,7 @@ function Overview({ overview, agentIssues, openIncidents }: { overview: EngineOv
             <p className="tableSubtext">
               {live ? <>{live.running.length} w toku · {live.queued.due} czeka · {live.doneLastHour} zakończonych w ostatniej godzinie · </> : null}
               stan na {formatDate(status.generatedAt)}
+              {" · "}<Link href="/admin/engine?tab=console" data-engine-tab="console">Konsola na żywo →</Link>
             </p>
           </div>
         </div>
@@ -417,10 +426,14 @@ function Costs({ overview }: { overview: EngineOverview }) {
   );
 }
 
-const AI_TASK_ORDER: EngineAiTask[] = ["extract", "categorize", "describe", "decide", "repair"];
+const AI_PROVIDER_LABEL: Record<string, string> = {
+  codex: "lokalny Codex (konto ChatGPT)", opencode: "OpenCode (darmowe modele)", ollama: "lokalny model (Ollama)", openai: "API zgodne z OpenAI", off: "wyłączony"
+};
+
+const AI_TASK_ORDER: EngineAiTask[] = ["extract", "categorize", "describe", "rewrite", "decide", "repair"];
 
 function AiModule({ ai }: { ai: EngineAiStatus }) {
-  const pending = (ai.pending.ai_category_pending ?? 0) + (ai.pending.ai_text_pending ?? 0);
+  const pending = (ai.pending.ai_category_pending ?? 0) + (ai.pending.ai_text_pending ?? 0) + (ai.pending.ai_rewrite_pending ?? 0);
   const tasks = AI_TASK_ORDER.filter(task => task in ai.tasks);
   return (
     <div className="engineSplit">
@@ -430,8 +443,9 @@ function AiModule({ ai }: { ai: EngineAiStatus }) {
           <span className={ai.available ? "successPill" : "warningPill"}>{ai.available ? "dostępny" : "niedostępny"}</span>
         </div>
         <p>
-          Backend: <strong>{ai.provider === "codex" ? "lokalny Codex (konto ChatGPT)" : "wyłączony"}</strong>
+          Backend: <strong>{AI_PROVIDER_LABEL[ai.provider] ?? ai.provider}</strong>
           {ai.available ? ` · model ${ai.model}` : ` · niedostępny: ${ai.unavailableReason ?? "?"}`}
+          {ai.fallback ? <> · rezerwa: <strong>{AI_PROVIDER_LABEL[ai.fallback.provider] ?? ai.fallback.provider}</strong> ({ai.fallback.model}), gdy główny backend wyczerpie limit</> : null}
         </p>
         <div className="engineMeters">
           <Meter label="Wywołania dziś" used={ai.usage.calls} limit={ai.settings.dailyCalls} format={value => String(value)} />
@@ -475,12 +489,23 @@ function AiModule({ ai }: { ai: EngineAiStatus }) {
 
 /* ---------- Decyzje ---------- */
 
-function Decisions({ decisions, legal, aiDecides }: { decisions: EngineDecision[]; legal: EngineOverview["status"]["legalRules"]; aiDecides: boolean }) {
+/** Mirrors ROUTINE_DECISION_KINDS in engine/src/store.ts; the engine's own `tier` wins when present. */
+const ROUTINE_DECISION_KINDS = ["source_approval", "code_repair", "code_repair_review", "missing_cities"];
+
+function isRoutineDecision(decision: EngineDecision) {
+  return decision.tier ? decision.tier === "routine" : ROUTINE_DECISION_KINDS.includes(decision.kind);
+}
+
+function systemDecisionCount(overview: EngineOverview) {
+  return overview.status.openDecisionsByTier?.system ?? overview.decisions.filter(decision => !isRoutineDecision(decision)).length;
+}
+
+function Decisions({ decisions, legal }: { decisions: EngineDecision[]; legal: EngineOverview["status"]["legalRules"] }) {
   return (
     <section className="managementPanel">
-      <div className="managementPanelHeader"><h2>Kolejka decyzji właściciela</h2>{decisions.length ? <span className="warningPill">{decisions.length} do decyzji</span> : null}</div>
-      {aiDecides ? <p className="tableSubtext engineLead">Zgody na źródła rozstrzyga moduł AI (paczkami, w ramach dziennego limitu wywołań). Tu zostają reguły prawne, naprawy kodu i ponowne decyzje, o które poprosisz.</p> : null}
-      {!decisions.length ? <p className="engineAllGood"><span aria-hidden="true">✓</span> Brak decyzji do podjęcia.</p> : (
+      <div className="managementPanelHeader"><h2>Ważne decyzje dla działania aplikacji</h2>{decisions.length ? <span className="warningPill">{decisions.length} do decyzji</span> : null}</div>
+      <p className="tableSubtext engineLead">Reguły prawne i polityki, które zmieniają pracę całego silnika: ile źródeł może czytać i co publikuje bez moderacji.</p>
+      {!decisions.length ? <p className="engineAllGood"><span aria-hidden="true">✓</span> Brak ważnych decyzji do podjęcia.</p> : (
         <ul className="engineDecisions">
           {decisions.map(decision => (
             <li key={decision.id}>
@@ -509,6 +534,50 @@ function Decisions({ decisions, legal, aiDecides }: { decisions: EngineDecision[
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+function RoutineDecisions({ decisions, total, aiDecides }: { decisions: EngineDecision[]; total?: number; aiDecides: boolean }) {
+  const count = total ?? decisions.length;
+  if (!count) return null;
+  return (
+    <section className="managementPanel">
+      <details className="engineRoutineDecisions">
+        <summary>
+          <h2>Drobne decyzje o pojedynczych źródłach</h2>
+          <span className="tableSubtext">{count} · {count > decisions.length ? `pokazane ${decisions.length} najnowszych` : "rozwiń, aby przejrzeć"}</span>
+        </summary>
+        <p className="tableSubtext engineLead">
+          Dotyczą jednego źródła, jednego parsera albo miesięcznej listy miast. Silnik działa bez nich: nierozstrzygnięte źródło po prostu nie jest czytane.
+          {aiDecides ? " Zgody na źródła rozstrzyga też moduł AI, paczkami w ramach dziennego limitu." : ""}
+        </p>
+        <div className="managementTableWrap engineTableScroll">
+          <table className="managementTable">
+            <thead><tr><th>Czego dotyczy</th><th>Rodzaj</th><th>Od</th><th /></tr></thead>
+            <tbody>
+              {decisions.map(decision => (
+                <tr key={decision.id}>
+                  <td>
+                    <strong>{String(decision.details.name ?? decision.title)}</strong>
+                    <DecisionDetails decision={decision} />
+                  </td>
+                  <td>{decisionKindLabel(decision.kind)}</td>
+                  <td>{formatDate(decision.created_at)}</td>
+                  <td>
+                    <form action={engineDecisionAction} className="engineRoutineForm">
+                      <TabField tab="decisions" />
+                      <input type="hidden" name="id" value={decision.id} />
+                      <button type="submit" formAction={engineApproveDecisionAction} className="secondaryButton">Zatwierdź</button>
+                      <button type="submit" formAction={engineRejectDecisionAction} className="secondaryButton">Odrzuć</button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
   );
 }
@@ -558,6 +627,13 @@ function DecisionDetails({ decision }: { decision: EngineDecision }) {
     return <p className="tableSubtext">{(details.cities as Array<{ name: string; voivodeship: string | null; count: number }>).map(city => `${city.name}${city.voivodeship ? ` (${city.voivodeship})` : ""}: ${city.count}`).join(", ")}. <Link href="/admin/cities">Dodaj w Miastach SEO</Link>.</p>;
   }
   if (decision.kind === "code_repair") return <p className="tableSubtext">{String(details.note ?? "")}</p>;
+  if (decision.kind === "owner_policy") {
+    return (
+      <div className="tableSubtext">
+        {["question", "why", "default", "unchanged", "scope"].filter(key => details[key]).map(key => <p key={key}>{String(details[key])}</p>)}
+      </div>
+    );
+  }
   return null;
 }
 
@@ -696,7 +772,7 @@ function publishModeLabel(mode: string) {
 }
 
 function decisionKindLabel(kind: string) {
-  return ({ source_approval: "Zgoda na źródło", legal_ruleset: "Reguły prawne", missing_cities: "Brakujące miasta", code_repair: "Naprawa kodu", code_repair_review: "Przegląd poprawki AI" } as Record<string, string>)[kind] ?? kind;
+  return ({ source_approval: "Zgoda na źródło", legal_ruleset: "Reguły prawne", missing_cities: "Brakujące miasta", code_repair: "Naprawa kodu", code_repair_review: "Przegląd poprawki AI", owner_policy: "Polityka właściciela" } as Record<string, string>)[kind] ?? kind;
 }
 
 function formatDate(value: string) {

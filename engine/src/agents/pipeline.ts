@@ -1,13 +1,21 @@
 // Geolocation, Quality, Content and Publisher agents.
 
-import { aiTaskEnabled } from "../ai/settings.ts";
-import { sourcesReadyForAutopublish } from "../autopublish.ts";
+import { aiTaskEnabled, describeMayUseAi, rewriteMayUseAi } from "../ai/settings.ts";
+import { rewriteKey } from "../ai/tasks.ts";
+import { confirmFromEventPage, ENRICH_EVERY_MS, ownEventPage, readEventPage, rescoreAfterConfirmation, reserveHostSlot } from "../enrich.ts";
+import { mergeDetails } from "../extract/details.ts";
+import { chooseImage, type EventImage, imageUrlWithCredit } from "../media.ts";
+import { FetchRefused } from "../net/fetcher.ts";
+import { eventGoesLive, sourcesReadyForAutopublish } from "../autopublish.ts";
 import { factsForWriter, SOURCE_NOTE, writeDescriptions } from "../content.ts";
 import { type Db, json, nowIso } from "../db.ts";
 import { classifyEventForDiscovery } from "../event-classification.ts";
-import { type EventFacts, normalizeText, sha256, titleSimilarity } from "../facts.ts";
-import { assessQuality, classifyCategory, fallbackCategory, fallbackStrength, inPoland, sameOccurrence } from "../quality.ts";
+import { type EventFacts, normalizeText, sha256 } from "../facts.ts";
+import { assessQuality, classifyCategory, type EventRef, fallbackCategory, fallbackStrength, inPoland, isSameEvent, type QualityIssue } from "../quality.ts";
 import { getSource, updateSource } from "../sources.ts";
+import { ensureOwnerPolicyDecision, ownerPolicies, sourceContext } from "../owner-policy.ts";
+import { findVenue, rememberVenue, streetFromVenue, syncCityLocations } from "../venues.ts";
+import { eventOpportunity, eventWeights, priorityFromScore } from "../growth.ts";
 import type { DefaultVenue } from "./discovery.ts";
 import { audit, bumpMetric, metricsForDay, recall, remember, warsawDay } from "../store.ts";
 import { CITY_DAILY_CAP, CITY_MIN_WAITING_EVENTS, citySlug, pickCity, plausibleCityName, type VerifiedCity } from "../cities.ts";
@@ -18,6 +26,7 @@ type CandidateRow = {
   id: number; source_id: number; external_id: string; fingerprint: string; facts: string; status: string; quality_score: number | null;
   category_slug: string | null; city_id: string | null; city_name: string | null; voivodeship: string | null; short_description: string | null;
   description: string | null; supabase_event_id: string | null; supabase_updated_at: string | null; last_seen_at: string;
+  image: string | null; enriched_at: string | null; quality_issues: string | null;
 };
 
 function loadCandidate(db: Db, id: number): { row: CandidateRow; facts: EventFacts } {
@@ -31,6 +40,28 @@ function setCandidate(db: Db, id: number, patch: Record<string, string | number 
   db.prepare(`UPDATE candidates SET ${keys.map(key => `${key} = ?`).join(", ")}, updated_at = ? WHERE id = ?`).run(...keys.map(key => patch[key]), nowIso(), id);
 }
 
+function localTime(iso: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+}
+
+/** Event Opportunity Score for one candidate (stored next to the quality score, never mixed with it). */
+export function scoreCandidate(db: Db, id: number, now: Date): number | null {
+  const row = db.prepare("SELECT facts, fingerprint, category_slug, city_name, voivodeship, source_id FROM candidates WHERE id = ?").get(id) as { facts: string; fingerprint: string; category_slug: string | null; city_name: string | null; voivodeship: string | null; source_id: number } | undefined;
+  if (!row) return null;
+  const facts = json<EventFacts | null>(row.facts, null);
+  if (!facts) return null;
+  const otherSources = (db.prepare("SELECT COUNT(DISTINCT source_id) AS n FROM candidates WHERE fingerprint = ? AND source_id != ?").get(row.fingerprint, row.source_id) as { n: number }).n;
+  const inventory = recall<{ cities: Record<string, number> } | null>(db, "growth", "city_inventory", null);
+  const shares = recall<{ regions: Record<string, Record<string, number>> } | null>(db, "growth", "category_shares", null);
+  const detail = eventOpportunity({
+    facts, category: row.category_slug, city: row.city_name, now, otherSources,
+    cityInventory: inventory ? inventory.cities[normalizeText(row.city_name ?? "")] ?? 0 : null,
+    categoryShareInRegion: shares && row.voivodeship && row.category_slug ? shares.regions[row.voivodeship]?.[row.category_slug] ?? null : null
+  }, eventWeights(db));
+  db.prepare("UPDATE candidates SET opportunity_score = ?, opportunity_detail = ? WHERE id = ?").run(detail.score, JSON.stringify(detail), id);
+  return detail.score;
+}
+
 export function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const rad = Math.PI / 180;
   const a = Math.sin((lat2 - lat1) * rad / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin((lon2 - lon1) * rad / 2) ** 2;
@@ -42,8 +73,9 @@ const MAX_KM_FROM_CITY = 35;
 export const geoAgent: AgentDefinition = {
   name: "geo",
   title: "Geolocation Agent",
-  description: "Dopasowuje miasto do tabeli cities (bez tworzenia nowych), weryfikuje lub geokoduje współrzędne (Nominatim, 1 req/s, cache) i odrzuca pinezki spoza miasta.",
+  description: "Dopasowuje miasto, korzysta z lokalnej bazy zweryfikowanych obiektów i lokalizacji serwisu, geokoduje tylko nowe miejsca (Nominatim, 1 req/s, cache); bez pewnej pinezki publikuje bez współrzędnych, nigdy w środku miasta.",
   role: "worker",
+  schedules: [{ jobType: "geo.reprocess_stuck", everyMs: 6 * HOUR }],
   handlers: {
     async "geo.resolve"(job, ctx) {
       const loaded = loadCandidate(ctx.db, Number(job.payload.candidateId));
@@ -56,9 +88,16 @@ export const geoAgent: AgentDefinition = {
         // Single-venue source (verified in curated history) whose markup omits the location.
         facts = { ...facts, venueName: venue.name, address: venue.address, city: facts.city ?? venue.city, latitude: venue.latitude, longitude: venue.longitude };
       }
+      if (!facts.venueName && !facts.address && source && ["venue", "institution"].includes(source.kind) && source.name) {
+        // A venue or institution's own calendar without a place: its seat, flagged (penalised, so moderation decides).
+        facts = { ...facts, venueName: source.name, venueAssumed: true };
+      }
       let catalog = await ctx.services.catalog();
       if (!catalog) throw new DeferError("Brak dostępu do katalogu miast (Supabase).", HOUR);
-      const cityName = facts.city ?? source?.city ?? null;
+      // A city written as a postal code, a county or nothing at all falls back to the source's own place.
+      const sourcePlace = source ? sourceContext(source, venue ? { name: venue.name, city: venue.city } : null).city : null;
+      const usable = (name: string | null | undefined) => name && !/\d{2}-\d{3}|^\d|\b(powiat|województwo|gmina)\b/i.test(name) ? name.replace(/\s*\(.*\)\s*$/, "").trim() : null;
+      const cityName = usable(facts.city) ?? usable(source?.city) ?? sourcePlace;
       let city = matchCity(catalog, cityName, source?.voivodeship);
       if (!city && cityName) {
         // A city added by the publisher after this process loaded its catalog.
@@ -85,24 +124,51 @@ export const geoAgent: AgentDefinition = {
         }
         return { needsCity: cityName };
       }
+      // "00:00" with no end is how many calendars write "no time given": keep the date only, never a fake midnight.
+      if (!facts.isAllDay && !facts.endAt && localTime(facts.startAt) === "00:00") facts = { ...facts, isAllDay: true };
       const near = (lat: number, lon: number) => inPoland(lat, lon) && (city.latitude == null || city.longitude == null || distanceKm(lat, lon, city.latitude, city.longitude) <= MAX_KM_FROM_CITY);
       let { latitude, longitude } = facts;
+      let pin: NonNullable<EventFacts["pin"]> = "source";
       if (latitude == null || longitude == null || !near(latitude, longitude)) {
         latitude = null; longitude = null;
         if (facts.venueName || facts.address) {
-          const hit = await ctx.services.geocode({ venue: facts.venueName, street: facts.address, city: city.name, postalCode: facts.postalCode });
-          if (hit && near(hit.lat, hit.lon)) { latitude = hit.lat; longitude = hit.lon; }
+          // 1) a venue already known in this city (site locations, earlier geocodes), 2) the public geocoder.
+          await syncCityLocations(ctx.db, ctx.services.publicDb, city.id, ctx.now()).catch(() => 0);
+          const known = findVenue(ctx.db, city.id, facts.venueName, facts.address);
+          if (known && near(known.latitude, known.longitude)) {
+            latitude = known.latitude; longitude = known.longitude; pin = "venue";
+            if (!facts.address && known.address) facts = { ...facts, address: known.address };
+          } else {
+            const street = facts.address ?? streetFromVenue(facts.venueName);
+            const venueName = facts.venueName ? facts.venueName.replace(/\s*[-–—,]\s*(sala|scena|hol|piętro|parter).*$/i, "") : null;
+            const hit = await ctx.services.geocode({ venue: venueName, street, city: city.name, postalCode: facts.postalCode });
+            if (hit && near(hit.lat, hit.lon)) {
+              latitude = hit.lat; longitude = hit.lon; pin = "geocode";
+              rememberVenue(ctx.db, { cityId: city.id, name: facts.venueName, address: street, latitude, longitude, origin: "geocode" });
+            }
+          }
         }
+      } else if (facts.venueName || facts.address) {
+        rememberVenue(ctx.db, { cityId: city.id, name: facts.venueName, address: facts.address, latitude, longitude, origin: "source" });
       }
       if (latitude == null || longitude == null) {
-        setCandidate(ctx.db, row.id, { status: "needs_geo", city_id: city.id, city_name: city.name, voivodeship: city.voivodeship });
-        bumpMetric(ctx.db, "needs_geo");
-        return { needsGeo: true };
+        // No verified pin: the event is still correct and goes on with its city and venue name but
+        // without coordinates (lists and city pages, no map marker) — never the city centre as a fake pin.
+        pin = "none";
+        bumpMetric(ctx.db, "geo_no_pin");
       }
-      const updated: EventFacts = { ...facts, latitude, longitude, city: city.name };
+      const updated: EventFacts = { ...facts, latitude, longitude, city: city.name, pin };
       setCandidate(ctx.db, row.id, { status: "geo_ok", facts: JSON.stringify(updated), city_id: city.id, city_name: city.name, voivodeship: city.voivodeship });
       ctx.enqueue("quality.check", { candidateId: row.id }, { dedupeKey: `quality:${row.id}`, priority: 44 });
-      return { cityId: city.id };
+      return { cityId: city.id, pin };
+    },
+
+    /** Re-runs geolocation for events stuck on a city or pin (new venues, cities and rules since). */
+    async "geo.reprocess_stuck"(_job, ctx) {
+      const rows = ctx.db.prepare("SELECT id FROM candidates WHERE status IN ('needs_geo','needs_city','awaiting_confirmation') AND updated_at < ? ORDER BY id LIMIT 400")
+        .all(new Date(ctx.now().getTime() - 6 * HOUR).toISOString()) as Array<{ id: number }>;
+      for (const row of rows) ctx.enqueue("geo.resolve", { candidateId: row.id }, { dedupeKey: `geo:${row.id}`, priority: 47 });
+      return { queued: rows.length };
     },
 
     /** Confirms a missing city in OpenStreetMap before the publisher may add it to `cities`. */
@@ -111,11 +177,16 @@ export const geoAgent: AgentDefinition = {
       const voivodeship = typeof job.payload.voivodeship === "string" ? job.payload.voivodeship : null;
       if (!plausibleCityName(name)) return { rejected: "implausible_name" };
       const key = normalizeText(name);
-      const previous = recall<{ result: string; at: string } | null>(ctx.db, "city_verification", key, null);
+      const previous = recall<{ result: string; at: string; city?: VerifiedCity } | null>(ctx.db, "city_verification", key, null);
       if (previous?.result === "rejected" && ctx.now().getTime() - Date.parse(previous.at) < 30 * DAY) return { rejected: "recently_rejected" };
+      if (previous?.result === "verified" && previous.city && ctx.now().getTime() - Date.parse(previous.at) < 30 * DAY) {
+        // Already confirmed: no second geocoder request, just make sure the city gets created.
+        ctx.enqueue("publish.create_city", { requestedName: name, city: previous.city }, { dedupeKey: `create_city:${key}`, priority: 40 });
+        return { verified: previous.city, cached: true };
+      }
       if (!ctx.services.lookupCity) return { skipped: "no_geocoder" };
       const verified = pickCity(await ctx.services.lookupCity(name), name, voivodeship);
-      remember(ctx.db, "city_verification", key, { result: verified ? "verified" : "rejected", at: ctx.now().toISOString(), voivodeship });
+      remember(ctx.db, "city_verification", key, { result: verified ? "verified" : "rejected", at: ctx.now().toISOString(), voivodeship, ...(verified ? { city: verified } : {}) });
       if (!verified) {
         ctx.log("info", `Miasto „${name}” (${voivodeship ?? "?"}) nie zostało jednoznacznie potwierdzone w OpenStreetMap — wydarzenia czekają na decyzję.`);
         return { rejected: "not_confirmed" };
@@ -174,7 +245,17 @@ export const qualityAgent: AgentDefinition = {
           categoryFromFallback = fallback === sourceDefault ? fallbackStrength(recall<number | null>(ctx.db, "default_category_share", String(row.source_id), null)) : "weak";
         }
       }
-      const { score, issues } = assessQuality(facts, { cityId: row.city_id, categorySlug, categoryFromFallback, categoryFromAi, now: ctx.now() });
+      const evidence = (facts as EventFacts & { evidence?: { reader?: string; confirmedByDetail?: boolean } }).evidence;
+      if (facts.method === "html" && evidence?.reader === "listing" && !evidence.confirmedByDetail) {
+        const source = getSource(ctx.db, row.source_id);
+        const firstSeen = (ctx.db.prepare("SELECT first_seen_at FROM candidates WHERE id = ?").get(row.id) as { first_seen_at: string }).first_seen_at;
+        const ownPage = source?.feed_url && facts.url && facts.url.replace(/\/+$/, "") !== source.feed_url.replace(/\/+$/, "");
+        if (ownPage && ctx.now().getTime() - Date.parse(firstSeen) < 2 * DAY) {
+          setCandidate(ctx.db, row.id, { status: "awaiting_confirmation", category_slug: categorySlug });
+          return { awaiting: "detail_page" };
+        }
+      }
+      const { score, issues } = assessQuality(facts, { cityId: row.city_id, categorySlug, categoryFromFallback, categoryFromAi, sourceKind: getSource(ctx.db, row.source_id)?.kind ?? null, now: ctx.now() });
       const blocking = issues.filter(issue => issue.blocking);
       if (blocking.length) {
         setCandidate(ctx.db, row.id, { status: "quality_failed", quality_score: score, quality_issues: JSON.stringify(issues), category_slug: categorySlug });
@@ -183,14 +264,14 @@ export const qualityAgent: AgentDefinition = {
       }
       if (!row.supabase_event_id) {
         // Cross-source duplicate inside the engine: same occurrence or very similar title the same day in the same city.
-        const others = ctx.db.prepare(`SELECT id, facts, city_name, quality_score FROM candidates
-          WHERE city_id = ? AND id != ? AND source_id != ? AND status IN ('ready','published','pending_review','quality_ok')`).all(row.city_id, row.id, row.source_id) as Array<{ id: number; facts: string; city_name: string; quality_score: number | null }>;
+        const others = ctx.db.prepare(`SELECT id, source_id, facts, city_name, quality_score FROM candidates
+          WHERE city_id = ? AND id != ? AND source_id != ? AND status IN ('ready','published','pending_review','quality_ok')`).all(row.city_id, row.id, row.source_id) as Array<{ id: number; source_id: number; facts: string; city_name: string; quality_score: number | null }>;
         const city = row.city_name ?? "";
+        const self: EventRef = { title: facts.title, startAt: facts.startAt, isAllDay: facts.isAllDay, url: facts.url, city, sourceId: row.source_id };
         const duplicate = others.find(other => {
           const otherFacts = json<EventFacts>(other.facts, null as unknown as EventFacts);
           if (!otherFacts) return false;
-          return sameOccurrence({ title: facts.title, startAt: facts.startAt, city }, { title: otherFacts.title, startAt: otherFacts.startAt, city: other.city_name })
-            || (titleSimilarity(facts.title, otherFacts.title) >= 0.8 && Math.abs(Date.parse(facts.startAt) - Date.parse(otherFacts.startAt)) <= 3 * HOUR);
+          return isSameEvent(self, { title: otherFacts.title, startAt: otherFacts.startAt, isAllDay: otherFacts.isAllDay, url: otherFacts.url, city: other.city_name ?? city, sourceId: other.source_id });
         });
         if (duplicate) {
           setCandidate(ctx.db, row.id, { status: "duplicate", quality_score: score, quality_issues: JSON.stringify([{ code: "duplicate", blocking: true, message: `Duplikat kandydata ${duplicate.id}` }]) });
@@ -199,8 +280,9 @@ export const qualityAgent: AgentDefinition = {
         }
       }
       setCandidate(ctx.db, row.id, { status: "quality_ok", quality_score: score, quality_issues: JSON.stringify(issues), category_slug: categorySlug });
+      scoreCandidate(ctx.db, row.id, ctx.now());
       ctx.db.prepare("UPDATE sources SET events_valid_total = events_valid_total + ? WHERE id = ?").run(row.supabase_event_id ? 0 : 1, row.source_id);
-      ctx.enqueue("content.write", { candidateId: row.id }, { dedupeKey: `content:${row.id}`, priority: 43 });
+      ctx.enqueue("content.enrich", { candidateId: row.id }, { dedupeKey: `enrich:${row.id}`, priority: 43 });
       const classification = classifyEventForDiscovery({ title: facts.title, categorySlug: categoryFromFallback ? null : categorySlug, keywords: facts.keywords });
       return { score, category: categorySlug, discovery: {
         audiences: [...classification.audiences], moods: [...classification.moods], features: [...classification.features]
@@ -212,14 +294,95 @@ export const qualityAgent: AgentDefinition = {
 export const contentAgent: AgentDefinition = {
   name: "content",
   title: "Content Agent",
-  description: "Pisze własne krótkie opisy wyłącznie z faktów (szablony, bez modelu językowego). Nie czyta opisów źródła.",
+  description: "Czyta stronę wydarzenia u organizatora (wykonawcy, wiek, czas trwania, opis organizatora), dobiera grafikę z wolną licencją (licencja na stronie organizatora albo Wikimedia Commons z atrybucją) i pisze własne opisy z faktów; z tekstu organizatora — tylko przez zadanie AI „rewrite” z kontrolą kopiowania.",
   role: "worker",
+  schedules: [{ jobType: "content.enrich_sweep", everyMs: HOUR }],
   handlers: {
+    /** Reads the event's own page for details and picks an image with a reusable licence. */
+    async "content.enrich"(job, ctx) {
+      const loaded = loadCandidate(ctx.db, Number(job.payload.candidateId));
+      const { row } = loaded;
+      let facts = loaded.facts;
+      const refresh = Boolean(job.payload.refresh);
+      if (!(row.status === "quality_ok" || (refresh && ["published", "pending_review"].includes(row.status)))) return { skipped: row.status };
+      const source = getSource(ctx.db, row.source_id);
+      const now = ctx.now();
+      let read = "not_needed";
+      let confirmed: string[] = [];
+      const due = !row.enriched_at || now.getTime() - Date.parse(row.enriched_at) > ENRICH_EVERY_MS;
+      if (due && !facts.details?.pageRead && source && ["approved", "active", "failing"].includes(source.status) && ownEventPage(facts.url, source)) {
+        const wait = reserveHostSlot(new URL(facts.url).hostname, now.getTime(), ctx.config.hostMinIntervalMs);
+        if (wait > 20_000) throw new DeferError("Strona organizatora zajęta innymi pobraniami — odczyt szczegółów później.", wait);
+        try {
+          const response = await ctx.fetcher.get(facts.url);
+          if (response.ok && (!response.contentType || /html/i.test(response.contentType))) {
+            const checked = confirmFromEventPage(facts, response.body, response.url, now);
+            confirmed = checked.confirmed;
+            facts = { ...checked.facts, details: mergeDetails(facts.details, readEventPage(response.body, response.url, facts)) };
+            read = "page";
+          } else read = `http_${response.status}`;
+        } catch (error) {
+          if (!(error instanceof FetchRefused)) throw error;
+          read = `refused:${error.code}`;
+        }
+      }
+      let image = json<EventImage | null>(row.image, null);
+      if (!image) {
+        try {
+          image = await chooseImage(ctx, { facts, city: row.city_name, categorySlug: row.category_slug, source: source ? { kind: source.kind, name: source.name, wikidata_id: source.wikidata_id } : null });
+        } catch (error) {
+          image = null;
+          if (!(error instanceof FetchRefused)) ctx.log("warn", `Dobór grafiki nieudany (${facts.title}): ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
+      const patch: Record<string, string | number | null> = { facts: JSON.stringify(facts), image: image ? JSON.stringify(image) : null, enriched_at: now.toISOString() };
+      let rescored: { from: number | null; to: number } | null = null;
+      if (confirmed.length) {
+        // Facts confirmed on the event's own page: same quality rules, new evidence. publish.promote
+        // then takes a pending_review record that now meets the owner's threshold.
+        const result = rescoreAfterConfirmation(facts, json<QualityIssue[]>(row.quality_issues, []), { cityId: row.city_id, categorySlug: row.category_slug, sourceKind: source?.kind ?? null, now });
+        if (result) {
+          patch.quality_score = result.score;
+          patch.quality_issues = JSON.stringify(result.issues);
+          rescored = { from: row.quality_score, to: result.score };
+        }
+        bumpMetric(ctx.db, "events_confirmed_on_page");
+      }
+      setCandidate(ctx.db, row.id, patch);
+      if (read === "page") bumpMetric(ctx.db, "events_enriched");
+      if (image) bumpMetric(ctx.db, `images_${image.origin}`);
+      ctx.enqueue("content.write", { candidateId: row.id, ...(refresh ? { refresh: true } : {}) }, { dedupeKey: `content:${row.id}`, priority: 43 });
+      return { read, confirmed, rescored, image: image?.origin ?? null, details: Object.keys(facts.details ?? {}).filter(key => key !== "sourceText" && key !== "images") };
+    },
+
+    /** Upcoming events already in Supabase, written before enrichment: read their pages and rewrite their texts. */
+    async "content.enrich_sweep"(_job, ctx) {
+      const rows = ctx.db.prepare(`SELECT id FROM candidates WHERE supabase_event_id IS NOT NULL AND status IN ('published','pending_review') AND enriched_at IS NULL
+        AND json_extract(facts, '$.startAt') > ? ORDER BY COALESCE(opportunity_score, 50) DESC, id ASC LIMIT 120`).all(new Date(ctx.now().getTime() + 2 * HOUR).toISOString()) as Array<{ id: number }>;
+      let queued = 0;
+      for (const row of rows) if (ctx.enqueue("content.enrich", { candidateId: row.id, refresh: true }, { dedupeKey: `enrich:${row.id}`, priority: 70 })) queued += 1;
+      return { queued };
+    },
+
     async "content.write"(job, ctx) {
       const { row, facts } = loadCandidate(ctx.db, Number(job.payload.candidateId));
-      if (row.status !== "quality_ok") return { skipped: row.status };
+      const refresh = Boolean(job.payload.refresh);
+      if (!(row.status === "quality_ok" || (refresh && ["published", "pending_review"].includes(row.status)))) return { skipped: row.status };
       let text = writeDescriptions(facts, row.category_slug ?? "inne", row.city_name ?? facts.city ?? "");
-      if (aiTaskEnabled(ctx.db, ctx.config, "describe")) {
+      const sourceText = facts.details?.sourceText ?? "";
+      let rewritten = false;
+      if (sourceText.length >= 200 && aiTaskEnabled(ctx.db, ctx.config, "rewrite")) {
+        // The organiser's text rewritten in our own words (verified in ai.rewrite_batch), cached per facts + text.
+        const key = rewriteKey(factsForWriter(facts, row.category_slug ?? "inne", row.city_name ?? facts.city ?? ""), sourceText);
+        const cached = recall<{ short: string; long: string } | { rejected: string } | null>(ctx.db, "ai_rewrite", key, null);
+        if (cached && "long" in cached) { text = cached; rewritten = true; }
+        else if (!cached && !job.payload.skipAi && rewriteMayUseAi(ctx.db, ctx.config, ctx.now())) {
+          setCandidate(ctx.db, row.id, { status: "ai_rewrite_pending" });
+          ctx.enqueue("ai.rewrite_batch", {}, { dedupeKey: "ai:rewrite", priority: 61, runAfter: new Date(ctx.now().getTime() + 60_000) });
+          return { awaitingAi: "rewrite" };
+        }
+      }
+      if (!rewritten && describeMayUseAi(ctx.db, ctx.config, ctx.now())) {
         // AI text is cached per set of formatted facts; unchanged facts never cost a second call.
         const key = sha256(JSON.stringify(factsForWriter(facts, row.category_slug ?? "inne", row.city_name ?? facts.city ?? "")));
         const cached = recall<{ short: string; long: string } | null>(ctx.db, "ai_text", key, null);
@@ -232,7 +395,7 @@ export const contentAgent: AgentDefinition = {
       }
       setCandidate(ctx.db, row.id, { status: "ready", short_description: text.short, description: text.long });
       ctx.enqueue("publish.candidate", { candidateId: row.id }, { dedupeKey: `publish:${row.id}`, priority: 42 });
-      return { ok: true };
+      return { ok: true, rewritten };
     }
   }
 };
@@ -260,8 +423,9 @@ export const publisherAgent: AgentDefinition = {
   handlers: {
     async "publish.sweep"(_job, ctx) {
       if (ctx.config.publishMode === "off") return { mode: "off" };
-      const rows = ctx.db.prepare("SELECT id FROM candidates WHERE status = 'ready' ORDER BY quality_score DESC, id ASC LIMIT 500").all() as Array<{ id: number }>;
-      for (const row of rows) ctx.enqueue("publish.candidate", { candidateId: row.id }, { dedupeKey: `publish:${row.id}`, priority: 42 });
+      // Highest business potential first when the daily cap is the limit (quality decides whether, EOS decides when).
+      const rows = ctx.db.prepare("SELECT id, opportunity_score FROM candidates WHERE status = 'ready' ORDER BY COALESCE(opportunity_score, 50) DESC, quality_score DESC, id ASC LIMIT 500").all() as Array<{ id: number; opportunity_score: number | null }>;
+      for (const row of rows) ctx.enqueue("publish.candidate", { candidateId: row.id }, { dedupeKey: `publish:${row.id}`, priority: priorityFromScore(row.opportunity_score, 38, 46) });
       return { queued: rows.length };
     },
 
@@ -287,8 +451,10 @@ export const publisherAgent: AgentDefinition = {
 
       const client = ctx.services.serviceDb;
       if (!client) throw new DeferError("Brak klucza serwisowego Supabase w kontenerze publisher.", 6 * HOUR);
+      const image = json<EventImage | null>(row.image, null);
       if (row.supabase_event_id) {
         const result = await updateOwnedEvent(client, row.supabase_event_id, row.supabase_updated_at, {
+          ...(image ? { main_image_url: imageUrlWithCredit(image) } : {}),
           start_at: facts.startAt, end_at: facts.endAt, is_all_day: facts.isAllDay, price_type: facts.priceType, price_min: facts.priceMin,
           price_max: facts.priceMax, currency: facts.currency, short_description: row.short_description, description: row.description,
           category_id: categoryId, ...(row.quality_score == null ? {} : { confidence_score: row.quality_score })
@@ -308,15 +474,17 @@ export const publisherAgent: AgentDefinition = {
       }
       if (!row.city_id || !row.city_name) throw new DeferError("Brak miasta.", HOUR);
       const existing = await sameDayEvents(client, row.city_id, facts.startAt);
-      const duplicate = existing.find(event => sameOccurrence({ title: event.title, startAt: event.start_at, city: row.city_name ?? "" }, { title: facts.title, startAt: facts.startAt, city: row.city_name ?? "" })
-        || (titleSimilarity(event.title, facts.title) >= 0.8 && Math.abs(Date.parse(event.start_at) - Date.parse(facts.startAt)) <= 3 * HOUR));
+      const self: EventRef = { title: facts.title, startAt: facts.startAt, isAllDay: facts.isAllDay, url: facts.url, city: row.city_name, sourceId: source.id };
+      // Every source URL of an existing record is tried (curated records keep the organiser page there too).
+      const duplicate = existing.find(event => (event.sourceUrls.length ? event.sourceUrls : [null]).some(url =>
+        isSameEvent(self, { title: event.title, startAt: event.start_at, isAllDay: event.is_all_day, url, city: row.city_name ?? "", sourceId: event.engineSourceId })));
       if (duplicate) {
         setCandidate(ctx.db, row.id, { status: "duplicate", quality_issues: JSON.stringify([{ code: "duplicate_supabase", blocking: true, message: `Istnieje wydarzenie ${duplicate.id}` }]) });
         bumpMetric(ctx.db, "duplicates");
         return { duplicateOf: duplicate.id };
       }
       // Facts read by AI from plain page text always go to moderation, whatever the score.
-      const autopublish = mode === "publish" && source.autopublish === 1 && facts.method !== "ai_html" && (row.quality_score ?? 0) >= ctx.config.autoPublishMinScore;
+      const autopublish = mode === "publish" && eventGoesLive(ctx.db, ctx.config, source, facts, row.quality_score ?? 0);
       if (mode === "dry_run") {
         ctx.log("info", `[dry-run] ${autopublish ? "publikacja" : "pending_review"}: ${facts.title} (${row.city_name}, ${facts.startAt})`);
         bumpMetric(ctx.db, "dry_run_ready");
@@ -325,7 +493,7 @@ export const publisherAgent: AgentDefinition = {
       const result = await insertEvent(client, {
         sourceId: source.id, sourceName: source.name ?? source.domain, facts, cityId: row.city_id, cityName: row.city_name, categoryId,
         shortDescription: row.short_description ?? "", description: row.description ?? "", publish: autopublish,
-        checkedAt: row.last_seen_at, confidenceScore: row.quality_score
+        checkedAt: row.last_seen_at, confidenceScore: row.quality_score, mainImageUrl: image ? imageUrlWithCredit(image) : null
       });
       setCandidate(ctx.db, row.id, { status: result.status, supabase_event_id: result.eventId, supabase_updated_at: result.updatedAt, published_at: result.status === "published" ? nowIso() : null });
       if (result.status === "published") {
@@ -367,10 +535,12 @@ export const publisherAgent: AgentDefinition = {
     /** Switches on autopublish for sources whose sample passed quality checks (owner decision 2026-11-30). */
     async "publish.enable_autopublish"(_job, ctx) {
       if (ctx.config.publishMode !== "publish") return { mode: ctx.config.publishMode };
-      const ready = sourcesReadyForAutopublish(ctx.db, ctx.config.autoPublishMinScore);
+      const ready = sourcesReadyForAutopublish(ctx.db, ctx.config.autoPublishMinScore, ctx.now());
+      // HTML sources can only leave moderation with the owner's policy: put the question in the queue once there is something to decide.
+      if (!ownerPolicies(ctx.db).html_autopublish && ctx.db.prepare("SELECT 1 FROM sources WHERE status = 'active' AND integration_type IN ('html','wp_posts') LIMIT 1").get()) ensureOwnerPolicyDecision(ctx.db, "html_autopublish");
       for (const source of ready) {
         updateSource(ctx.db, source.id, { autopublish: 1 });
-        audit(ctx.db, "engine", "source.autopublish_auto", { id: source.id, domain: source.domain, sample: source.sample, strong: source.strong });
+        audit(ctx.db, "engine", "source.autopublish_auto", { id: source.id, domain: source.domain, integration: source.integration, sample: source.sample, strong: source.strong, confirmed: source.confirmed, reason: source.reason });
         ctx.log("info", `Włączono autopublikację dla ${source.domain}: ${source.strong}/${source.sample} wydarzeń z próbki z wynikiem ≥ ${ctx.config.autoPublishMinScore}, bez błędów jakości.`);
       }
       if (ready.length) ctx.enqueue("publish.promote", {}, { dedupeKey: "promote:after-autopublish", priority: 30 });
@@ -384,14 +554,15 @@ export const publisherAgent: AgentDefinition = {
       const promotedToday = metricsForDay(ctx.db, warsawDay()).events_promoted ?? 0;
       const budget = Math.max(0, ctx.config.publishDailyCap - promotedToday);
       if (!budget) return { capped: true };
-      const rows = ctx.db.prepare(`SELECT c.id, c.facts, c.supabase_event_id, c.supabase_updated_at, c.source_id FROM candidates c JOIN sources s ON s.id = c.source_id
-        WHERE c.status = 'pending_review' AND c.supabase_event_id IS NOT NULL AND s.autopublish = 1 AND s.status IN ('active','approved','failing')
-          AND c.quality_score >= ? ORDER BY c.quality_score DESC, c.id ASC LIMIT ?`).all(ctx.config.autoPublishMinScore, Math.min(200, budget)) as Array<{ id: number; facts: string; supabase_event_id: string; supabase_updated_at: string | null; source_id: number }>;
+      const rows = ctx.db.prepare(`SELECT c.id, c.facts, c.supabase_event_id, c.supabase_updated_at, c.source_id, c.quality_score, s.autopublish FROM candidates c JOIN sources s ON s.id = c.source_id
+        WHERE c.status = 'pending_review' AND c.supabase_event_id IS NOT NULL AND s.status IN ('active','approved','failing')
+          AND ((s.autopublish = 1 AND c.quality_score >= ?) OR (? > 0 AND c.quality_score >= ?))
+          ORDER BY c.quality_score DESC, c.id ASC LIMIT ?`).all(ctx.config.autoPublishMinScore, ctx.config.eventAutopublishMinScore, ctx.config.eventAutopublishMinScore, Math.min(200, budget)) as Array<{ id: number; facts: string; supabase_event_id: string; supabase_updated_at: string | null; source_id: number; quality_score: number; autopublish: number }>;
       let promoted = 0;
       let locked = 0;
       for (const row of rows) {
         const facts = json<EventFacts | null>(row.facts, null);
-        if (!facts || facts.method === "ai_html" || Date.parse(facts.startAt) < ctx.now().getTime() + 30 * 60_000) continue;
+        if (!facts || !eventGoesLive(ctx.db, ctx.config, { id: row.source_id, autopublish: row.autopublish }, facts, row.quality_score) || Date.parse(facts.startAt) < ctx.now().getTime() + 30 * 60_000) continue;
         if (recall<string | null>(ctx.db, "promote_locked", String(row.id), null) === row.supabase_updated_at) continue;
         const result = await withWriteLock(() => promoteOwnedEvent(client, row.supabase_event_id, row.supabase_updated_at));
         if (result.applied) {

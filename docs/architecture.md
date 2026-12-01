@@ -1,5 +1,11 @@
 # Architecture
 
+## Grupowanie terminów przy odczycie — 2026-12-01
+
+- `lib/events.ts` po filtrach i sortowaniu całej puli kandydatów, a przed paginacją, zwija rekordy z tym samym `locations.id` i znormalizowanym tytułem (`lib/event-occurrences.ts`). Pierwszy rekord w kolejności sortowania reprezentuje grupę. Pozostałe terminy trafiają do `EventItem.otherOccurrences` (najwyżej 8) i `otherOccurrenceCount`, a w markerach do `otherOccurrenceDates`. `totalCount`, liczniki kategorii i paginacja liczą grupy. Tak samo działają `rankPublicEvents` (kreator) i strony tematyczne (`lib/discovery-theme-events.ts`).
+- `listOtherPublicOccurrences` czyta nadchodzące publiczne terminy z tym samym `location_id` i tytułem (dosłowny `ilike`, potem porównanie po normalizacji) dla strony wydarzenia i `GET /api/events/[id]`. Błąd tego odczytu nie wywraca strony ani API.
+- Schemat bazy bez zmian. Docelowy model (`event_series` + `events.series_id`) czeka na zgodę: `docs/event-series-plan.md`.
+
 ## Ciemna paleta interfejsu
 
 Globalny układ w `app/layout.tsx` deklaruje ciemny schemat kolorów dla przeglądarki. Style z `app/globals.css` stosują ciemną paletę od pierwszego renderu, także bez JavaScriptu. Wybór wyglądu nie jest zapisywany w przeglądarce. Publiczne widoki mapy stosują ciemną paletę MapLibre przy inicjalizacji warstw.
@@ -20,7 +26,7 @@ Podstrony intencji korzystają z istniejącego dwusegmentowego routera, publiczn
 
 Autonomiczny system pozyskiwania wydarzeń działa poza Vercel, na VPS (Docker Compose): role `worker` (pobiera niezaufane treści, bez klucza serwisowego), `publisher` (zapis do Supabase), `control` (API dla panelu). Stan (kolejka, rejestr źródeł, pamięć, koszty, audyt) jest w SQLite na VPS — bez nowych tabel w Supabase; zapis tylko do `events`, `locations`, `event_sources` (`source_type='engine'`). Next.js łączy się z API przez `lib/engine-control.ts` (zmienne serwerowe `ENGINE_CONTROL_URL`, `ENGINE_CONTROL_TOKEN`), każda akcja sprawdza rolę admina po stronie serwera. Kod: `engine/`; opis: [event-engine/architecture.md](event-engine/architecture.md). Migracja SQL nie jest potrzebna.
 
-Moduł AI (2026-11-27): opcjonalny agent `ai` w silniku, backend tymczasowy to lokalny Codex właściciela. Każde zadanie (odczyt stron bez danych strukturalnych, kategorie, opisy, naprawy parserów) włącza właściciel w panelu, z dziennym limitem wywołań i tokenów; wyniki modelu są weryfikowane w kodzie, a wydarzenia odczytane przez AI zawsze idą do moderacji. Opis: [event-engine/ai-module.md](event-engine/ai-module.md). Od 2026-11-28 Publisher sam publikuje rekordy z moderacji, które spełnią regułę autopublikacji (`publish.promote`, strażnik `updated_at` — decyzja admina wygrywa). Od 2026-11-30 sam włącza też autopublikację nowym źródłom po próbce bez błędów jakości (`publish.enable_autopublish`); źródła wyłączonego przez właściciela nie rusza.
+Moduł AI (2026-11-27): opcjonalny agent `ai` w silniku, od 2026-12-01 backend to darmowe modele OpenCode uruchamiane przez klienta `opencode` bez dostępu do narzędzi (`ENGINE_AI_PROVIDER=opencode`, tylko przez VPN; możliwe też `ollama` — lokalny model, `openai` — dowolne API zgodne z OpenAI — i `codex`, jedyny do napraw parserów). Każde zadanie (odczyt stron bez danych strukturalnych, kategorie, opisy, naprawy parserów) włącza właściciel w panelu, z dziennym limitem wywołań i tokenów; wyniki modelu są weryfikowane w kodzie, a wydarzenia odczytane przez AI zawsze idą do moderacji. Opis: [event-engine/ai-module.md](event-engine/ai-module.md). Od 2026-11-28 Publisher sam publikuje rekordy z moderacji, które spełnią regułę autopublikacji (`publish.promote`, strażnik `updated_at` — decyzja admina wygrywa). Od 2026-11-30 sam włącza też autopublikację nowym źródłom po próbce bez błędów jakości (`publish.enable_autopublish`); źródła wyłączonego przez właściciela nie rusza.
 
 ## Jedenasty pakiet — aktualność geokodowania, 2026-10-08
 
