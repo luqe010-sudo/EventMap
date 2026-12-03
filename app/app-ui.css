@@ -778,7 +778,9 @@ html:root .siteWrapper .eventVenueDeckStep:hover { background: var(--ui-s2); col
 /* --------------------------------------------------------------------------
    Maps keep their current look: restore the previous tokens inside them.
    -------------------------------------------------------------------------- */
-html:root .siteWrapper :is(.mobileMapView, .sidebarMapWrap, .edMapContainer, .maplibregl-map) {
+/* The map page itself (search, filters, list) uses the app tokens; the map and its
+   event preview keep the previous look. */
+html:root .siteWrapper :is(.mobileMapView .mapWsCanvas, .sidebarMapWrap, .edMapContainer, .maplibregl-map) {
   --bg: #08121e;
   --bg-soft: #122131;
   --bg-card: #0e1926;
@@ -792,4 +794,653 @@ html:root .siteWrapper :is(.mobileMapView, .sidebarMapWrap, .edMapContainer, .ma
   --brand-dark: #ff871c;
   --brand-light: #352116;
   --brand-gradient: linear-gradient(180deg, #ff8900, #ff6300);
+}
+
+/* ==========================================================================
+   Wide screens: one flat page. No decorative background, no framed container
+   around the page and no frame around the header; content keeps its width.
+   The :not(#ui-flat) part outranks the earlier page-specific frame rules.
+   ========================================================================== */
+@media (min-width: 761px) {
+  html:root body,
+  html:root body .siteWrapper:not(#ui-flat) {
+    background: var(--ui-bg);
+    background-attachment: scroll;
+  }
+  html:root body .siteWrapper > :is(.navbar, .mainContent, .siteFooter):not(#ui-flat) {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  html:root body .siteWrapper > .mainContent:not(#ui-flat) { background: transparent; }
+  html:root body .siteWrapper > .navbar:not(#ui-flat) {
+    --ui-nav-h: 68px;
+    height: var(--ui-nav-h);
+    background: rgb(11 16 23 / .86);
+  }
+  html:root body .siteWrapper > .navbar:not(#ui-flat) .navbarInner {
+    height: 68px;
+    max-width: 1312px;
+    margin-inline: auto;
+    padding-inline: 32px;
+  }
+  html:root body .siteWrapper > .siteFooter:not(#ui-flat) { background: transparent; }
+  /* The sidebar map is a map, not a card holding a map. */
+  html:root .siteWrapper .homePage .sidebarMapSection {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  html:root .siteWrapper .homePage .sidebarMapSection .sidebarSectionHeader { padding-inline: 2px; }
+  html:root .siteWrapper .homePage .sidebarMapWrap { border: 0; border-radius: 22px; overflow: hidden; }
+}
+
+/* ==========================================================================
+   Map page. Phones: full-screen map, floating search and quick filters, and a
+   sheet with the events in view (a swipeable row, or a list when expanded).
+   Wide screens: the list on the left, the full map on the right.
+   ========================================================================== */
+html:root .siteWrapper .mapWorkspace { --discovery-map-toolbar-height: 0px; background: var(--ui-bg); }
+html:root .siteWrapper .mapWsTop { display: grid; gap: 10px; min-width: 0; }
+html:root .siteWrapper .mapWsSearch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 52px;
+  padding: 0 6px 0 16px;
+  border-radius: 20px;
+  background: var(--ui-frost);
+  color: var(--ui-ink-3);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 10px 28px rgb(0 0 0 / .45);
+}
+html:root .siteWrapper .mapWsSearch:focus-within { box-shadow: 0 0 0 2px var(--ui-brand), 0 10px 28px rgb(0 0 0 / .45); }
+html:root .siteWrapper .mapWsSearch > svg { flex: none; }
+html:root .siteWrapper .mapWsSearch input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ui-ink);
+  font: inherit;
+  font-size: 15px;
+  text-overflow: ellipsis;
+}
+html:root .siteWrapper .mapWsSearch input::placeholder { color: var(--ui-ink-3); opacity: 1; }
+html:root .siteWrapper .mapWsSearch button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ui-s3);
+  color: var(--ui-ink);
+  cursor: pointer;
+}
+html:root .siteWrapper .mapWsChips { display: flex; gap: 8px; min-width: 0; }
+html:root .siteWrapper .mapWsChips button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-frost);
+  color: var(--ui-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 6px 16px rgb(0 0 0 / .3);
+}
+html:root .siteWrapper .mapWsChips button svg { color: var(--chip-color, currentColor); }
+html:root .siteWrapper .mapWsChips button[aria-pressed="true"] {
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  box-shadow: 0 6px 20px rgb(250 89 7 / .45);
+}
+html:root .siteWrapper .mapWsChips button[aria-pressed="true"] svg { color: currentColor; }
+html:root .siteWrapper :is(.mapWsSearch button, .mapWsChips button, .mapWsSheet button):focus-visible { outline: 2px solid var(--ui-brand); outline-offset: 2px; }
+
+html:root .siteWrapper .mapWsSheet { display: flex; flex-direction: column; min-height: 0; color: var(--ui-ink); }
+html:root .siteWrapper .mapWsHandle {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 64px;
+  height: 22px;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+html:root .siteWrapper .mapWsHandle::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  width: 40px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--ui-s3);
+}
+html:root .siteWrapper .mapWsSheetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 16px 12px 20px;
+}
+html:root .siteWrapper .mapWsSheetTitle { display: grid; gap: 2px; min-width: 0; }
+html:root .siteWrapper .mapWsSheetTitle h2 { margin: 0; color: var(--ui-ink); font-size: 17px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
+html:root .siteWrapper .mapWsSheetTitle span { overflow: hidden; color: var(--ui-ink-3); font-size: 13px; line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; }
+html:root .siteWrapper .mapWsSheetActions { display: flex; flex: none; gap: 8px; }
+html:root .siteWrapper .mapWsSheetActions button,
+html:root .siteWrapper .mapWsMore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-s2);
+  color: var(--ui-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+html:root .siteWrapper :is(.mapWsSheetActions button, .mapWsMore):hover { background: var(--ui-s3); }
+html:root .siteWrapper .mapWsList ul { margin: 0; padding: 0; list-style: none; }
+html:root .siteWrapper .mapWsItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--ui-s2);
+  color: var(--ui-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+html:root .siteWrapper .mapWsItem:hover { background: var(--ui-s3); }
+html:root .siteWrapper .mapWsItemSelected { box-shadow: inset 0 0 0 2px var(--ui-brand), 0 0 18px rgb(250 89 7 / .25); }
+html:root .siteWrapper .mapWsItemIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--item-color) 20%, var(--ui-s3));
+  color: var(--item-color);
+}
+html:root .siteWrapper .mapWsItemText { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+html:root .siteWrapper .mapWsItemMeta { display: flex; gap: 6px; overflow: hidden; color: var(--ui-ink-3); font-size: 12px; font-weight: 700; white-space: nowrap; }
+html:root .siteWrapper .mapWsItemCategory { overflow: hidden; color: color-mix(in srgb, var(--item-color) 70%, #fff); text-overflow: ellipsis; }
+html:root .siteWrapper .mapWsItemMeta time { flex: none; color: var(--ui-brand-text); }
+html:root .siteWrapper .mapWsItemText strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ui-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+html:root .siteWrapper .mapWsItemPlace { overflow: hidden; color: var(--ui-ink-2); font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
+html:root .siteWrapper .mapWsAreaEmpty { margin: 0 20px 10px; color: var(--ui-ink-2); font-size: 14px; line-height: 1.5; }
+html:root .siteWrapper .mapWsMore { display: flex; margin: 12px auto 4px; height: 42px; padding: 0 18px; }
+
+@media (max-width: 760px) {
+  html:root .siteWrapper .mapWorkspace .mapWsCanvas { position: absolute; inset: 0; }
+  html:root .siteWrapper .mapWorkspace .mapWsTop {
+    position: absolute;
+    z-index: 5;
+    top: 12px;
+    right: 12px;
+    left: 12px;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsChips {
+    overflow-x: auto;
+    margin-inline: -12px;
+    padding: 0 12px 8px;
+    scrollbar-width: none;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsChips::-webkit-scrollbar { display: none; }
+  /* Map controls start below the floating search and filters. */
+  html:root .siteWrapper .mapWorkspace .maplibregl-ctrl-top-right { top: 118px; }
+  html:root .siteWrapper .mapWorkspace .mapSpiderControls { top: 120px; right: auto; left: 12px; transform: none; }
+  html:root .siteWrapper .mapWorkspace .maplibregl-ctrl-bottom-right {
+    top: 256px;
+    right: 4px;
+    bottom: auto;
+    left: auto;
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapLocate {
+    top: 204px;
+    right: 14px;
+    bottom: auto;
+    left: auto;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-frost);
+    box-shadow: 0 8px 20px rgb(0 0 0 / .4);
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsSheet {
+    position: absolute;
+    z-index: 6;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    max-height: 74%;
+    padding-bottom: calc(var(--mobile-switcher-clearance, 84px) + 10px);
+    border-radius: 28px 28px 0 0;
+    background: var(--ui-s1);
+    box-shadow: 0 -12px 32px rgb(0 0 0 / .4);
+  }
+  html:root .siteWrapper .mapWorkspace:has(.mobileMapPreview) .mapWsSheet { display: none; }
+  html:root .siteWrapper .mapWorkspace .mapWsList {
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsList::-webkit-scrollbar { display: none; }
+  html:root .siteWrapper .mapWorkspace .mapWsList ul { display: flex; gap: 10px; width: max-content; padding: 0 16px; }
+  html:root .siteWrapper .mapWorkspace .mapWsList li { width: min(300px, calc(100vw - 72px)); scroll-snap-align: start; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheet:not(.mapWsSheetExpanded) .mapWsMore { display: none; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded { height: 74%; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsList {
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: none;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsList ul { flex-direction: column; gap: 4px; width: auto; padding: 0 10px; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsList li { width: auto; min-width: 0; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsItem { background: transparent; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsItem:hover { background: var(--ui-s2); }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsItemSelected { background: var(--ui-s2); }
+}
+
+@media (min-width: 761px) {
+  html:root .siteWrapper .homePage .mobileMapView.mapWorkspace.mobileMapViewActive {
+    position: fixed;
+    z-index: 900;
+    inset: 68px 0 0;
+    display: grid;
+    grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0 20px;
+    padding: 8px 16px 16px max(16px, calc((100vw - 1312px) / 2 + 32px));
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsTop { grid-column: 1; grid-row: 1; gap: 14px; padding-bottom: 18px; }
+  html:root .siteWrapper .mapWorkspace .mapWsSearch { height: 56px; border-radius: 18px; background: var(--ui-s1); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  html:root .siteWrapper .mapWorkspace .mapWsSearch:focus-within { box-shadow: 0 0 0 2px var(--ui-brand); }
+  html:root .siteWrapper .mapWorkspace .mapWsChips { flex-wrap: wrap; }
+  html:root .siteWrapper .mapWorkspace .mapWsChips button:not([aria-pressed="true"]) { background: var(--ui-s2); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  html:root .siteWrapper .mapWorkspace .mapWsChips button:not([aria-pressed="true"]):hover { background: var(--ui-s3); }
+  html:root .siteWrapper .mapWorkspace .mapWsSheet { grid-column: 1; grid-row: 2; }
+  html:root .siteWrapper .mapWorkspace :is(.mapWsHandle, .mapWsToggle) { display: none; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetHeader { padding: 0 2px 12px; }
+  html:root .siteWrapper .mapWorkspace .mapWsList {
+    flex: 1;
+    min-height: 0;
+    margin-right: -10px;
+    padding: 2px 10px 16px 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--ui-s3) transparent;
+    scrollbar-width: thin;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsList ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  html:root .siteWrapper .mapWorkspace .mapWsItem { background: transparent; }
+  html:root .siteWrapper .mapWorkspace .mapWsItem:hover,
+  html:root .siteWrapper .mapWorkspace .mapWsItemSelected { background: var(--ui-s1); }
+  html:root .siteWrapper .mapWorkspace .mapWsItemIcon { width: 72px; height: 72px; }
+  html:root .siteWrapper .mapWorkspace .mapWsCanvas {
+    position: relative;
+    grid-column: 2;
+    grid-row: 1 / 3;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 28px;
+    background: #061722;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsCanvas > :is(.mapLibreCanvas, .mapLoading) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  html:root .siteWrapper .mapWorkspace .maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 16px 16px 0 0; }
+  html:root .siteWrapper .mapWorkspace .maplibregl-ctrl-group { overflow: hidden; border-radius: 12px; box-shadow: 0 8px 20px rgb(0 0 0 / .4); }
+  html:root .siteWrapper .mapWorkspace .mobileMapLocate {
+    position: absolute;
+    z-index: 4;
+    top: 104px;
+    right: 16px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-frost);
+    color: var(--ui-ink);
+    box-shadow: 0 8px 20px rgb(0 0 0 / .4);
+    cursor: pointer;
+  }
+  /* The selected event: a floating card in the corner of the map. */
+  html:root .siteWrapper .mapWorkspace .mobileMapPreview {
+    position: absolute;
+    z-index: 5;
+    bottom: 20px;
+    left: 20px;
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 0 14px;
+    width: min(460px, calc(100% - 40px));
+    padding: 12px;
+    border-radius: 22px;
+    background: var(--ui-s1);
+    color: var(--ui-ink);
+    box-shadow: 0 20px 50px rgb(0 0 0 / .55);
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreview > .eventVisual { position: relative; min-height: 132px; height: 100%; overflow: hidden; border-radius: 16px; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreview :is(.eventVisualImage, .eventVisualBackdrop) { object-fit: cover; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewBody { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-right: 30px; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewBadges { display: flex; flex-wrap: wrap; gap: 6px; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewCategory {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--ui-s3);
+    color: var(--ui-ink);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreview h2 {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--ui-ink);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewMeta { display: grid; gap: 4px; color: var(--ui-ink-2); font-size: 13px; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewMeta span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewMeta svg { flex: none; color: var(--ui-ink-3); }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewFooter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewFooter strong { color: var(--ui-ink); font-size: 14px; white-space: nowrap; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewFooter a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 36px;
+    padding: 0 10px 0 14px;
+    border-radius: 999px;
+    background: var(--ui-brand);
+    color: var(--ui-on-brand);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgb(250 89 7 / .35);
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewClose {
+    position: absolute;
+    z-index: 3;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-s2);
+    cursor: pointer;
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewClose > span { position: relative; width: 14px; height: 14px; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewClose > span::before,
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewClose > span::after {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: 0;
+    width: 14px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--ui-ink-2);
+    transform: rotate(45deg);
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewClose > span::after { transform: rotate(-45deg); }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewSave {
+    position: absolute;
+    z-index: 3;
+    top: 50px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-s2);
+    color: var(--ui-ink);
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewLoading { grid-template-columns: minmax(0, 1fr); }
+  html:root .siteWrapper .mapWorkspace .mobileMapEmpty {
+    position: absolute;
+    z-index: 4;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    width: min(340px, calc(100% - 40px));
+    padding: 24px;
+    border-radius: 22px;
+    background: var(--ui-s1);
+    color: var(--ui-ink);
+    text-align: center;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 20px 50px rgb(0 0 0 / .5);
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapEmpty p { margin: 0; color: var(--ui-ink-2); }
+  html:root .siteWrapper .mapWorkspace .mobileMapEmpty button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-s2);
+    color: var(--ui-ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
+/* Phones: the map preview opens the event from a link now. */
+@media (max-width: 760px) {
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewFooter a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 9px 0 12px;
+    border: 1.5px solid var(--brand);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--brand-dark);
+    font-size: .78rem;
+    font-weight: 600;
+    box-shadow: inset 0 0 10px #ff76000d, 0 0 10px #ff6b001d;
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewFooter a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+}
+
+/* ==========================================================================
+   Event page rhythm: facts are spaced rows (icon tile, label above value),
+   buttons are a normal size and the map buttons share one row.
+   ========================================================================== */
+html:root .siteWrapper .edShell .edHeroMeta { display: flex; flex-wrap: wrap; gap: 8px; }
+html:root .siteWrapper .edShell .edMetaChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+html:root .siteWrapper .edShell .edInfoBar { display: flex; flex-direction: column; gap: 16px; }
+html:root .siteWrapper .edShell .edInfoItem { display: flex; align-items: center; gap: 14px; min-height: 0; padding: 0; }
+html:root .siteWrapper .edShell .edInfoItem.edOtherDates { align-items: flex-start; }
+html:root .siteWrapper .edShell .edInfoIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+}
+html:root .siteWrapper .edShell .edInfoText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: 0;
+  text-align: left;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+html:root .siteWrapper .edShell .edInfoLabel {
+  color: var(--ui-ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+html:root .siteWrapper .edShell .edInfoText strong { color: var(--ui-ink); font-size: 15px; font-weight: 700; line-height: 1.4; }
+html:root .siteWrapper .edShell .edHeroCta { display: flex; flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 10px; }
+html:root .siteWrapper .edShell .edHeroCta .edTicketBtn {
+  flex: 1 1 220px;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 18px;
+  border-radius: 16px;
+  font-size: 15px;
+}
+html:root .siteWrapper .edShell .edHeroCta .edShareBtn {
+  flex: 0 0 auto;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 18px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 700;
+}
+html:root .siteWrapper .edShell .edHeroCta > :not(.edTicketBtn):not(.edShareBtn) { flex-basis: 100%; }
+html:root .siteWrapper .edShell .edMapActions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+html:root .siteWrapper .edShell .edMapActions .edGoogleMapsLink {
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+html:root .siteWrapper .edShell .edMapAddress { margin-top: 12px; color: var(--ui-ink-2); font-size: 14px; line-height: 1.5; }
+html:root .siteWrapper .edShell :is(.edDescSection, .edMapSection, .edOrgSection, .edSourcesSection) > h2 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+html:root .siteWrapper .edShell .edOrgRow { align-items: center; gap: 12px; }
+html:root .siteWrapper .edShell .edOrgAvatar { flex: none; width: 46px; height: 46px; border-radius: 15px; }
+html:root .siteWrapper .edShell .edSourceItem { gap: 12px; min-height: 60px; padding: 8px 12px 8px 8px; border-radius: 16px; }
+html:root .siteWrapper .edShell .edSourceIcon { width: 44px; height: 44px; border-radius: 14px; }
+html:root .siteWrapper .edShell .edMoreLinkCard { gap: 12px; min-height: 56px; padding: 8px 14px 8px 8px; border-radius: 16px; font-size: 14px; }
+html:root .siteWrapper .edShell .edMoreLinkIcon { width: 40px; height: 40px; border-radius: 13px; }
+@media (max-width: 760px) {
+  html:root .siteWrapper .edShell .edHero { gap: 16px; }
+  html:root .siteWrapper .edShell .edHeroInfo { gap: 12px; }
+  html:root .siteWrapper .edShell .edContentGrid { gap: 28px; margin-top: 12px; }
+  html:root .siteWrapper .edShell .edInfoBar { gap: 18px; padding-block: 8px; }
+  html:root .siteWrapper .edShell .edHeroCta .edShareBtn { flex: 1 1 100%; min-height: 46px; }
+}
+@media (min-width: 761px) {
+  html:root .siteWrapper .edShell .edInfoBar { gap: 14px; }
+  html:root .siteWrapper .edShell .edInfoIcon { width: 42px; height: 42px; border-radius: 14px; }
+  html:root .siteWrapper .edShell .edInfoText strong { font-size: 14px; }
+  html:root .siteWrapper .edShell .edHeroCta .edTicketBtn { flex: 0 1 auto; min-height: 48px; }
+  html:root .siteWrapper .edShell .edHeroCta .edShareBtn { min-height: 48px; }
+}
+@media (max-width: 760px) {
+  html:root .siteWrapper .mapWorkspace .mapWsSort { width: 38px; padding: 0; }
+  html:root .siteWrapper .mapWorkspace .mapWsSort span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 761px) {
+  html:root .siteWrapper .mapWorkspace .mapSpiderControls { top: 16px; right: auto; left: 16px; }
 }

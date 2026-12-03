@@ -32,6 +32,16 @@ type MapLibreMapProps = {
   bottomInset?: number;
   /** "dot" draws compact round markers without count badges (sidebar preview). */
   markerVariant?: MarkerVariant;
+  /** Called after every pan or zoom with the visible area, so a list can follow the map. */
+  onViewportChange?: (viewport: MapViewport) => void;
+};
+
+export type MapViewport = {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+  center: { longitude: number; latitude: number };
 };
 
 type MarkerVariant = "pin" | "dot";
@@ -219,7 +229,8 @@ export default function MapLibreMap({
   controlsOnRight = false,
   bottomInset = 0,
   isVisible = true,
-  markerVariant = "pin"
+  markerVariant = "pin",
+  onViewportChange
 }: MapLibreMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -227,6 +238,7 @@ export default function MapLibreMap({
   const spiderRef = useRef<MapSpider | null>(null);
   const clusterRadiusRef = useRef<number | undefined>(undefined);
   const onSelectEventRef = useRef(onSelectEvent);
+  const onViewportChangeRef = useRef(onViewportChange);
   const showEventPopupRef = useRef(showEventPopup);
   const selectedEventIdRef = useRef(selectedEventId);
   // Without a location the map opens on the whole country, already above any bottom sheet.
@@ -253,6 +265,10 @@ export default function MapLibreMap({
   }, [showEventPopup]);
 
   useEffect(() => {
+    onViewportChangeRef.current = onViewportChange;
+  }, [onViewportChange]);
+
+  useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
     const map = new maplibregl.Map({
@@ -267,6 +283,27 @@ export default function MapLibreMap({
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
     if (fullscreenControl) map.addControl(new maplibregl.FullscreenControl(), "top-right");
     mapRef.current = map;
+
+    const reportViewport = () => {
+      const report = onViewportChangeRef.current;
+      if (!report) return;
+      // Only the part of the map not covered by a bottom sheet counts as "this area".
+      const canvas = map.getCanvas();
+      const coveredBottom = map.getPadding().bottom ?? 0;
+      const northWest = map.unproject([0, 0]);
+      const southEast = map.unproject([canvas.clientWidth, Math.max(1, canvas.clientHeight - coveredBottom)]);
+      const center = map.getCenter();
+      report({
+        west: northWest.lng,
+        south: southEast.lat,
+        east: southEast.lng,
+        north: northWest.lat,
+        center: { longitude: center.lng, latitude: center.lat }
+      });
+    };
+    map.on("load", reportViewport);
+    map.on("moveend", reportViewport);
+    map.on("resize", reportViewport);
 
     let styleReady = false;
     const fallbackTimer = discoveryTheme ? window.setTimeout(() => {

@@ -396,7 +396,9 @@ export default function HomePage({
   }, [openedEventId]);
 
   useEffect(() => {
-    if (viewMode === "list" || !window.matchMedia("(max-width: 760px)").matches) return;
+    if (viewMode === "list") return;
+    // Phones lock the page under the map and event views; wide screens lock it under the map page.
+    if (viewMode === "event" && !window.matchMedia("(max-width: 760px)").matches) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -405,6 +407,11 @@ export default function HomePage({
       document.body.style.overflow = previousOverflow;
       document.body.classList.remove("mobileMapActive");
     };
+  }, [viewMode]);
+
+  // The header highlights Mapa while the map page is open.
+  useEffect(() => {
+    window.dispatchEvent(new Event("eventmap:view-change"));
   }, [viewMode]);
 
   // Handlers
@@ -913,8 +920,26 @@ export default function HomePage({
       setFocusedMapEventId(eventId);
     }
     if (!window.matchMedia("(max-width: 760px)").matches) {
-      setSidebarMapRequested(true);
-      document.getElementById("desktop-map")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      // Wide screens open the map page: the full map with the list of events in view beside it.
+      setHasOpenedMap(true);
+      if (viewMode === "map") return;
+      if (!fromHash) {
+        const workspaceUrl = currentSearchUrl();
+        window.history.pushState(
+          {
+            ...window.history.state,
+            eventMapWorkspace: {
+              view: "map",
+              workspaceUrl,
+              destination: listDestination,
+              scroll: { ...listScrollPositionRef.current }
+            } satisfies MobileWorkspaceHistory
+          },
+          "",
+          `${workspaceUrl}#mapa`
+        );
+      }
+      setViewMode("map");
       return;
     }
     if (viewMode === "map") return;
@@ -922,7 +947,7 @@ export default function HomePage({
     if (!fromHash) pushWorkspaceHistory("map", listDestination);
     setHasOpenedMap(true);
     setViewMode("map");
-  }, [listDestination, pushWorkspaceHistory, rememberMobileScroll, selectMapEvent, viewMode]);
+  }, [currentSearchUrl, listDestination, pushWorkspaceHistory, rememberMobileScroll, selectMapEvent, viewMode]);
 
   const showMobileList = useCallback((destination = listDestination, fromStart = false) => {
     if (viewMode !== "list" || destination !== listDestination) {
@@ -931,7 +956,8 @@ export default function HomePage({
       pushWorkspaceHistory("list", destination);
       setListDestination(destination);
       setViewMode("list");
-      restoreMobileScroll(destination);
+      // Wide screens keep the page where it was under the map page.
+      if (window.matchMedia("(max-width: 760px)").matches) restoreMobileScroll(destination);
     } else if (fromStart) {
       listScrollPositionRef.current[destination] = 0;
       restoreMobileScroll(destination);
@@ -943,12 +969,11 @@ export default function HomePage({
       const mapHash = parseMapHash(window.location.hash);
       if (!mapHash) return;
       // "#mapa=<id>" comes from an event page's "Pokaż na naszej mapie" and focuses that pin.
-      if (mapHash.eventId || window.matchMedia("(max-width: 760px)").matches) showMobileMap(mapHash.eventId, true);
-      else document.getElementById("desktop-map")?.scrollIntoView({ block: "start" });
+      showMobileMap(mapHash.eventId, true);
     }
     function openMap() { showMobileMap(); }
     function openDiscover() {
-      if (window.matchMedia("(max-width: 760px)").matches) showMobileList("discover");
+      if (window.matchMedia("(max-width: 760px)").matches || viewMode === "map") showMobileList("discover");
       else window.scrollTo({ top: 0, behavior: "smooth" });
     }
     navigateToMap();
@@ -960,7 +985,11 @@ export default function HomePage({
       window.removeEventListener("eventmap:show-map", openMap);
       window.removeEventListener("eventmap:show-discover", openDiscover);
     };
-  }, [showMobileList, showMobileMap]);
+  }, [showMobileList, showMobileMap, viewMode]);
+
+  function openMapPage() {
+    showMobileMap();
+  }
 
   // The results live on Odkryj (Lista was merged into it), so "Zobacz listę" scrolls there.
   function showResults() {
@@ -1039,9 +1068,10 @@ export default function HomePage({
 
   useEffect(() => {
     const mobile = window.matchMedia("(max-width: 760px)");
+    // The in-place event view exists only on phones; the map page works on both.
     const showDesktopList = () => {
       if (mobile.matches) return;
-      setViewMode("list");
+      setViewMode((view) => view === "event" ? "list" : view);
       setOpenedEventId(null);
     };
     mobile.addEventListener("change", showDesktopList);
@@ -1580,6 +1610,7 @@ export default function HomePage({
             .sort((first, second) => Date.parse(first.startDate) - Date.parse(second.startDate))
             .slice(0, isListingPage ? 5 : 3)}
           onRequestMap={requestSidebarMap}
+          onOpenMap={openMapPage}
           selectedEventId={selectedEventId ?? undefined}
           focusedEventId={focusedMapEventId}
           onSelectEvent={selectMapEvent}
@@ -1620,6 +1651,13 @@ export default function HomePage({
           onClearSelection={clearMapSelection}
           onShowList={showMobileList}
           onOpenEvent={openMobileEvent}
+          dateFilter={dateFilter}
+          onDateFilterChange={setDateFilter}
+          priceMode={priceMode}
+          onPriceModeChange={setPriceMode}
+          category={category}
+          categories={categoryOptions}
+          onCategoryChange={setCategory}
         />
       ) : null}
 

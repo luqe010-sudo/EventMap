@@ -152,13 +152,16 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
   }, []);
 
   useEffect(() => {
-    const syncMap = () => setMapActive(window.location.hash === "#mapa");
+    const syncMap = () => setMapActive(/^#mapa(=|$)/.test(window.location.hash));
     syncMap();
     window.addEventListener("hashchange", syncMap);
     window.addEventListener("popstate", syncMap);
+    // The workspace opens and closes the map page without a hash change of its own.
+    window.addEventListener("eventmap:view-change", syncMap);
     return () => {
       window.removeEventListener("hashchange", syncMap);
       window.removeEventListener("popstate", syncMap);
+      window.removeEventListener("eventmap:view-change", syncMap);
     };
   }, [pathname]);
 
