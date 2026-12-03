@@ -10,7 +10,8 @@
 // - AI-read sources (ai_html): never.
 // Only parser defects count as failures (≤5% tolerated); past, closed or cancelled events do not.
 // Each event still needs its own score ≥ threshold to go live; a source the owner switched off
-// is never switched back on.
+// is never switched back on. Tier A events (tiers.ts) go live at the same threshold without waiting
+// for their source's autopublish.
 
 import type { Db } from "./db.ts";
 import { ownerPolicies } from "./owner-policy.ts";
@@ -88,9 +89,13 @@ export function ownerDisabledAutopublish(db: Db, sourceId: number): boolean {
  * Whether one event may go live without moderation: the source rule (source autopublish + threshold)
  * or, in kickstart mode, the event's own score at the stricter event-level threshold.
  */
-export function eventGoesLive(db: Db, config: { autoPublishMinScore: number; eventAutopublishMinScore: number },
-  source: { id: number; autopublish: number }, facts: { method: string; evidence?: { confirmedByDetail?: boolean; reader?: string } }, score: number): boolean {
+export function eventGoesLive(db: Db, config: { autoPublishMinScore: number; eventAutopublishMinScore: number; tiers?: { enabled: boolean; aAutopublish: boolean } },
+  source: { id: number; autopublish: number }, facts: { method: string; evidence?: { confirmedByDetail?: boolean; reader?: string } }, score: number,
+  tier: string | null = null): boolean {
   if (!eventMayAutopublish(db, facts)) return false;
   if (source.autopublish === 1 && score >= config.autoPublishMinScore) return true;
+  // Tier A (owner 2026-12-03, tiers.ts): high-potential events go live straight after verification, at the
+  // source autopublish threshold, even before their source earned autopublish. Never against an owner switch-off.
+  if (tier === "A" && config.tiers?.enabled && config.tiers.aAutopublish && score >= config.autoPublishMinScore && !ownerDisabledAutopublish(db, source.id)) return true;
   return config.eventAutopublishMinScore > 0 && score >= config.eventAutopublishMinScore && !ownerDisabledAutopublish(db, source.id);
 }

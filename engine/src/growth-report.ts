@@ -38,10 +38,16 @@ export function growthPayload(db: Db, config: EngineConfig, now: Date = new Date
   const integrationBacklog = (db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE type = 'integration.activate' AND status IN ('queued','running')").get() as { n: number }).n;
   const l5Waiting = (db.prepare("SELECT COUNT(*) AS n FROM sources WHERE status = 'no_integration' AND legal_rule = 'L5_organizer_own_channel'").get() as { n: number }).n;
   const policies = ownerPolicies(db);
+  // Publication tiers of upcoming events (tiers.ts): what is published, what waits for data.
+  const tierRows = db.prepare(`SELECT COALESCE(tier, '?') AS tier, SUM(status = 'published') AS published, SUM(status IN ('pending_review','ready')) AS waiting,
+      SUM(status = 'tier_hold') AS held FROM candidates WHERE COALESCE(json_extract(facts, '$.endAt'), json_extract(facts, '$.startAt')) > ? GROUP BY COALESCE(tier, '?')`)
+    .all(iso) as Array<{ tier: string; published: number | null; waiting: number | null; held: number | null }>;
+  const tiers = { settings: config.tiers, upcoming: Object.fromEntries(tierRows.map(row => [row.tier, { published: row.published ?? 0, waiting: row.waiting ?? 0, held: row.held ?? 0 }])) };
   const bottlenecks = [
     { key: "integration_backlog", label: "Źródła czekające na integrację", count: integrationBacklog },
     { key: "awaiting_confirmation", label: "Wydarzenia z HTML czekające na potwierdzenie na stronie szczegółów", count: candidates.awaiting_confirmation ?? 0 },
     { key: "pending_review", label: "Wydarzenia w moderacji", count: candidates.pending_review ?? 0 },
+    { key: "tier_hold", label: "Wydarzenia poziomu C czekające na uzupełnienie danych (data niepotwierdzona albo mało informacji)", count: candidates.tier_hold ?? 0 },
     { key: "needs_city", label: "Wydarzenia bez rozpoznanego miasta", count: candidates.needs_city ?? 0 },
     { key: "needs_geo", label: "Wydarzenia czekające na pinezkę (stary stan, przetwarzane ponownie)", count: candidates.needs_geo ?? 0 },
     ...(policies.html_l5 ? [] : [{ key: "l5_html_policy", label: "Źródła L5 bez kanału strukturalnego — odczyt HTML czeka na decyzję właściciela", count: l5Waiting }])
@@ -103,6 +109,7 @@ export function growthPayload(db: Db, config: EngineConfig, now: Date = new Date
     rankings: { topSources, topEvents, categories, cities, waitingSources, adapters },
     daily,
     weights: { current: eventWeights(db), defaults: DEFAULT_EVENT_WEIGHTS, explorationShare: EXPLORATION_SHARE },
-    policies
+    policies,
+    tiers
   };
 }

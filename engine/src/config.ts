@@ -31,6 +31,23 @@ export type EngineConfig = {
   reprocessBatch: number;
   /** Max new events written to Supabase per Warsaw day (Etap 6 raises this step by step). */
   publishDailyCap: number;
+  /**
+   * Owner request 2026-12-03: a NEW event is published only if it ends at least this many days from
+   * now (Google needs time to index its page), unless a city listing it appears on is already in
+   * Google (Search Console impressions). 0 = off. Updates of published events are never held back.
+   * Default 2 measured on GSC 2026-12-03: events ending < 2 days after publication got an impression
+   * in 6–15% of cases (≈0.05 clicks each); from 2 days on ≈45–50% and ≈0.3 clicks each.
+   */
+  publishMinLeadDays: number;
+  /**
+   * Publication tiers (owner 2026-12-03, engine/src/tiers.ts): A high potential goes first and live straight
+   * after verification, B local is published as before, C (no confirmed date, little information) is held.
+   */
+  tiers: { enabled: boolean; aMinOpportunity: number; cMinCompleteness: number; aAutopublish: boolean };
+  /** Service-account JSON key for Search Console (read-only), mounted only into the publisher; null = no GSC data. */
+  gscCredentialsFile: string | null;
+  /** Search Console property, e.g. "sc-domain:mapaimprez.pl". */
+  gscSite: string;
   /** Hard ceilings no API call can exceed. Budgets stored in the DB are clamped to these. */
   budgetCeilingDailyPln: number;
   budgetCeilingMonthlyPln: number;
@@ -177,6 +194,15 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     eventAutopublishMinScore: num(env.ENGINE_EVENT_AUTOPUBLISH_MIN_SCORE, 0, 0, 1),
     reprocessBatch: num(env.ENGINE_REPROCESS_BATCH, 60, 1, 400),
     publishDailyCap: num(env.ENGINE_PUBLISH_DAILY_CAP, 100, 0, 20000),
+    publishMinLeadDays: num(env.ENGINE_PUBLISH_MIN_LEAD_DAYS, 2, 0, 60),
+    tiers: {
+      enabled: oneOf(env.ENGINE_PUBLISH_TIERS, ["on", "off"] as const, "on", "ENGINE_PUBLISH_TIERS") === "on",
+      aMinOpportunity: num(env.ENGINE_TIER_A_MIN_OPPORTUNITY, 70, 0, 100),
+      cMinCompleteness: num(env.ENGINE_TIER_C_MIN_COMPLETENESS, 0.4, 0, 1),
+      aAutopublish: oneOf(env.ENGINE_TIER_A_AUTOPUBLISH, ["on", "off"] as const, "on", "ENGINE_TIER_A_AUTOPUBLISH") === "on"
+    },
+    gscCredentialsFile: env.ENGINE_GSC_CREDENTIALS_FILE?.trim() || null,
+    gscSite: env.ENGINE_GSC_SITE?.trim() || "sc-domain:mapaimprez.pl",
     budgetCeilingDailyPln: ceilingDaily,
     budgetCeilingMonthlyPln: ceilingMonthly,
     defaultBudgetDailyPln: num(env.ENGINE_BUDGET_DAILY_PLN, 0, 0, ceilingDaily),
@@ -237,6 +263,9 @@ export function describeConfig(config: EngineConfig): Record<string, unknown> {
     geocoder: config.nominatimUrl ? new URL(config.nominatimUrl).host : null,
     budgetCeilingMonthlyPln: config.budgetCeilingMonthlyPln,
     ai: config.aiProvider,
-    vpnRequired: Boolean(config.requireVpnInterface)
+    vpnRequired: Boolean(config.requireVpnInterface),
+    publishMinLeadDays: config.publishMinLeadDays,
+    tiers: config.tiers,
+    searchConsole: Boolean(config.gscCredentialsFile)
   };
 }

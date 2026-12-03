@@ -73,6 +73,8 @@ Panel → Rejestr źródeł → „Wycofaj rekordy”. Wszystkie wydarzenia źr�
 
 W `env/common.env`: `ENGINE_PUBLISH_MODE` (`off` → `dry_run` → `pending_review` → `publish`), `ENGINE_PUBLISH_DAILY_CAP`, `ENGINE_AUTOPUBLISH_MIN_SCORE`; potem `update.sh` lub `up -d`. Autopublikację włączasz per źródło w panelu. Każda zmiana trybu na `publish` wymaga decyzji właściciela (ROADMAP, etap 5).
 
+**Wyprzedzenie pod indeksację Google:** `ENGINE_PUBLISH_MIN_LEAD_DAYS` (domyślnie 2 — pomiar GSC z 2026-12-03, zob. STATE; 0 = wyłączone) — nowe wydarzenie kończące się wcześniej czeka jako `short_lead`. Wyjątek dla stron miasta (także `/miasto/dzis|jutro|weekend|nastepny-weekend|w-okolicy`) / kategorii w mieście z wyświetleniami w Search Console wymaga klucza konta serwisowego (tylko odczyt): zapisz go jako `engine/deploy/secrets/gsc-key.json` (chmod 600), odkomentuj wolumin w usłudze `publisher` w `docker-compose.yml`, dopisz `ENGINE_GSC_CREDENTIALS_FILE=/run/secrets/gsc-key.json` do `secrets/publisher.env` (lokalnie: pełna ścieżka do klucza poza repozytorium w `local-pilot.env`), restart. Sprawdzenie: wynik zadania `publish.sync_indexed_pages` (`pages: N`).
+
 ## 10. Moduł AI (darmowe modele OpenCode; Ollama i Codex opcjonalnie)
 
 - Dostawca: `ENGINE_AI_PROVIDER` w env silnika i restart. Od 2026-12-01 na lokalnym pilocie `opencode` (darmowe modele OpenCode, tylko przez VPN); `ollama` = lokalny model na karcie graficznej (nic nie wychodzi z komputera). `codex` zostaje możliwy (jedyny, który robi naprawy parserów), `openai` = dowolne API zgodne z OpenAI (darmowe plany w chmurze — tylko za zgodą właściciela, bo mogą trenować na danych). Zadania włącza się osobno w `/admin/engine` → „Zgody i limity AI”.

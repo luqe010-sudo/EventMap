@@ -44,6 +44,13 @@ services:
       - ./secrets/publisher.env   # EVENTMAP_SUPABASE_SERVICE_ROLE_KEY — never in common.env
     environment:
       ENGINE_ROLE: publisher
+    # Optional, read-only Search Console key for the publication lead-time rule (lead-time.ts).
+    # To enable: put the key in ./secrets/gsc-key.json, uncomment the volumes below and add
+    # ENGINE_GSC_CREDENTIALS_FILE=/run/secrets/gsc-key.json to ./secrets/publisher.env.
+    # volumes:
+    #   - engine-data:/data
+    #   - engine-backups:/backups
+    #   - ./secrets/gsc-key.json:/run/secrets/gsc-key.json:ro
     mem_limit: 384m
     cpus: 0.5
 

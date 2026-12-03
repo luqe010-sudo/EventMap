@@ -314,6 +314,15 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE candidates ADD COLUMN image TEXT;
   ALTER TABLE candidates ADD COLUMN enriched_at TEXT;
+  `,
+  // v6 — publication lead time (owner 2026-12-03): why a new event was held back (status short_lead).
+  `
+  ALTER TABLE candidates ADD COLUMN lead_note TEXT;
+  `,
+  // v7 — publication tiers (owner 2026-12-03, tiers.ts): A/B/C and why (C events wait in status tier_hold).
+  `
+  ALTER TABLE candidates ADD COLUMN tier TEXT;
+  ALTER TABLE candidates ADD COLUMN tier_note TEXT;
   `
 ];
 

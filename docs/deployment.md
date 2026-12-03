@@ -44,6 +44,7 @@ Profil lokalnego pilota engine/deploy/env/local-pilot.env ma ENGINE_PUBLISH_MODE
 - Crawlee w silniku (2026-11-30): nowe zależności produkcyjne `@crawlee/basic`, `@crawlee/utils`, `@crawlee/memory-storage` (3.18.2, przypięte) — obraz silnika instaluje je przez `npm ci --omit=dev`; frontend ich nie importuje. Opcjonalne zmienne silnika `ENGINE_EXPLORE_BATCH_SIZE`, `ENGINE_EXPLORE_CONCURRENCY`, `ENGINE_EXPLORE_MAX_REQUESTS_PER_SITE`. Szczegóły: [event-engine/architecture.md](event-engine/architecture.md).
 - Sloty silnika (2026-11-30): opcjonalna zmienna `ENGINE_AGENT_CAPS` (np. `integration=16`) podnosi limit wybranego agenta ponad 1/3 `ENGINE_WORKER_CONCURRENCY`; 4 sloty zawsze zostają dla pozostałych agentów. Lokalny pilot: 28 slotów, integracja 16.
 - Lokalny pilotaż silnika (2026-11-28): autostart po zalogowaniu przez zadanie Windows „MapaImprez Event Engine” (`engine/deploy/windows/`), limit `ENGINE_PUBLISH_DAILY_CAP=1000`. Obsługa: [event-engine/RUNBOOK.md](event-engine/RUNBOOK.md) §11.
+- Event Engine od 2026-12-03: `ENGINE_PUBLISH_MIN_LEAD_DAYS` (domyślnie 2) wstrzymuje nowe wydarzenia, które skończą się przed indeksacją; opcjonalny `ENGINE_GSC_CREDENTIALS_FILE` (tylko kontener publisher) i `ENGINE_GSC_SITE` włączają wyjątek dla zaindeksowanych stron miast. Szczegóły: [event-engine/RUNBOOK.md](event-engine/RUNBOOK.md) §9.
 
 ## Płatne polecanie z datą końca — 2026-11-23
 

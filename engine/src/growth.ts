@@ -53,8 +53,8 @@ const CATEGORY_MONETIZATION: Record<string, number> = {
 /** Cities with over ~250k inhabitants (GUS order of magnitude), then regional capitals. Audience-size proxy. */
 const BIG_CITIES = new Set(["warszawa", "krakow", "wroclaw", "lodz", "poznan", "gdansk", "szczecin", "bydgoszcz", "lublin", "bialystok", "katowice", "gdynia"]);
 const REGIONAL_CITIES = new Set(["czestochowa", "radom", "torun", "sosnowiec", "rzeszow", "kielce", "gliwice", "olsztyn", "zabrze", "bielsko biala", "bytom", "zielona gora", "rybnik", "ruda slaska", "opole", "tychy", "gorzow wielkopolski", "elblag", "plock", "dabrowa gornicza", "walbrzych", "wloclawek", "tarnow", "chorzow", "koszalin", "kalisz", "legnica", "grudziadz", "slupsk", "jaworzno", "jastrzebie zdroj", "nowy sacz", "jelenia gora", "siedlce", "myslowice", "konin", "piotrkow trybunalski", "pila", "inowroclaw", "lubin", "ostrow wielkopolski", "suwalki", "stargard", "gniezno", "ostrowiec swietokrzyski", "siemianowice slaskie", "glogow", "pabianice", "leszno", "zamosc", "lomza", "zory", "pruszkow", "elk", "przemysl", "tomaszow mazowiecki", "chelm", "mielec", "tczew", "biala podlaska", "swidnica", "stalowa wola", "zakopane", "sopot"]);
-const BIG_VENUE = /\b(arena|stadion|hala|atlas|torwar|spodek|ergo|tauron|amfiteatr|filharmoni|opera|teatr wielki|centrum kongresow|expo|targi)\b/;
-const TOUR = /\b(trasa|tour|jubileusz|urodzinow\w* koncert|gala|premiera|festiwal|festival|edycja|mistrzostw|final|derby|sylwester)\b/;
+export const BIG_VENUE = /\b(arena|stadion|hala|atlas|torwar|spodek|ergo|tauron|amfiteatr|filharmoni|opera|teatr wielki|centrum kongresow|expo|targi)\b/;
+export const TOUR = /\b(trasa|tour|jubileusz|urodzinow\w* koncert|gala|premiera|festiwal|festival|edycja|mistrzostw|final|derby|sylwester)\b/;
 
 export function cityTier(city: string | null): number {
   const key = normalizeText(city ?? "");

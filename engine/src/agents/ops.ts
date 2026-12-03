@@ -56,6 +56,8 @@ export const supervisorAgent: AgentDefinition = {
         `- nowe wyodrębnione: ${m("events_extracted")}, zmienione: ${m("events_changed")}`,
         `- opublikowane: ${m("events_published")}, do moderacji (pending_review): ${m("events_pending_review")}, aktualizacje: ${m("events_updated")}, odwołane: ${m("events_cancelled")}`,
         `- odrzucone przez jakość: ${m("quality_failed")}, duplikaty: ${m("duplicates")}, brak miasta: ${m("needs_city")}, brak pinezki: ${m("needs_geo")}`,
+        `- wstrzymane — skończą się, zanim Google zaindeksuje stronę (< ${ctx.config.publishMinLeadDays} dni): ${m("short_lead")}`,
+        `- poziomy publikacji: A opublikowane ${m("tier_a_published")} / do moderacji ${m("tier_a_pending")}, B opublikowane ${m("tier_b_published")} / do moderacji ${m("tier_b_pending")}; C wstrzymane do uzupełnienia danych ${m("tier_hold")}, odrzucone po terminie ${m("tier_rejected")}`,
         "",
         "## Źródła",
         ...Object.entries(sources).map(([status, count]) => `- ${status}: ${count}`),
