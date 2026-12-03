@@ -1,5 +1,19 @@
 # Current Features
 
+## Mapa według „Mapa — zasady” — 2026-12-03
+
+Dotyczy wszystkich publicznych map (strona mapy `/#mapa`, mini-mapa w panelu bocznym, mapy sezonowe, mapa na stronie wydarzenia). Kod: `components/MapLibreMap.tsx`, paleta pinesek `lib/map-category-palette.ts`, lista z klastra w `components/MobileMapView.tsx`. Zastępuje opisy wyglądu map w starszych sekcjach niżej (turkusowa kartografia, łzy z białą ikoną, promień zależny od szerokości).
+
+- Klastry do zoomu 14 (`clusterMaxZoom`), od 15 same pineski. Stały promień grupowania: 56 px, a 48 px na telefonie i w wąskich mapach. Koła 40 / 48 / 56 / 64 px od 2 / 10 / 50 / 200 wydarzeń, pomarańczowe (`#FA5907`) z delikatną poświatą, ciemna liczba; od 1000 skrót „1,2 tys.”. Najechanie powiększa poświatę.
+- Klik w klaster przybliża mapę (500 ms). Gdy klastra nie da się już rozbić (poziom rozbicia powyżej 14 albo wszystkie wydarzenia w jednym miejscu), lista obok mapy (na telefonie w rozwiniętym panelu) pokazuje tylko jego wydarzenia od najwcześniejszego, z nagłówkiem „N wydarzeń w tym miejscu” i strzałką powrotu do wydarzeń z obszaru. Liczba zgadza się z liczbą na klastrze.
+- Pineski: okrągłe 34 px w kolorze kategorii z palety mapy (koncerty / festiwale fiolet, kultura turkus, rodzinne róż, targi żółty, sport niebieski, stand-up / kabaret limonka, imprezy / festyny róż, charytatywne zieleń, motoryzacja, dożynki, inne), ciemna ikona kategorii, ciemna obwódka i cień. Nieznana kategoria dostaje rozjaśniony kolor z bazy. Wcześniejsze wydarzenia są rysowane nad późniejszymi.
+- Wybrane wydarzenie: pomarańczowa pineska 48 px z krótką nóżką, rysowana nad klastrami. Mapa przesuwa się tylko wtedy, gdy pineska jest poza widokiem.
+- Kamera: mapa kadruje się raz na wybrane miejsce (cała Polska albo miejscowość). Zmiana daty, ceny czy kategorii przelicza klastry, ale nie rusza widoku.
+- Podczas ładowania stare pineski zostają, a przy liczniku kręci się mały wskaźnik. Lista „N wydarzeń w tym obszarze” odświeża się 300 ms po zatrzymaniu mapy.
+- Esc zamyka najpierw podgląd wydarzenia, potem listę z klastra, a dopiero następny wraca z mapy do listy. Klik w puste miejsce mapy zamyka podgląd. Przyciski mapy: „Przybliż”, „Oddal”, „Moja lokalizacja”.
+- Kartografia: neutralny grafit z makiet — tło `#0E141C`, województwa `#16202B` z ciemnymi granicami, drogi w odcieniach `#18212B`–`#2B394A`, woda `#0C1A27`, parki `#111E19`, szare etykiety. Bez neonowej obwódki Polski.
+- Nie zrobione z makiet (osobny etap): panel telefonu w trzech położeniach, legenda kategorii, niebieska kropka GPS, „Szukaj w tym obszarze”, wspólne podświetlanie pineski i wiersza listy z dymkiem, znaczki „trwa teraz” / „zapisane” / „promowane”, grupowanie po miejscu z licznikiem na pinesce, wiersz „bez lokalizacji”, podgląd nad pineską na desktopie. Rozsuwanie nakładających się pinesek działa teraz od zoomu 15.
+
 ## Szeroki układ desktop (≥1024 px) — 2026-12-03
 
 Według makiet 1920 px (Home-wide, Mapa-wide, Wydarzenie-wide, Lista-wide, Kreator-wide, Sezon-wide). Style w `app/wide-layout.css` (ładowany jako ostatni), menu boczne w `components/WideRail.tsx`. Poniżej 1024 px wszystko zostaje po staremu; telefon bez zmian.
