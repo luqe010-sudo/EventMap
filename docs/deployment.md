@@ -1,5 +1,12 @@
 # Deployment
 
+## Wydanie 2026-12-03 (wieczór) — aplikacyjny wygląd i strona mapy z listą
+
+- `mapaimprez.pl` wskazuje `dpl_B8PrZSfj1m5CkFt4E2cbtJH9VtNu`, zbudowane na Vercel z czystego eksportu commita `7a897b2` (gałąź `claude/clever-rhodes-ad1832`, PR #15), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_EdmzSRNyAjthJN9izMxTpFMKjBey` (produkcja z 03.12.2026, 14:07; `vercel promote dpl_EdmzSRNyAjthJN9izMxTpFMKjBey`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.
+- Zakres: warstwa stylów `app/app-ui.css` (tonalne powierzchnie zamiast obrysów, płaski desktop bez tła i ramki), pływający dolny pasek z „Zapisane”, kreator krok po kroku, strona mapy z listą „N wydarzeń w tym obszarze” (telefon: panel pod mapą, desktop: lista obok pełnej mapy, `#mapa`), uporządkowana strona wydarzenia. Szczegóły: [current-features.md](current-features.md). Bez migracji SQL, zmian w Supabase i nowych zmiennych Vercel.
+- Przed przełączeniem: typecheck, eslint bez błędów, 904 testy, lokalny `next build`, build Vercel. Przez `vercel curl` sprawdzono stronę główną, `/koncerty`, `/koncerty/warszawa`, `/warszawa/weekend`, kreator, stronę wydarzenia, API wyszukiwania, manifest, mapy witryny, `/admin` → `/login?next=%2Fadmin`, 404 dla `/bot` i obecność nowych stylów w CSS. Po przełączeniu te same adresy i przekierowanie `www` sprawdzono na domenie, a stronę mapy (`/#mapa`) w przeglądarce na 375 px.
+- Event Engine nie był zmieniany ani restartowany.
+
 ## Wydanie 2026-12-03 — prostsza wyszukiwarka i poziomy publikacji Event Engine
 
 - `mapaimprez.pl` wskazuje `dpl_B2MKmc55cUnCMGoP8ZFJer6BYZ9d`, zbudowane na Vercel z czystego eksportu commita `e349bc4` (gałąź `release/2026-12-03`, PR #14), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_BCciy4jyz3HeoNxya8RFKuN2XSsE` (produkcja z 01.12.2026; `vercel promote dpl_BCciy4jyz3HeoNxya8RFKuN2XSsE`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.
