@@ -276,6 +276,9 @@ export default function MapLibreMap({
       style: STYLE_URL,
       ...initialMapViewRef.current,
       attributionControl: false,
+      // Cluster bubbles are circle layers that switch instantly on zoom, while their counts are
+      // symbols that would fade for 300 ms: without this, stale counts linger without bubbles.
+      fadeDuration: 0,
       locale: MAP_LOCALE
     });
 

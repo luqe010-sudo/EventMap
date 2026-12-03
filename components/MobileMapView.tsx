@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowDownUp, CalendarDays, ChevronDown, ChevronRight, List, LocateFixed, Map, MapPin, Search, SlidersHorizontal } from "lucide-react";
@@ -23,8 +23,24 @@ const MapLibreMap = dynamic(() => import("@/components/MapLibreMap"), {
 
 const LIST_PAGE_SIZE = 40;
 const QUICK_CATEGORY_COUNT = 5;
+// Share of the map view an expanded sheet covers; matches `.mapWsSheetExpanded { height: 74% }`.
+const SHEET_EXPANDED_SHARE = .74;
+// A drag shorter than this is a tap on the handle, which toggles the sheet.
+const SHEET_DRAG_SLOP = 6;
+// A flick faster than this (px/ms) decides the direction regardless of where the sheet stops.
+const SHEET_FLICK_VELOCITY = .45;
+const SHEET_SETTLE_MS = 220;
 
 type AreaSort = "date" | "distance";
+type SheetDrag = {
+  pointerId: number;
+  startY: number;
+  startHeight: number;
+  lastY: number;
+  lastTime: number;
+  velocity: number;
+  moved: boolean;
+};
 
 type MobileMapViewProps = {
   active: boolean;
@@ -94,6 +110,10 @@ export default function MobileMapView({
   const previewRef = useRef<HTMLElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const sheetDragRef = useRef<SheetDrag | null>(null);
+  const suppressHandleClickRef = useRef(false);
+  const collapsedSheetHeightRef = useRef(0);
+  const settleTimerRef = useRef<number | undefined>(undefined);
   const hasPreview = Boolean(selectedEvent || (selectedEventLoading && selectedEventId));
   const [sheetInset, setSheetInset] = useState(hasPreview ? 286 : 232);
 
@@ -135,8 +155,9 @@ export default function MobileMapView({
         return;
       }
       const sheet = sheetRef.current;
-      // An expanded list covers most of the map; the map keeps the framing of the collapsed sheet.
-      if (sheet && !sheet.classList.contains("mapWsSheetExpanded")) {
+      // An expanded or moving sheet covers the map; the map keeps the framing of the collapsed sheet.
+      if (sheet && !sheet.classList.contains("mapWsSheetExpanded") && !sheet.style.height) {
+        collapsedSheetHeightRef.current = sheet.offsetHeight;
         setClampedInset(view.clientHeight - sheet.offsetTop + 6);
       }
     };
@@ -156,6 +177,94 @@ export default function MobileMapView({
     setSheetExpanded(false);
     onSelectEvent(eventId);
   }, [onSelectEvent]);
+
+  useEffect(() => () => window.clearTimeout(settleTimerRef.current), []);
+
+  // The handle and the sheet header follow the finger; on release the sheet snaps open or closed.
+  function startSheetDrag(event: PointerEvent<HTMLDivElement>) {
+    suppressHandleClickRef.current = false;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    // The sort and list buttons in the header keep working as plain buttons.
+    if (event.target instanceof Element && event.target.closest("button:not(.mapWsHandle)")) return;
+    const sheet = sheetRef.current;
+    if (!sheet || window.matchMedia("(min-width: 761px)").matches) return;
+    window.clearTimeout(settleTimerRef.current);
+    sheet.classList.remove("mapWsSheetSettling");
+    const now = performance.now();
+    sheetDragRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startHeight: sheet.getBoundingClientRect().height,
+      lastY: event.clientY,
+      lastTime: now,
+      velocity: 0,
+      moved: false
+    };
+  }
+
+  function moveSheetDrag(event: PointerEvent<HTMLDivElement>) {
+    const drag = sheetDragRef.current;
+    const sheet = sheetRef.current;
+    const view = viewRef.current;
+    if (!drag || drag.pointerId !== event.pointerId || !sheet || !view) return;
+    const deltaY = event.clientY - drag.startY;
+    if (!drag.moved) {
+      if (Math.abs(deltaY) < SHEET_DRAG_SLOP) return;
+      // Captured only once it is a drag, so a tap still clicks the handle.
+      drag.moved = true;
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch { /* A pointer that already ended cannot be captured; the drag still follows it. */ }
+    }
+    const now = performance.now();
+    drag.velocity = (event.clientY - drag.lastY) / Math.max(1, now - drag.lastTime);
+    drag.lastY = event.clientY;
+    drag.lastTime = now;
+    const { min, max } = sheetHeightRange(view, drag.startHeight);
+    sheet.classList.add("mapWsSheetDragging");
+    sheet.style.height = `${clamp(drag.startHeight - deltaY, min, max)}px`;
+  }
+
+  function endSheetDrag(event: PointerEvent<HTMLDivElement>, cancelled = false) {
+    const drag = sheetDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    sheetDragRef.current = null;
+    if (!drag.moved) return;
+    // The click that follows a drag must not toggle the sheet back.
+    suppressHandleClickRef.current = true;
+    const sheet = sheetRef.current;
+    const view = viewRef.current;
+    if (!sheet || !view) return;
+    const { min, max } = sheetHeightRange(view, drag.startHeight);
+    const height = sheet.getBoundingClientRect().height;
+    const expand = cancelled
+      ? sheetExpanded
+      : drag.velocity <= -SHEET_FLICK_VELOCITY ? true
+        : drag.velocity >= SHEET_FLICK_VELOCITY ? false
+          : height > (min + max) / 2;
+    sheet.classList.remove("mapWsSheetDragging");
+    sheet.classList.add("mapWsSheetSettling");
+    sheet.style.height = `${expand ? max : min}px`;
+    settleTimerRef.current = window.setTimeout(() => {
+      sheet.classList.remove("mapWsSheetSettling");
+      sheet.style.removeProperty("height");
+      setSheetExpanded(expand);
+    }, SHEET_SETTLE_MS);
+  }
+
+  function toggleSheetFromHandle() {
+    if (suppressHandleClickRef.current) {
+      suppressHandleClickRef.current = false;
+      return;
+    }
+    setSheetExpanded((expanded) => !expanded);
+  }
+
+  function sheetHeightRange(view: HTMLElement, startHeight: number) {
+    const max = Math.round(view.clientHeight * SHEET_EXPANDED_SHARE);
+    const collapsed = collapsedSheetHeightRef.current || Math.min(startHeight, max);
+    return { min: Math.min(collapsed, max), max };
+  }
 
   function openPreviewEvent(click: MouseEvent<HTMLAnchorElement>, eventId: string) {
     // Phones open the event inside the workspace; wide screens follow the link to the event page.
@@ -303,23 +412,31 @@ export default function MobileMapView({
         className={`mapWsSheet ${sheetExpanded ? "mapWsSheetExpanded" : ""}`}
         aria-labelledby="map-area-title"
       >
-        <button type="button" className="mapWsHandle" onClick={() => setSheetExpanded((expanded) => !expanded)} aria-label={sheetExpanded ? "Zwiń listę" : "Rozwiń listę"} aria-expanded={sheetExpanded} />
-        <div className="mapWsSheetHeader">
-          <div className="mapWsSheetTitle" aria-live="polite">
-            <h2 id="map-area-title">
-              {markersLoading ? "Odświeżam wydarzenia…" : markersError ? "Punkty niedostępne" : `${formatEventCount(areaEvents.length)} w tym obszarze`}
-            </h2>
-            <span>{summary}</span>
-          </div>
-          <div className="mapWsSheetActions">
-            <button type="button" className="mapWsSort" onClick={() => setAreaSort((sort) => sort === "date" ? "distance" : "date")} aria-label={areaSort === "date" ? "Sortuj według odległości od środka mapy" : "Sortuj według terminu"}>
-              <ArrowDownUp size={16} aria-hidden="true" />
-              <span>{areaSort === "date" ? "Termin" : "Najbliżej"}</span>
-            </button>
-            <button type="button" className="mapWsToggle" onClick={() => setSheetExpanded((expanded) => !expanded)} aria-expanded={sheetExpanded}>
-              {sheetExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <List size={16} aria-hidden="true" />}
-              {sheetExpanded ? "Zwiń" : "Lista"}
-            </button>
+        <div
+          className="mapWsSheetGrip"
+          onPointerDown={startSheetDrag}
+          onPointerMove={moveSheetDrag}
+          onPointerUp={(event) => endSheetDrag(event)}
+          onPointerCancel={(event) => endSheetDrag(event, true)}
+        >
+          <button type="button" className="mapWsHandle" onClick={toggleSheetFromHandle} aria-label={sheetExpanded ? "Zwiń listę" : "Rozwiń listę"} aria-expanded={sheetExpanded} />
+          <div className="mapWsSheetHeader">
+            <div className="mapWsSheetTitle" aria-live="polite">
+              <h2 id="map-area-title">
+                {markersLoading ? "Odświeżam wydarzenia…" : markersError ? "Punkty niedostępne" : `${formatEventCount(areaEvents.length)} w tym obszarze`}
+              </h2>
+              <span>{summary}</span>
+            </div>
+            <div className="mapWsSheetActions">
+              <button type="button" className="mapWsSort" onClick={() => setAreaSort((sort) => sort === "date" ? "distance" : "date")} aria-label={areaSort === "date" ? "Sortuj według odległości od środka mapy" : "Sortuj według terminu"}>
+                <ArrowDownUp size={16} aria-hidden="true" />
+                <span>{areaSort === "date" ? "Termin" : "Najbliżej"}</span>
+              </button>
+              <button type="button" className="mapWsToggle" onClick={() => setSheetExpanded((expanded) => !expanded)} aria-expanded={sheetExpanded}>
+                {sheetExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <List size={16} aria-hidden="true" />}
+                {sheetExpanded ? "Zwiń" : "Lista"}
+              </button>
+            </div>
           </div>
         </div>
         {!markersLoading && events.length > 0 && areaEvents.length === 0 ? (

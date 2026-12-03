@@ -919,6 +919,7 @@ html:root .siteWrapper .mapWsChips button[aria-pressed="true"] svg { color: curr
 html:root .siteWrapper :is(.mapWsSearch button, .mapWsChips button, .mapWsSheet button):focus-visible { outline: 2px solid var(--ui-brand); outline-offset: 2px; }
 
 html:root .siteWrapper .mapWsSheet { display: flex; flex-direction: column; min-height: 0; color: var(--ui-ink); }
+html:root .siteWrapper .mapWsSheetGrip { flex: none; }
 html:root .siteWrapper .mapWsHandle {
   position: relative;
   display: block;
@@ -1066,6 +1067,12 @@ html:root .siteWrapper .mapWsMore { display: flex; margin: 12px auto 4px; height
     box-shadow: 0 -12px 32px rgb(0 0 0 / .4);
   }
   html:root .siteWrapper .mapWorkspace:has(.mobileMapPreview) .mapWsSheet { display: none; }
+  /* The handle and header drag the sheet; the page must not scroll or select text meanwhile. */
+  html:root .siteWrapper .mapWorkspace .mapWsSheetGrip { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetDragging .mapWsSheetGrip { cursor: grabbing; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetSettling { transition: height .22s cubic-bezier(.2, .8, .2, 1); }
+  html:root .siteWrapper .mapWorkspace .mapWsHandle { width: 96px; height: 26px; }
+  html:root .siteWrapper .mapWorkspace .mapWsHandle::before { top: 11px; left: 28px; }
   html:root .siteWrapper .mapWorkspace .mapWsList {
     overflow-x: auto;
     overflow-y: hidden;

@@ -1736,7 +1736,7 @@ const HOME_DOCUMENT_TITLE = "Kalendarz imprez w Polsce – imprezy w okolicy dzi
 
 function shouldIgnoreViewSwipe(target: EventTarget | null) {
   return target instanceof Element && Boolean(
-    target.closest("button, input, select, textarea, dialog, [role='button'], .eventCarousel, .eventVenueDeck, .discoveryQuickCategories, .mobileMapPreview, .maplibregl-control-container")
+    target.closest("button, input, select, textarea, dialog, [role='button'], .eventCarousel, .eventVenueDeck, .discoveryQuickCategories, .mobileMapPreview, .mapWsSheetGrip, .maplibregl-control-container")
   );
 }
 
