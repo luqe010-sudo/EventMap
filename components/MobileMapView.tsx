@@ -30,6 +30,9 @@ const SHEET_DRAG_SLOP = 6;
 // A flick faster than this (px/ms) decides the direction regardless of where the sheet stops.
 const SHEET_FLICK_VELOCITY = .45;
 const SHEET_SETTLE_MS = 220;
+const SHEET_STOPS: SheetState[] = ["minimized", "peek", "expanded"];
+// Height of one row of cards, used when the row has not been measured yet.
+const SHEET_ROW_FALLBACK = 96;
 
 type AreaSort = "date" | "distance";
 /** Phones: only the header ("minimized"), the header and a row of events ("peek"), or the full list. */
@@ -42,6 +45,8 @@ type SheetDrag = {
   lastTime: number;
   velocity: number;
   moved: boolean;
+  /** Where the drag began: a flick moves one stop from here, so a long swipe down from the list stops at the row. */
+  startState: SheetState;
 };
 
 type MobileMapViewProps = {
@@ -239,7 +244,8 @@ export default function MobileMapView({
       lastY: event.clientY,
       lastTime: now,
       velocity: 0,
-      moved: false
+      moved: false,
+      startState: sheetState
     };
   }
 
@@ -279,12 +285,13 @@ export default function MobileMapView({
     const { min, peek, max } = sheetSnapHeights(sheet, view, drag.startHeight);
     const height = sheet.getBoundingClientRect().height;
     const snaps: Array<[SheetState, number]> = [["minimized", min], ["peek", peek], ["expanded", max]];
+    const startIndex = SHEET_STOPS.indexOf(drag.startState);
     let target: SheetState;
     if (cancelled) target = sheetState;
-    // A flick goes one stop further in its direction; a slow drag stops at the nearest height.
-    else if (drag.velocity <= -SHEET_FLICK_VELOCITY) target = snaps.find(([, snap]) => snap > height + 1)?.[0] ?? "expanded";
-    else if (drag.velocity >= SHEET_FLICK_VELOCITY) target = [...snaps].reverse().find(([, snap]) => snap < height - 1)?.[0] ?? "minimized";
-    else target = snaps.reduce((best, snap) => Math.abs(snap[1] - height) < Math.abs(best[1] - height) ? snap : best)[0];
+    // A flick moves one stop from where the drag began; a slow drag stops at the nearest height (the row wins a tie).
+    else if (drag.velocity <= -SHEET_FLICK_VELOCITY) target = SHEET_STOPS[Math.min(startIndex + 1, SHEET_STOPS.length - 1)];
+    else if (drag.velocity >= SHEET_FLICK_VELOCITY) target = SHEET_STOPS[Math.max(startIndex - 1, 0)];
+    else target = snaps.reduce((best, snap) => Math.abs(snap[1] - height) < Math.abs(best[1] - height) ? snap : best, snaps[1])[0];
     const targetHeight = snaps.find(([state]) => state === target)?.[1] ?? peek;
     sheet.classList.remove("mapWsSheetDragging");
     sheet.classList.add("mapWsSheetSettling");
@@ -309,7 +316,8 @@ export default function MobileMapView({
     const max = Math.round(view.clientHeight * SHEET_EXPANDED_SHARE);
     const grip = sheet.querySelector<HTMLElement>(".mapWsSheetGrip");
     const min = Math.min(max, Math.round((grip?.offsetHeight ?? 0) + parseFloat(getComputedStyle(sheet).paddingBottom || "0")));
-    const peek = clamp(peekSheetHeightRef.current || startHeight, min, max);
+    // A row measured before the events arrived would sit on the header stop; keep room for one row of cards.
+    const peek = clamp(Math.max(peekSheetHeightRef.current || startHeight, min + SHEET_ROW_FALLBACK), min, max);
     return { min, peek, max };
   }
 
