@@ -1,5 +1,12 @@
 # Deployment
 
+## Wydanie 2026-12-03 (noc, z main) — main wyrównane z produkcją, poprawki filtrów i mapy na telefonie
+
+- Gałąź `claude/mapa-klastry-dac58e` (z PR #15 i #16) scalona do `main`; produkcję buduje automatyczne wdrożenie Vercel z `main`, więc od teraz `main` = produkcja. Wydanie do ewentualnego wycofania: `dpl_G9GqduYBwk75pxXH5WvytpSi3ikr` (`vercel promote dpl_G9GqduYBwk75pxXH5WvytpSi3ikr`).
+- Zakres ponad poprzednie wydanie: lista terminu w stylu listy miejscowości, arkusz „Filtry wydarzeń” z tonalnym wyglądem aplikacji, panel mapy zwijany do samego nagłówka, usuwalne pigułki filtrów nad mapą (miejscowość, cena, termin, kategoria), brak przełączania na Odkryj przesunięciem po mapie, zdjęcie nagłówka stron miast bez paska 7 px. Szczegóły: [current-features.md](current-features.md). Bez migracji SQL, zmian w Supabase i nowych zmiennych Vercel.
+- Przed scaleniem: typecheck, eslint bez błędów, 904 testy; zmiany sprawdzone w przeglądarce na lokalnym serwerze (409 px i 1280 px).
+- Event Engine nie był zmieniany ani restartowany.
+
 ## Wydanie 2026-12-03 (noc, mapa) — mapa według „Mapa — zasady”
 
 - `mapaimprez.pl` wskazuje `dpl_G9GqduYBwk75pxXH5WvytpSi3ikr`, zbudowane na Vercel z czystego eksportu commita `e123e18` (gałąź `claude/mapa-klastry-dac58e`, oparta na `claude/desktop-wide-layout` / PR #16), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_BeD3ey8XGbPyezwUEC3VD29KL5eB` (`vercel promote dpl_BeD3ey8XGbPyezwUEC3VD29KL5eB`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.
