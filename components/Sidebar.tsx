@@ -4,7 +4,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, MapPin, MapPinned, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { EventItem, EventMapMarker, KnownLocation } from "@/lib/events";
 import { formatPolishDate } from "@/lib/date-format";
 import { eventPath } from "@/lib/slugs";
@@ -34,6 +34,8 @@ type SidebarProps = {
   upcomingEvents: EventItem[];
   onShowResults: () => void;
   onOpenEvent: (eventId: string) => void;
+  /** Cards shown only in the wide desktop layout (≥1024 px), under the map and the upcoming events. */
+  wideExtras?: ReactNode;
 };
 
 export default function Sidebar({
@@ -53,7 +55,8 @@ export default function Sidebar({
   onRetryMarkers,
   upcomingEvents,
   onShowResults,
-  onOpenEvent
+  onOpenEvent,
+  wideExtras
 }: SidebarProps) {
   const [isMapLoaded, setMapLoaded] = useState(false);
   const mapWrapRef = useRef<HTMLDivElement | null>(null);
@@ -156,6 +159,7 @@ export default function Sidebar({
           </div>
         </section>
       ) : null}
+      {wideExtras ? <div className="sidebarWideExtras">{wideExtras}</div> : null}
     </aside>
   );
 }

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DiscoveryView } from "@/components/DiscoveryAnalytics";
 import RecommendationWizard from "@/components/RecommendationWizard";
+import WideRail from "@/components/WideRail";
+import { listRailCategories } from "@/lib/category-popularity";
 import { getActiveCityLocations, resolveCityLocation } from "@/lib/events";
 import "@/app/seasonal.css";
 import "./wizard.css";
@@ -22,7 +24,7 @@ export const metadata: Metadata = {
 export default async function RecommendationPage({ searchParams }: {
   searchParams: Promise<{ miasto?: string | string[] }>;
 }) {
-  const [{ miasto }, cities] = await Promise.all([searchParams, getActiveCityLocations()]);
+  const [{ miasto }, cities, railCategories] = await Promise.all([searchParams, getActiveCityLocations(), listRailCategories()]);
   const initialCity = typeof miasto === "string" && /^[a-z0-9-]{1,100}$/.test(miasto)
     ? cities.find(city => city.slug === miasto) ?? await resolveCityLocation(miasto) ?? undefined
     : undefined;
@@ -31,6 +33,13 @@ export default async function RecommendationPage({ searchParams }: {
   return (
     <main className="homePage seasonalPage recommendationPage">
       <DiscoveryView action="discovery_wizard_view" city={initialCity?.slug} />
+      <WideRail categories={railCategories} />
+      <aside className="wideAside recommendationAside" aria-label="Propozycje">
+        <section className="wideAsideCard">
+          <h2>Tu pojawią się propozycje</h2>
+          <p>Odpowiedz na pytania o miejsce, termin, towarzystwo, budżet i nastrój. Możesz też pominąć pytania i od razu zobaczyć dopasowane wydarzenia.</p>
+        </section>
+      </aside>
       <nav className="seasonalBreadcrumbs" aria-label="Ścieżka nawigacji">
         <Link href="/">MapaImprez.pl</Link><span aria-hidden="true">›</span><span aria-current="page">Co dziś robimy?</span>
       </nav>

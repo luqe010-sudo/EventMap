@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { CalendarDays, MapPin } from "lucide-react";
 import EventCard from "@/components/EventCard";
+import WideRail, { WideRailSection } from "@/components/WideRail";
 import { serializeJsonLd } from "@/lib/json-ld";
 import { getSeasonalEvents } from "@/lib/seasonal-events";
 import { getSeason, groupEventsByCity, isSeasonIndexable, listSeasons, type SeasonSlug } from "@/lib/seasons";
@@ -85,6 +87,49 @@ export default async function SeasonalPage({ slug }: { slug: SeasonSlug }) {
   return (
     <main className="homePage seasonalPage">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+      <WideRail>
+        {groups.length > 0 ? (
+          <WideRailSection title="Miasta" id="wide-rail-cities">
+            <ul className="wrList">
+              {groups.map((group) => (
+                <li key={group.citySlug}>
+                  <a href={`#${cityAnchor(group.citySlug)}`} className="wrItem">
+                    <span className="wrDot wrDotSeason"><MapPin size={17} aria-hidden="true" /></span>
+                    <span className="wrItemText">{group.city}</span>
+                    <span className="wrItemMeta">{group.events.length}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </WideRailSection>
+        ) : null}
+      </WideRail>
+      <aside className="wideAside" aria-label="Także w sezonie">
+        {groups.length > 0 ? (
+          <section className="wideAsideCard wideAsideStats">
+            <h2>{name}</h2>
+            <p><strong>{events.length}</strong> {eventNoun(events.length)} w <strong>{groups.length}</strong> {groups.length === 1 ? "miejscowości" : "miejscowościach"}</p>
+            <ul>
+              {groups.slice(0, 5).map((group) => (
+                <li key={group.citySlug}><a href={`#${cityAnchor(group.citySlug)}`}>{group.city}<span>{group.events.length}</span></a></li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        <section className="wideAsideCard">
+          <h2>Także w sezonie</h2>
+          <ul className="wideAsideLinks">
+            {otherSeasons.map((item) => (
+              <li key={item.slug}><Link href={`/${item.slug}`}><CalendarDays size={18} aria-hidden="true" />{item.linkLabel}</Link></li>
+            ))}
+          </ul>
+        </section>
+        <section className="wideAsideCard">
+          <h2>Organizujesz wydarzenie?</h2>
+          <p>Dodaj je bezpłatnie w panelu organizatora – pojawi się w kalendarzu po weryfikacji.</p>
+          <Link href="/dla-organizatorow" className="wideAsideButton">Dodaj wydarzenie</Link>
+        </section>
+      </aside>
       <nav className="seasonalBreadcrumbs" aria-label="Okruszki">
         <Link href="/">MapaImprez.pl</Link> <span aria-hidden="true">›</span> <span>{name}</span>
       </nav>

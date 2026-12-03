@@ -25,6 +25,9 @@ import EventVenueDeck from "@/components/EventVenueDeck";
 import { groupEventsByVenue } from "@/lib/event-groups";
 import EventCard from "@/components/EventCard";
 import Sidebar from "@/components/Sidebar";
+import WideRail, { WideRailSection } from "@/components/WideRail";
+import WideHomeControls from "@/components/WideHomeControls";
+import { addDaysToDateKey, formatPolishDate, getDateKeyInAppTimeZone } from "@/lib/date-format";
 import ValueProps from "@/components/ValueProps";
 import { toSlug, toPluralCategoryName, toPluralCategorySlug, formatInCity, buildSearchUrl, eventPath } from "@/lib/slugs";
 import { generateSeoText } from "@/lib/seo-texts";
@@ -991,6 +994,47 @@ export default function HomePage({
     showMobileMap();
   }
 
+  // The wide desktop top bar searches here; its field follows the active query.
+  useEffect(() => {
+    function searchFromTopBar(event: Event) {
+      const query = ((event as CustomEvent<{ query?: string }>).detail?.query ?? "").slice(0, PUBLIC_EVENT_QUERY_MAX_LENGTH);
+      setQueryInput(query);
+      setSearchQuery(query);
+      if (viewMode !== "map") window.requestAnimationFrame(scrollToResults);
+    }
+    window.addEventListener("eventmap:search", searchFromTopBar);
+    return () => window.removeEventListener("eventmap:search", searchFromTopBar);
+  }, [viewMode]);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("eventmap:query-change", { detail: { query: searchQuery } }));
+  }, [searchQuery]);
+
+  function selectWideDay(dateKey: string | null) {
+    const today = getDateKeyInAppTimeZone(new Date());
+    if (!dateKey) {
+      setDateFilter("all");
+      setCustomDate("");
+    } else if (dateKey === today) {
+      setDateFilter("today");
+      setCustomDate("");
+    } else if (dateKey === addDaysToDateKey(today, 1)) {
+      setDateFilter("tomorrow");
+      setCustomDate("");
+    } else {
+      setDateFilter("custom");
+      setCustomDate(dateKey);
+    }
+  }
+
+  const [radiusDraft, setRadiusDraft] = useState(radiusKm);
+  useEffect(() => setRadiusDraft(radiusKm), [radiusKm]);
+  const wideRadiusAvailable = !isAllPoland && hasLocationCenter;
+  const wideSummary = [
+    capitalizeFirst(formatPolishDate(new Date(), { weekday: "long", day: "numeric", month: "long" })),
+    eventsPending ? "Szukam wydarzeń…" : `${formattedEventCount} ${eventNoun(eventSearch.totalCount)}${effectiveRadius != null ? ` w promieniu ${radiusKm} km` : ""}`
+  ].join(" · ");
+
   // The results live on Odkryj (Lista was merged into it), so "Zobacz listę" scrolls there.
   function showResults() {
     if (window.matchMedia("(max-width: 760px)").matches && viewMode !== "list") {
@@ -1318,6 +1362,57 @@ export default function HomePage({
       }}
       onClickCapture={handleClickCapture}
     >
+      <WideRail categories={categoryOptions} activeCategory={category} onCategorySelect={setCategory}>
+        {isListingPage ? (
+          <>
+            <WideRailSection title="Kiedy" id="wide-rail-when">
+              <div className="wrChoices" role="radiogroup" aria-labelledby="wide-rail-when">
+                {WIDE_DATE_OPTIONS.map((option) => (
+                  <label key={option.value} className="wrChoice">
+                    <input type="radio" name="wide-rail-when" checked={dateFilter === option.value} onChange={() => { setDateFilter(option.value); setCustomDate(""); }} />
+                    <span>{option.label}</span>
+                  </label>
+                ))}
+                {dateFilter === "custom" ? (
+                  <label className="wrChoice">
+                    <input type="radio" name="wide-rail-when" checked readOnly />
+                    <span>Wybrany termin</span>
+                  </label>
+                ) : null}
+              </div>
+            </WideRailSection>
+            <WideRailSection title="Cena" id="wide-rail-price">
+              <div className="wrChoices" role="radiogroup" aria-labelledby="wide-rail-price">
+                {WIDE_PRICE_OPTIONS.map((option) => (
+                  <label key={option.value} className="wrChoice">
+                    <input type="radio" name="wide-rail-price" checked={priceMode === option.value} onChange={() => setPriceMode(option.value)} />
+                    <span>{option.value === "max" ? `Do ${maxPrice} zł` : option.label}</span>
+                  </label>
+                ))}
+              </div>
+            </WideRailSection>
+            {wideRadiusAvailable ? (
+              <WideRailSection title="Odległość" id="wide-rail-distance">
+                <label className="wrRange">
+                  <span className="srOnly">Promień wyszukiwania w kilometrach</span>
+                  <input
+                    type="range"
+                    min={5}
+                    max={MAX_RADIUS_FILTER_LIMIT}
+                    step={5}
+                    value={radiusDraft}
+                    onChange={(event) => setRadiusDraft(Number(event.target.value))}
+                    onPointerUp={() => handleRadiusChange(radiusDraft)}
+                    onKeyUp={() => handleRadiusChange(radiusDraft)}
+                    onBlur={() => { if (radiusDraft !== radiusKm) handleRadiusChange(radiusDraft); }}
+                  />
+                  <output>{locationMode === "radius" ? `${radiusDraft} km od ${activeLocationLabel}` : `Tylko ${activeLocationLabel} – przesuń, aby szukać w promieniu`}</output>
+                </label>
+              </WideRailSection>
+            ) : null}
+          </>
+        ) : null}
+      </WideRail>
       {(activeCategory || activeLocation || dateFilter !== "all") && (
         <nav className="breadcrumbs subpageBreadcrumbs" aria-label="Ścieżka powrotu">
           <Link href="/" aria-label="Strona główna">
@@ -1363,6 +1458,19 @@ export default function HomePage({
       )}
 
       <HeroSection title={pageTitle} subtitle={pageSubtitle} accentTitle={isListingPage} />
+
+      <WideHomeControls
+        summary={wideSummary}
+        dateFilter={dateFilter}
+        customDate={customDate}
+        onDayChange={selectWideDay}
+        onMoreDates={showMapFilters}
+        priceMode={priceMode}
+        onPriceModeChange={setPriceMode}
+        onShowTiles={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        onShowList={showResults}
+        onShowMap={openMapPage}
+      />
 
       <SearchPanel
         query={queryInput}
@@ -1624,6 +1732,30 @@ export default function HomePage({
           markersLoading={markersLoading}
           markersError={markersError}
           onRetryMarkers={() => void loadMapMarkers()}
+          wideExtras={(
+            <>
+              <Link
+                className="sidebarWideCard sidebarWideWizard"
+                href={initialLocation?.slug ? { pathname: "/co-dzis-robimy", query: { miasto: initialLocation.slug } } : "/co-dzis-robimy"}
+                prefetch={false}
+              >
+                <span className="sidebarWideIcon" aria-hidden="true"><Sparkles size={24} /></span>
+                <span className="sidebarWideText">
+                  <strong>Co dziś robimy?</strong>
+                  <span>Kilka pytań o miejsce, termin i towarzystwo – podpowiemy, gdzie się wybrać.</span>
+                  <span className="sidebarWideCta">Zacznij<ArrowRight size={16} aria-hidden="true" /></span>
+                </span>
+              </Link>
+              <section className="sidebarWideCard sidebarWideOrganizer" aria-labelledby="sidebar-organizer-title">
+                <h2 id="sidebar-organizer-title">Organizujesz wydarzenie?</h2>
+                <p>Dodaj je w panelu organizatora. Wyróżnienie na stronie głównej kosztuje 39 zł.</p>
+                <div className="sidebarWideActions">
+                  <Link href="/dla-organizatorow" className="sidebarWideSecondary">Dodaj wydarzenie</Link>
+                  <Link href="/promowanie-wydarzen" className="sidebarWideLink">Promuj</Link>
+                </div>
+              </section>
+            </>
+          )}
         />
       </div>
 
@@ -1732,12 +1864,37 @@ export default function HomePage({
   );
 }
 
+const WIDE_DATE_OPTIONS: Array<{ label: string; value: DateFilter }> = [
+  { label: "Wszystkie terminy", value: "all" },
+  { label: "Dziś", value: "today" },
+  { label: "Jutro", value: "tomorrow" },
+  { label: "Ten weekend", value: "weekend" },
+  { label: "Najbliższe 7 dni", value: "week" }
+];
+
+const WIDE_PRICE_OPTIONS: Array<{ label: string; value: PriceFilterMode }> = [
+  { label: "Wszystkie", value: "all" },
+  { label: "Bezpłatne", value: "free" },
+  { label: "Do kwoty", value: "max" }
+];
+
 const HOME_DOCUMENT_TITLE = "Kalendarz imprez w Polsce – imprezy w okolicy dziś | MapaImprez.pl";
 
 function shouldIgnoreViewSwipe(target: EventTarget | null) {
   return target instanceof Element && Boolean(
     target.closest("button, input, select, textarea, dialog, [role='button'], .eventCarousel, .eventVenueDeck, .discoveryQuickCategories, .mobileMapPreview, .mapWsSheetGrip, .maplibregl-control-container")
   );
+}
+
+function capitalizeFirst(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function eventNoun(count: number) {
+  if (count === 1) return "wydarzenie";
+  const lastTwoDigits = count % 100;
+  const lastDigit = count % 10;
+  return lastDigit >= 2 && lastDigit <= 4 && (lastTwoDigits < 12 || lastTwoDigits > 14) ? "wydarzenia" : "wydarzeń";
 }
 
 function clamp(value: number, min: number, max: number) {

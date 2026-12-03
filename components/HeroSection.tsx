@@ -12,7 +12,7 @@ export default function HeroSection({ title, subtitle, accentTitle }: HeroSectio
         <h1 className="heroTitle">
           {title ? <>{title}{accentTitle ? <span className="heroTitleAccent">.</span> : null}</> : (
             <>
-              Odkrywaj wydarzenia<br />
+              Odkrywaj wydarzenia{" "}<br />
               w Polsce<span className="heroTitleAccent">.</span>
             </>
           )}

@@ -10,8 +10,9 @@ import { CalendarDays, ChevronRight, DollarSign, HeartHandshake, MapPin, Tag, X 
 import EventHeroCta, { EventSaveButton } from "@/components/EventDetailActions";
 import EventAnalyticsTracker, { TrackedEventLink } from "@/components/EventAnalyticsTracker";
 import EventDetailMap from "@/components/EventDetailMap";
+import WideRail from "@/components/WideRail";
 import ExpandableDescription from "@/components/ExpandableDescription";
-import { type EventItem, isFreeEvent } from "@/lib/events";
+import { type CategoryOption, type EventItem, isFreeEvent } from "@/lib/events";
 import { formatPolishDate, getDateKeyInAppTimeZone } from "@/lib/date-format";
 import { formatEventCardPrice, formatOccurrenceDate } from "@/lib/event-presentation";
 import { formatMoreOccurrences } from "@/lib/event-occurrences";
@@ -28,6 +29,8 @@ type EventDetailViewProps = {
   onOpenEvent?: (eventId: string) => void;
   /** Embedded in the home workspace: switches to its map tab instead of loading the home page. */
   onShowOnMap?: (eventId: string) => void;
+  /** Categories for the side menu of the wide desktop layout (standalone page only). */
+  railCategories?: CategoryOption[];
 };
 
 export default function EventDetailView({
@@ -38,6 +41,7 @@ export default function EventDetailView({
   onClose,
   onOpenEvent,
   onShowOnMap,
+  railCategories = [],
 }: EventDetailViewProps) {
   const categoryPlural = toPluralCategoryName(event.category);
   const categorySlug = toPluralCategorySlug(event.categorySlug || toSlug(event.category || "inne"));
@@ -75,6 +79,7 @@ export default function EventDetailView({
 
   return (
     <Wrapper className={wrapperClassName}>
+      {!embedded ? <WideRail categories={railCategories} /> : null}
       <EventAnalyticsTracker eventId={event.id} />
 
       {/* Breadcrumbs — skip in embedded mode */}

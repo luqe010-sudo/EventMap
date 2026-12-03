@@ -1,4 +1,4 @@
-import { listPublicCategories } from "@/lib/category-popularity";
+import { listPublicCategories, listRailCategories } from "@/lib/category-popularity";
 import { listingMetadata } from "@/lib/listing-metadata";
 import { buildEventSeoDescription, buildEventSeoTitle } from "@/lib/event-metadata";
 import { redirectLowercasePath } from "@/lib/canonical-path";
@@ -207,7 +207,7 @@ export default async function EventOrTimePage({
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const [nearby, otherOccurrences] = await Promise.all([
+  const [nearby, otherOccurrences, railCategories] = await Promise.all([
     searchPublicEvents({
       categoryId: event.categoryRelation?.id,
       citySlug: event.citySlug,
@@ -215,6 +215,7 @@ export default async function EventOrTimePage({
       pageSize: 5,
     }),
     loadOtherOccurrences(event),
+    listRailCategories(),
   ]);
   // Other dates of this event are listed under "Inne terminy", not as related events.
   const eventGroup = occurrenceGroupKey(event);
@@ -223,7 +224,7 @@ export default async function EventOrTimePage({
     ? { ...event, otherOccurrences: otherOccurrences.slice(0, DETAIL_OCCURRENCES_LIMIT), otherOccurrenceCount: otherOccurrences.length }
     : event;
 
-  return <EventDetailView event={eventWithDates} relatedEvents={relatedEvents} />;
+  return <EventDetailView event={eventWithDates} relatedEvents={relatedEvents} railCategories={railCategories} />;
 }
 
 const DETAIL_OCCURRENCES_LIMIT = 24;

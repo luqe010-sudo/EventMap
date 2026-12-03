@@ -51,3 +51,13 @@ export async function sortCategoriesByPopularity(categories: CategoryOption[]): 
 export async function listPublicCategories(): Promise<CategoryOption[]> {
   return sortCategoriesByPopularity(await listCategories());
 }
+
+/** Categories for the wide desktop side menu. A failed query only hides that menu section, never the page. */
+export async function listRailCategories(): Promise<CategoryOption[]> {
+  try {
+    return await listPublicCategories();
+  } catch (error) {
+    console.error("[category-popularity] Side menu categories unavailable", error);
+    return [];
+  }
+}
