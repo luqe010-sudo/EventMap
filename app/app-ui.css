@@ -430,7 +430,7 @@ html:root .siteWrapper .cookieBanner { border: 0; background: var(--ui-s2); box-
   html:root .siteWrapper .homePage .discoverySearchKeywordInput input { min-height: 50px; }
   html:root .siteWrapper .homePage .discoverySearchControls :is(.autocompleteContainer, .discoverySearchDatePicker) { min-height: 48px; border-radius: 16px; }
   html:root .siteWrapper .homePage .discoverySearchControls .autocompleteContainer input { min-height: 44px !important; }
-  html:root .siteWrapper .homePage .discoverySearchDatePicker select { min-height: 46px; }
+  html:root .siteWrapper .homePage .discoverySearchDatePicker .discoverySearchDateTrigger { min-height: 46px; }
 
   /* Round icon + label underneath, like an app launcher row. */
   html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions { gap: 2px; padding-top: 4px; padding-bottom: 6px; }
@@ -916,6 +916,7 @@ html:root .siteWrapper .mapWsChips button[aria-pressed="true"] {
   box-shadow: 0 6px 20px rgb(250 89 7 / .45);
 }
 html:root .siteWrapper .mapWsChips button[aria-pressed="true"] svg { color: currentColor; }
+html:root .siteWrapper .mapWsChips .mapWsChipClear { flex: none; margin: 0 -5px 0 -1px; opacity: .78; }
 html:root .siteWrapper :is(.mapWsSearch button, .mapWsChips button, .mapWsSheet button):focus-visible { outline: 2px solid var(--ui-brand); outline-offset: 2px; }
 
 html:root .siteWrapper .mapWsSheet { display: flex; flex-direction: column; min-height: 0; color: var(--ui-ink); }
@@ -1080,6 +1081,9 @@ html:root .siteWrapper .mapWsMore { display: flex; margin: 12px auto 4px; height
   html:root .siteWrapper .mapWorkspace .mapWsSheetGrip { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
   html:root .siteWrapper .mapWorkspace .mapWsSheetDragging .mapWsSheetGrip { cursor: grabbing; }
   html:root .siteWrapper .mapWorkspace .mapWsSheetSettling { transition: height .22s cubic-bezier(.2, .8, .2, 1); }
+  /* A moving sheet clips its content; a minimized one shows only the handle and the header. */
+  html:root .siteWrapper .mapWorkspace :is(.mapWsSheetDragging, .mapWsSheetSettling) { overflow: hidden; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetMinimized:not(.mapWsSheetDragging, .mapWsSheetSettling) :is(.mapWsList, .mapWsAreaEmpty) { display: none; }
   html:root .siteWrapper .mapWorkspace .mapWsHandle { width: 96px; height: 26px; }
   html:root .siteWrapper .mapWorkspace .mapWsHandle::before { top: 11px; left: 28px; }
   html:root .siteWrapper .mapWorkspace .mapWsList {
@@ -1508,6 +1512,17 @@ html:root .siteWrapper :is(.discoveryFilterPills, .discoveryFilterCategoryPills)
 html:root .siteWrapper .discoveryFilterCategoryPills button[aria-pressed="true"] svg { color: currentColor; }
 html:root .siteWrapper .discoveryFilterChips button { border: 0; background: var(--ui-brand-tint); color: var(--ui-brand-text); }
 html:root .siteWrapper .discoveryFilterDone { min-height: 44px; padding: 0 22px; border-radius: 14px; font-weight: 800; }
+
+/* Date dropdown: the same surface, rows and divider as the location dropdown. */
+html:root .siteWrapper .discoverySearchDateTrigger { display: flex; align-items: center; text-align: left; font: inherit; }
+html:root .siteWrapper .discoveryDateDropdown { left: auto; min-width: 210px; }
+html:root .siteWrapper .discoveryDateDropdown ul:focus { outline: 0; }
+html:root .siteWrapper .discoveryDateOption { cursor: pointer; white-space: nowrap; }
+html:root .siteWrapper .discoveryDateOption.highlighted { background: rgba(250, 89, 7, .14); color: var(--brand-dark); }
+html:root .siteWrapper .discoveryDateOption .autocompleteName { color: inherit; }
+html:root .siteWrapper .discoveryDateOption[aria-selected="true"] { color: var(--ui-brand-text); }
+html:root .siteWrapper .discoveryDateCheck { flex: none; margin-left: auto; color: var(--ui-brand-text); }
+html:root .siteWrapper .discoveryDateDivider { height: 1px; margin: 3px 0; background: var(--border); }
 
 /* Map without WebGL: a quiet note in the middle of the map area. */
 html:root .siteWrapper .mapUnavailable { display: grid; place-items: center; width: 100%; height: 100%; min-height: 160px; padding: 24px; color: var(--ui-ink-3); font-size: 14px; text-align: center; }

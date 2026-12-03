@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowDownUp, ArrowLeft, CalendarDays, ChevronDown, ChevronRight, List, LocateFixed, Map, MapPin, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowDownUp, ArrowLeft, CalendarDays, ChevronDown, ChevronRight, List, LocateFixed, Map, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
 import type { CategoryOption, EventCategory, EventItem, EventMapMarker, KnownLocation } from "@/lib/events";
 import type { DateFilter, PriceFilterMode } from "@/lib/filters";
 import type { MapViewport } from "./MapLibreMap";
@@ -32,6 +32,8 @@ const SHEET_FLICK_VELOCITY = .45;
 const SHEET_SETTLE_MS = 220;
 
 type AreaSort = "date" | "distance";
+/** Phones: only the header ("minimized"), the header and a row of events ("peek"), or the full list. */
+type SheetState = "minimized" | "peek" | "expanded";
 type SheetDrag = {
   pointerId: number;
   startY: number;
@@ -66,7 +68,11 @@ type MobileMapViewProps = {
   dateFilter?: DateFilter;
   onDateFilterChange?: (value: DateFilter) => void;
   priceMode?: PriceFilterMode;
+  maxPrice?: number;
   onPriceModeChange?: (value: PriceFilterMode) => void;
+  /** The chosen place (with its radius), shown as a removable chip; absent for the whole country. */
+  locationLabel?: string;
+  onClearLocation?: () => void;
   category?: EventCategory | "Wszystkie";
   categories?: CategoryOption[];
   onCategoryChange?: (value: EventCategory | "Wszystkie") => void;
@@ -96,14 +102,18 @@ export default function MobileMapView({
   dateFilter = "all",
   onDateFilterChange,
   priceMode = "all",
+  maxPrice,
   onPriceModeChange,
+  locationLabel,
+  onClearLocation,
   category = "Wszystkie",
   categories = [],
   onCategoryChange
 }: MobileMapViewProps) {
   const [gpsRequested, setGPSRequested] = useState(false);
   const [viewport, setViewport] = useState<MapViewport | null>(null);
-  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const [sheetState, setSheetState] = useState<SheetState>("peek");
+  const sheetExpanded = sheetState === "expanded";
   const [areaSort, setAreaSort] = useState<AreaSort>("date");
   const [visibleCount, setVisibleCount] = useState(LIST_PAGE_SIZE);
   // A cluster that cannot be split further lists its events here instead of the area.
@@ -114,7 +124,7 @@ export default function MobileMapView({
   const listRef = useRef<HTMLDivElement>(null);
   const sheetDragRef = useRef<SheetDrag | null>(null);
   const suppressHandleClickRef = useRef(false);
-  const collapsedSheetHeightRef = useRef(0);
+  const peekSheetHeightRef = useRef(0);
   const settleTimerRef = useRef<number | undefined>(undefined);
   const hasPreview = Boolean(selectedEvent || (selectedEventLoading && selectedEventId));
   const [sheetInset, setSheetInset] = useState(hasPreview ? 286 : 232);
@@ -147,7 +157,7 @@ export default function MobileMapView({
 
   const openClusterList = useCallback((eventIds: string[]) => {
     setClusterEventIds(eventIds);
-    setSheetExpanded(true);
+    setSheetState("expanded");
   }, []);
 
   // Esc closes the preview first, then a cluster list; only then does it leave the map
@@ -186,9 +196,9 @@ export default function MobileMapView({
         return;
       }
       const sheet = sheetRef.current;
-      // An expanded or moving sheet covers the map; the map keeps the framing of the collapsed sheet.
+      // An expanded or moving sheet covers the map; the map keeps the framing of the lower sheet.
       if (sheet && !sheet.classList.contains("mapWsSheetExpanded") && !sheet.style.height) {
-        collapsedSheetHeightRef.current = sheet.offsetHeight;
+        if (!sheet.classList.contains("mapWsSheetMinimized")) peekSheetHeightRef.current = sheet.offsetHeight;
         setClampedInset(view.clientHeight - sheet.offsetTop + 6);
       }
     };
@@ -202,10 +212,10 @@ export default function MobileMapView({
       observer.disconnect();
       phone.removeEventListener("change", measure);
     };
-  }, [active, hasPreview, selectedEvent, sheetExpanded]);
+  }, [active, hasPreview, selectedEvent, sheetState]);
 
   const selectFromList = useCallback((eventId: string) => {
-    setSheetExpanded(false);
+    setSheetState((state) => state === "expanded" ? "peek" : state);
     onSelectEvent(eventId);
   }, [onSelectEvent]);
 
@@ -251,7 +261,7 @@ export default function MobileMapView({
     drag.velocity = (event.clientY - drag.lastY) / Math.max(1, now - drag.lastTime);
     drag.lastY = event.clientY;
     drag.lastTime = now;
-    const { min, max } = sheetHeightRange(view, drag.startHeight);
+    const { min, max } = sheetSnapHeights(sheet, view, drag.startHeight);
     sheet.classList.add("mapWsSheetDragging");
     sheet.style.height = `${clamp(drag.startHeight - deltaY, min, max)}px`;
   }
@@ -266,20 +276,23 @@ export default function MobileMapView({
     const sheet = sheetRef.current;
     const view = viewRef.current;
     if (!sheet || !view) return;
-    const { min, max } = sheetHeightRange(view, drag.startHeight);
+    const { min, peek, max } = sheetSnapHeights(sheet, view, drag.startHeight);
     const height = sheet.getBoundingClientRect().height;
-    const expand = cancelled
-      ? sheetExpanded
-      : drag.velocity <= -SHEET_FLICK_VELOCITY ? true
-        : drag.velocity >= SHEET_FLICK_VELOCITY ? false
-          : height > (min + max) / 2;
+    const snaps: Array<[SheetState, number]> = [["minimized", min], ["peek", peek], ["expanded", max]];
+    let target: SheetState;
+    if (cancelled) target = sheetState;
+    // A flick goes one stop further in its direction; a slow drag stops at the nearest height.
+    else if (drag.velocity <= -SHEET_FLICK_VELOCITY) target = snaps.find(([, snap]) => snap > height + 1)?.[0] ?? "expanded";
+    else if (drag.velocity >= SHEET_FLICK_VELOCITY) target = [...snaps].reverse().find(([, snap]) => snap < height - 1)?.[0] ?? "minimized";
+    else target = snaps.reduce((best, snap) => Math.abs(snap[1] - height) < Math.abs(best[1] - height) ? snap : best)[0];
+    const targetHeight = snaps.find(([state]) => state === target)?.[1] ?? peek;
     sheet.classList.remove("mapWsSheetDragging");
     sheet.classList.add("mapWsSheetSettling");
-    sheet.style.height = `${expand ? max : min}px`;
+    sheet.style.height = `${targetHeight}px`;
     settleTimerRef.current = window.setTimeout(() => {
       sheet.classList.remove("mapWsSheetSettling");
       sheet.style.removeProperty("height");
-      setSheetExpanded(expand);
+      setSheetState(target);
     }, SHEET_SETTLE_MS);
   }
 
@@ -288,13 +301,16 @@ export default function MobileMapView({
       suppressHandleClickRef.current = false;
       return;
     }
-    setSheetExpanded((expanded) => !expanded);
+    setSheetState((state) => state === "peek" ? "expanded" : "peek");
   }
 
-  function sheetHeightRange(view: HTMLElement, startHeight: number) {
+  /** Heights of the three stops: header only (plus the room under the bottom menu), header and a row, full list. */
+  function sheetSnapHeights(sheet: HTMLElement, view: HTMLElement, startHeight: number) {
     const max = Math.round(view.clientHeight * SHEET_EXPANDED_SHARE);
-    const collapsed = collapsedSheetHeightRef.current || Math.min(startHeight, max);
-    return { min: Math.min(collapsed, max), max };
+    const grip = sheet.querySelector<HTMLElement>(".mapWsSheetGrip");
+    const min = Math.min(max, Math.round((grip?.offsetHeight ?? 0) + parseFloat(getComputedStyle(sheet).paddingBottom || "0")));
+    const peek = clamp(peekSheetHeightRef.current || startHeight, min, max);
+    return { min, peek, max };
   }
 
   function openPreviewEvent(click: MouseEvent<HTMLAnchorElement>, eventId: string) {
@@ -305,11 +321,26 @@ export default function MobileMapView({
   }
 
   const quickCategories = categories.slice(0, QUICK_CATEGORY_COUNT);
+
+  /** A quick filter toggles; once on, it shows an × and a tap turns it off again. */
+  function renderQuickChip(label: string, pressed: boolean, onClick: () => void, icon?: ReactNode, key?: string, color?: string | null) {
+    return (
+      <button
+        key={key ?? label}
+        type="button"
+        aria-pressed={pressed}
+        onClick={onClick}
+        style={color ? { "--chip-color": color } as CSSProperties : undefined}
+      >
+        {icon}{label}{pressed ? <X size={15} className="mapWsChipClear" aria-hidden="true" /> : null}
+      </button>
+    );
+  }
   const activeCategoryOutsideQuick = category !== "Wszystkie" && !quickCategories.some((option) => option.name === category);
   const summary = [
     category !== "Wszystkie" ? toPluralCategoryName(category) : null,
     dateFilter !== "all" ? DATE_LABELS[dateFilter] : null,
-    priceMode === "free" ? "Bezpłatne" : priceMode === "max" ? "Do wybranej ceny" : null,
+    priceMode === "free" ? "Bezpłatne" : priceMode === "max" ? (maxPrice ? `Do ${maxPrice} zł` : "Do wybranej ceny") : null,
     areaSort === "distance" ? "najbliżej środka mapy" : "według terminu"
   ].filter(Boolean).join(" · ");
   const shownEvents = areaEvents.slice(0, visibleCount);
@@ -333,31 +364,45 @@ export default function MobileMapView({
           {onShowFilters ? <button type="button" onClick={onShowFilters} aria-label="Wszystkie filtry"><SlidersHorizontal size={20} aria-hidden="true" /></button> : null}
         </div>
         <div className="mapWsChips" role="group" aria-label="Szybkie filtry mapy">
+          {/* Filters set elsewhere (place, other dates, a price limit, a category off the quick list) come first, each removable. */}
+          {locationLabel && onClearLocation ? (
+            <button type="button" aria-pressed aria-label={`Usuń filtr: ${locationLabel}`} onClick={onClearLocation}>
+              <MapPin size={16} aria-hidden="true" />{locationLabel}<X size={15} className="mapWsChipClear" aria-hidden="true" />
+            </button>
+          ) : null}
+          {onDateFilterChange && dateFilter !== "all" && dateFilter !== "today" && dateFilter !== "weekend" ? (
+            <button type="button" aria-pressed aria-label={`Usuń filtr: ${DATE_LABELS[dateFilter]}`} onClick={() => onDateFilterChange("all")}>
+              <CalendarDays size={16} aria-hidden="true" />{DATE_LABELS[dateFilter]}<X size={15} className="mapWsChipClear" aria-hidden="true" />
+            </button>
+          ) : null}
+          {onPriceModeChange && priceMode === "max" ? (
+            <button type="button" aria-pressed aria-label={`Usuń filtr: ${maxPrice ? `do ${maxPrice} zł` : "cena"}`} onClick={() => onPriceModeChange("all")}>
+              {maxPrice ? `Do ${maxPrice} zł` : "Do wybranej ceny"}<X size={15} className="mapWsChipClear" aria-hidden="true" />
+            </button>
+          ) : null}
+          {onCategoryChange && activeCategoryOutsideQuick ? (
+            <button type="button" aria-pressed aria-label={`Usuń filtr: ${toPluralCategoryName(category)}`} onClick={() => onCategoryChange("Wszystkie")}>
+              {toPluralCategoryName(category)}<X size={15} className="mapWsChipClear" aria-hidden="true" />
+            </button>
+          ) : null}
           {onDateFilterChange ? (
             <>
-              <button type="button" aria-pressed={dateFilter === "today"} onClick={() => onDateFilterChange(dateFilter === "today" ? "all" : "today")}>Dziś</button>
-              <button type="button" aria-pressed={dateFilter === "weekend"} onClick={() => onDateFilterChange(dateFilter === "weekend" ? "all" : "weekend")}>Ten weekend</button>
+              {renderQuickChip("Dziś", dateFilter === "today", () => onDateFilterChange(dateFilter === "today" ? "all" : "today"))}
+              {renderQuickChip("Ten weekend", dateFilter === "weekend", () => onDateFilterChange(dateFilter === "weekend" ? "all" : "weekend"))}
             </>
           ) : null}
-          {onPriceModeChange ? (
-            <button type="button" aria-pressed={priceMode === "free"} onClick={() => onPriceModeChange(priceMode === "free" ? "all" : "free")}>Bezpłatne</button>
-          ) : null}
-          {onCategoryChange ? (
-            <>
-              {activeCategoryOutsideQuick ? (
-                <button type="button" aria-pressed onClick={() => onCategoryChange("Wszystkie")}>{toPluralCategoryName(category)}</button>
-              ) : null}
-              {quickCategories.map((option) => {
-                const selected = category === option.name;
-                return (
-                  <button key={option.id} type="button" aria-pressed={selected} onClick={() => onCategoryChange(selected ? "Wszystkie" : option.name)} style={{ "--chip-color": option.color || "var(--brand)" } as CSSProperties}>
-                    <CategoryIcon iconName={option.icon} size={16} />
-                    {toPluralCategoryName(option.name)}
-                  </button>
-                );
-              })}
-            </>
-          ) : null}
+          {onPriceModeChange ? renderQuickChip("Bezpłatne", priceMode === "free", () => onPriceModeChange(priceMode === "free" ? "all" : "free")) : null}
+          {onCategoryChange ? quickCategories.map((option) => {
+            const selected = category === option.name;
+            return renderQuickChip(
+              toPluralCategoryName(option.name),
+              selected,
+              () => onCategoryChange(selected ? "Wszystkie" : option.name),
+              <CategoryIcon iconName={option.icon} size={16} />,
+              option.id,
+              option.color
+            );
+          }) : null}
         </div>
       </div>
 
@@ -443,7 +488,7 @@ export default function MobileMapView({
 
       <section
         ref={sheetRef}
-        className={`mapWsSheet ${sheetExpanded ? "mapWsSheetExpanded" : ""}`}
+        className={`mapWsSheet ${sheetExpanded ? "mapWsSheetExpanded" : ""} ${sheetState === "minimized" ? "mapWsSheetMinimized" : ""}`}
         aria-labelledby="map-area-title"
       >
         <div
@@ -477,7 +522,7 @@ export default function MobileMapView({
                 <ArrowDownUp size={16} aria-hidden="true" />
                 <span>{areaSort === "date" ? "Termin" : "Najbliżej"}</span>
               </button>
-              <button type="button" className="mapWsToggle" onClick={() => setSheetExpanded((expanded) => !expanded)} aria-expanded={sheetExpanded}>
+              <button type="button" className="mapWsToggle" onClick={() => setSheetState(sheetExpanded ? "peek" : "expanded")} aria-expanded={sheetExpanded}>
                 {sheetExpanded ? <ChevronDown size={16} aria-hidden="true" /> : <List size={16} aria-hidden="true" />}
                 {sheetExpanded ? "Zwiń" : "Lista"}
               </button>

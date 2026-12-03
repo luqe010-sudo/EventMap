@@ -1783,9 +1783,15 @@ export default function HomePage({
           onShowList={showMobileList}
           onOpenEvent={openMobileEvent}
           dateFilter={dateFilter}
-          onDateFilterChange={setDateFilter}
+          onDateFilterChange={(filter) => {
+            setDateFilter(filter);
+            if (filter !== "custom") setCustomDate("");
+          }}
           priceMode={priceMode}
+          maxPrice={maxPrice}
           onPriceModeChange={setPriceMode}
+          locationLabel={isAllPoland ? undefined : `${getPublicLocationLabel(location.label)}${effectiveRadius ? ` + ${effectiveRadius} km` : ""}`}
+          onClearLocation={handleAllPolandSelect}
           category={category}
           categories={categoryOptions}
           onCategoryChange={setCategory}
@@ -1879,9 +1885,10 @@ const WIDE_PRICE_OPTIONS: Array<{ label: string; value: PriceFilterMode }> = [
 
 const HOME_DOCUMENT_TITLE = "Kalendarz imprez w Polsce – imprezy w okolicy dziś | MapaImprez.pl";
 
+// The map page pans, drags its sheet and scrolls its chips sideways; only the bottom menu leaves it.
 function shouldIgnoreViewSwipe(target: EventTarget | null) {
   return target instanceof Element && Boolean(
-    target.closest("button, input, select, textarea, dialog, [role='button'], .eventCarousel, .eventVenueDeck, .discoveryQuickCategories, .mobileMapPreview, .mapWsSheetGrip, .maplibregl-control-container")
+    target.closest("button, input, select, textarea, dialog, [role='button'], .eventCarousel, .eventVenueDeck, .discoveryQuickCategories, .mobileMapPreview, .mapWorkspace, .maplibregl-control-container")
   );
 }
 

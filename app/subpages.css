@@ -959,7 +959,8 @@ html:root .eventsList .eventCardHPrice {
   html:root .homePageListing:not(.mobileResultsMode) .heroSection { padding: 12px 4px 13px; }
   html:root .homePageListing .heroTitle { margin-bottom: 5px; font-size: clamp(1.5rem, 6.45vw, 2rem); }
   html:root .homePageListing .heroSubtitle { max-width: 245px; font-size: .75rem; line-height: 1.38; }
-  .homePageListing .heroBackdrop { inset: -57px -11px -22px; background-position: 75% 33%; }
+  /* Starts under the 64 px header, like the home hero, so no strip of page colour shows above the photo. */
+  .homePageListing .heroBackdrop { inset: -64px -11px -22px; background-position: 75% 33%; }
   html:root .homePageListing .discoverySearch { gap: 8px; margin-bottom: 8px; }
   .homePageListing .discoverySearchControls { gap: 8px; }
   .homePageListing .discoverySearch .discoverySearchKeywordInput .discoverySearchToggle { display: inline-grid; min-height: 38px; }

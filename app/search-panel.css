@@ -128,7 +128,7 @@ html:root .discoverySearchKeywordInput input::placeholder { color: #c3cbd6; }
 .discoverySearchDatePicker { position: relative; display: flex; align-items: center; }
 /* The select stays the real control; its visible text is drawn by the label
    so phones keep a 16 px control (no focus zoom) with reference-sized text. */
-.discoverySearchDatePicker select {
+.discoverySearchDatePicker .discoverySearchDateTrigger {
   appearance: none;
   width: 100%;
   min-width: 0;
@@ -160,9 +160,8 @@ html:root .discoverySearchKeywordInput input::placeholder { color: #c3cbd6; }
   pointer-events: none;
 }
 .discoverySearchDatePicker > svg { position: absolute; left: var(--date-icon-left); pointer-events: none; }
-.discoverySearchDatePicker > svg:last-child { left: auto; right: var(--date-chevron-right); }
-.discoverySearchDatePicker select option { background: var(--search-panel); color: var(--ink); }
-:is(.discoverySearch, .discoveryFilterPanel) :is(.discoverySearchKeywordInput input, .discoverySearchDatePicker select):focus {
+.discoverySearchDatePicker > svg:last-of-type { left: auto; right: var(--date-chevron-right); }
+:is(.discoverySearch, .discoveryFilterPanel) :is(.discoverySearchKeywordInput input, .discoverySearchDatePicker .discoverySearchDateTrigger):focus {
   outline: none;
   box-shadow: none;
 }
@@ -609,7 +608,7 @@ html:root :is(.discoveryFilterPills, .discoveryFilterCategoryPills) button[aria-
   .discoverySearch :is(.locationBoxDropdownBtn, .locationBoxGpsBtn) { height: 38px; min-height: 38px; }
   .discoverySearchDatePicker { --date-icon-left: 13px; --date-chevron-right: 11px; --date-label-left: 41px; --date-label-right: 30px; }
   .discoverySearchDateLabel { font-size: .8125rem; }
-  .discoverySearchDatePicker select { min-height: 38px; }
+  .discoverySearchDatePicker .discoverySearchDateTrigger { min-height: 38px; }
   /* Keep implicit submit available for keyboards without adding a third row. */
   .discoverySearchSubmit {
     position: absolute;
