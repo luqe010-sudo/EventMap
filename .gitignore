@@ -50,3 +50,4 @@ scraping/
 /engine/deploy/compose.env
 /engine/deploy/env/*.env
 /engine/deploy/secrets/*.env
+/engine/deploy/secrets/*.json

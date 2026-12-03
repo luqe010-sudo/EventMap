@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, LocateFixed, MapPin } from "lucide-react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { ChevronDown, LocateFixed, MapPin, Radar } from "lucide-react";
 import { knownLocations, type KnownLocation } from "@/lib/events";
 import { normalizeText } from "@/lib/filters";
 import { toSlug } from "@/lib/slugs";
@@ -21,7 +21,24 @@ type CityAutocompleteProps = {
   onAllPolandSelect?: () => void;
   priorityLocations?: KnownLocation[];
   placeholder?: string;
+  /** Search radius, offered inside the dropdown only once a place is chosen. */
+  radius?: LocationRadiusControl;
 };
+
+export type LocationRadiusControl = {
+  /** Active radius in km, or null while searching only the chosen place. */
+  km: number | null;
+  /** The slider's left end means "only this place" (known cities); otherwise it starts at 5 km. */
+  allowPlaceOnly: boolean;
+  max: number;
+  onChange: (km: number | null) => void;
+};
+
+const RADIUS_COMMIT_DELAY_MS = 300;
+
+function formatRadius(km: number | null) {
+  return km == null ? "Tylko ta miejscowość" : `+ ${km} km`;
+}
 
 type PhotonFeature = {
   type: "Feature";
@@ -114,7 +131,8 @@ export default function CityAutocomplete({
   onUseGPS,
   onAllPolandSelect,
   priorityLocations = NO_PRIORITY_LOCATIONS,
-  placeholder = "Wpisz miejscowość…"
+  placeholder = "Wpisz miejscowość…",
+  radius
 }: CityAutocompleteProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<KnownLocation[]>(popularCitiesList);
@@ -126,6 +144,22 @@ export default function CityAutocomplete({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const [dropdownMaxHeight, setDropdownMaxHeight] = useState<number>();
+  const radiusMin = radius?.allowPlaceOnly === false ? 5 : 0;
+  // The slider moves freely; the search is updated once the thumb rests.
+  const [radiusDraft, setRadiusDraft] = useState<number | null>(radius?.km ?? null);
+  const radiusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const radiusKm = radius?.km ?? null;
+  const onRadiusChange = radius?.onChange;
+
+  useEffect(() => { setRadiusDraft(radiusKm); }, [radiusKm]);
+  useEffect(() => () => { if (radiusTimerRef.current) clearTimeout(radiusTimerRef.current); }, []);
+
+  function changeRadiusDraft(value: number) {
+    const next = value <= 0 ? null : value;
+    setRadiusDraft(next);
+    if (radiusTimerRef.current) clearTimeout(radiusTimerRef.current);
+    radiusTimerRef.current = setTimeout(() => onRadiusChange?.(next), RADIUS_COMMIT_DELAY_MS);
+  }
 
   const normalizedInput = normalizeText(value);
 
@@ -354,6 +388,26 @@ export default function CityAutocomplete({
       ) : null}
       {isOpen && (
         <div className="autocompleteDropdown" style={dropdownMaxHeight ? { maxHeight: dropdownMaxHeight } : undefined}>
+          {radius ? (
+            <div className="autocompleteRadius">
+              <label className="autocompleteRadiusLabel" htmlFor={`${id}-radius`}>
+                <span><Radar size={15} aria-hidden="true" /> Zasięg</span>
+                <strong>{formatRadius(radiusDraft)}</strong>
+              </label>
+              <input
+                id={`${id}-radius`}
+                type="range"
+                className="autocompleteRadiusSlider"
+                min={radiusMin}
+                max={radius.max}
+                step={5}
+                value={radiusDraft ?? radiusMin}
+                aria-valuetext={formatRadius(radiusDraft)}
+                style={{ "--radius-progress": `${(((radiusDraft ?? radiusMin) - radiusMin) / (radius.max - radiusMin)) * 100}%` } as CSSProperties}
+                onChange={(event) => changeRadiusDraft(Number(event.target.value))}
+              />
+            </div>
+          ) : null}
           {onAllPolandSelect ? (
             <div className="autocompleteActions">
               <button

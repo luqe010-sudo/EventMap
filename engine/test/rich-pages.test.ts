@@ -263,7 +263,7 @@ describe("content pipeline with enrichment and rewrite", () => {
       expect(await run("ai", "ai.rewrite_batch", {})).toMatchObject({ rewritten: 1, accepted: 1, rejected: 0 });
       expect(requests[0].data).toContain("opis_organizatora");
       expect(requests[0].data).toContain("muzyką baroku");
-      expect(await run("content", "content.write", { candidateId: id })).toEqual({ ok: true, rewritten: true });
+      expect(await run("content", "content.write", { candidateId: id })).toMatchObject({ ok: true, rewritten: true });
       const row = db.prepare("SELECT status, description, image FROM candidates WHERE id = ?").get(id) as { status: string; description: string; image: string };
       expect(row.status).toBe("ready");
       expect(row.description).toContain("sięgnie po sonaty Vivaldiego");

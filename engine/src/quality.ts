@@ -15,13 +15,66 @@ export function inPoland(lat: number | null, lon: number | null): boolean {
 const NOT_PUBLIC = /(zamkni[eę]t[aeyi]\b|tylko\s+dla\s+(cz[lł]onk[oó]w|pracownik[oó]w|zaproszonych)|wydarzenie\s+prywatne|private\s+event|odwo[lł]an[aey]|cancelled)/i;
 /** Announcements published in event calendars that are not events. */
 const NOT_EVENT = /^(specjalne\s+ceny|zmiana\s+godzin|nieczynn|og[lł]oszenie|nab[oó]r\b|rekrutacja|komunikat|uwaga[:!]|przerwa\s+(techniczna|świąteczna))/i;
+/**
+ * Calendar entries that are not events for the public, learned from the owner-requested review of
+ * the moderation queue (2026-12-03). Matched on normalizeText() output (lower case, no diacritics).
+ */
+const NOT_EVENT_NORMALIZED: ReadonlyArray<RegExp> = [
+  // Municipal council and committee business published in town-hall calendars.
+  /\b(posiedzeni\w* (komisji|rady|zarzadu)|komisj\w* rewizyjn|sesj\w* (nadzwyczajn|zwyczajn|absolutoryjn|budzetow|rady)|dyzur\w* (radn|rady|czlonk)|bierze udzial w naradzie|narad\w* roczn)/,
+  // Financial statements of the operating company.
+  /\b(sprawozdani\w* (finansow|niezalezn)|bieglego rewidenta|rok obrotowy)\b/,
+  // Monthly digests: "Grudzień z Zielonogórskim Ośrodkiem Kultury", "Kulturalny grudzień", "2026 grudzień".
+  /^(grudzien|styczen|luty|marzec|kwiecien|maj|czerwiec|lipiec|sierpien|wrzesien|pazdziernik|listopad) z (\w+ )*(osrodk|bibliotek|centrum|domem kultury|muzeum|teatrem|filharmoni)/,
+  /^(kulturaln\w+ )(grudzien|styczen|luty|marzec|kwiecien|maj|czerwiec|lipiec|sierpien|wrzesien|pazdziernik|listopad)$/,
+  /^(\d{4} )?(grudzien|styczen|luty|marzec|kwiecien|maj|czerwiec|lipiec|sierpien|wrzesien|pazdziernik|listopad)( \d{4})?$/,
+  // Venue information, calls and promotions.
+  /^(wystawy stale|informacja dotyczaca|zmian\w* (w )?organizacji ruchu|godziny otwarcia|szukamy wystawcow|ruszamy z zapisami|ruszyla akcja|ostatnie dni promocji|nowy cykl \w+ (\w+ )*rozpoczety|badani\w* przesiewow)/,
+  /\bzgloszenia do$/, /\boferta (warsztatow|zajec) stal/, /\bjeden bilet\b.*\btaniej\b/,
+  // Liturgy from parish calendars; a virtual run has no place to go to.
+  /^(sw |swieta )?liturgi|^nabozenstw|\bwirtualnie\b/,
+  // Holiday day-camps with enrolment.
+  /\b(polkoloni\w*|zimowa akademia zabawy)\b/,
+  // Ticket products sold as separate entries.
+  /\b(karnet\w*|one day pass|two days pass|day pass|bilet za bilet|pakiet wystaw)\b/
+];
+/** A page or section heading read as a title: "Blog", "Wydarzenia", "(niedziela)", "… | Najbliższe wydarzenia". */
+const PLACEHOLDER_TITLES = new Set(["blog", "wydarzenia", "wydarzenie", "aktualnosci", "news", "obsada", "kalendarz", "kalendarz wydarzen",
+  "repertuar", "program", "informacje", "informacja", "najblizsze wydarzenia", "imprezy", "events"]);
+export function isPlaceholderTitle(title: string): boolean {
+  const raw = title.trim();
+  if (/^(r\.\s*)?\([^)]*\)\s*$/.test(raw)) return true;
+  if (/\|\s*najbli[zż]sze wydarzenia\s*$/i.test(raw)) return true;
+  // Library branch and section headings: "FILIE OS. GRUNWALDZKIE", "SEKCJA DLA MŁODZIEŻY – BEKA".
+  const words = normalizeText(raw).split(" ");
+  if (words.length <= 5 && (/^(filia|filie|sekcja|dzial|oddzial)$/.test(words[0]) || (words[0] === "dzielnicowa" && words[1] === "biblioteka"))) return true;
+  return PLACEHOLDER_TITLES.has(normalizeText(raw));
+}
+export function isNotEventTitle(title: string): boolean {
+  const normalized = normalizeText(title);
+  return NOT_EVENT.test(title.trim()) || NOT_EVENT_NORMALIZED.some(re => re.test(normalized));
+}
+
 /** Venue outside Poland (border towns: Görlitz, Český Těšín, Frankfurt (Oder)…). */
 const FOREIGN_VENUE = /\((de|cz|sk|lt|ua|by|ru)\)|\b(niemcy|germany|deutschland|czechy|czech republic|cesko|slowacja|slovakia|litwa|lithuania|ukraina|bialorus)\b/;
 
 /** How sure the fallback category is: "strong" = the source's history is ≥85% that category. */
 export type QualityContext = { now?: Date; cityId: string | null; categorySlug: string | null; categoryFromFallback?: boolean | "strong" | "weak"; categoryFromAi?: boolean;
   /** Registry kind of the source; a "venue" source's own calendar takes place at its seat. */
-  sourceKind?: string | null };
+  sourceKind?: string | null;
+  /** The source's current events mostly share this start (see collapsedStartShare): the date was misread. */
+  collapsedDate?: boolean };
+
+/**
+ * A misread date shows up as many different titles of one source sharing one exact start
+ * (teatrslaski.art.pl: all 10 on 03.12 19:00; bibliotekawolin.eu: 18 on 08.12 17:00). A real busy day
+ * (Hevelianum: 6 workshops on each weekend date) is a small share of the source.
+ */
+export const COLLAPSED_MIN_TITLES = 6;
+export const COLLAPSED_MIN_SHARE = 0.6;
+export function isCollapsedStart(sameStartTitles: number, sourceTitles: number): boolean {
+  return sameStartTitles >= COLLAPSED_MIN_TITLES && sourceTitles > 0 && sameStartTitles / sourceTitles >= COLLAPSED_MIN_SHARE;
+}
 
 /** Categories where a start time matters: a date without time is not publishable automatically. */
 const TIMED_CATEGORIES = new Set(["koncerty", "stand-up", "kabaret", "mecze", "imprezy"]);
@@ -51,7 +104,9 @@ export function assessQuality(facts: EventFacts, context: QualityContext): { sco
   if (NOT_PUBLIC.test(facts.title) || facts.keywords.some(keyword => /^(impreza zamkni[eę]ta|wydarzenie prywatne)$/i.test(keyword.trim()))) {
     add("not_public", true, "Tytuł lub kategoria źródła sugeruje wydarzenie zamknięte lub odwołane.");
   }
-  if (NOT_EVENT.test(facts.title.trim())) add("not_event", true, "Ogłoszenie, a nie wydarzenie.");
+  if (isPlaceholderTitle(facts.title)) add("title_placeholder", true, "Tytuł to nagłówek strony lub fragment daty, nie nazwa wydarzenia.");
+  else if (isNotEventTitle(facts.title)) add("not_event", true, "Ogłoszenie, posiedzenie, sprawozdanie, zestawienie lub produkt biletowy — nie wydarzenie.");
+  if (context.collapsedDate) add("date_collapsed", true, "Większość wydarzeń źródła ma ten sam termin — data źle odczytana.");
   if (/\b(zaj[eę]cia|kurs|lekcj[aei]|korepetycj|trening|nab[oó]r)\b/i.test(facts.title)) add("class_like", false, "Zajęcia/kurs — sprawdź, czy to wydarzenie otwarte dla publiczności.");
   if (FOREIGN_VENUE.test(` ${normalizeText([facts.venueName, facts.address, facts.city].filter(Boolean).join(" "))} `)
     || /\((DE|CZ|SK|LT|UA|BY|RU)\)/.test([facts.venueName, facts.address, facts.city].join(" "))) {

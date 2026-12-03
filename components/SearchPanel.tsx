@@ -1,19 +1,20 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, ChevronDown, Filter, Gift, Layers, MapPin, Music, Search, SlidersHorizontal, Smile, Tent, Ticket, Trash2, Wheat, X } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Layers, MapPin, Music, Search, Smile, Tent, Ticket, Trash2, Wheat, X } from "lucide-react";
 import type { CategoryOption, EventCategory, KnownLocation } from "@/lib/events";
 import { PUBLIC_EVENT_QUERY_MAX_LENGTH } from "@/lib/event-search";
-import { MAX_PRICE_FILTER_LIMIT, MAX_RADIUS_FILTER_LIMIT, type DateFilter, type PriceFilterMode } from "@/lib/filters";
+import { MAX_RADIUS_FILTER_LIMIT, type DateFilter, type PriceFilterMode } from "@/lib/filters";
 import { toPluralCategoryName, toPluralCategorySlug, toSlug } from "@/lib/slugs";
-import CityAutocomplete from "@/components/CityAutocomplete";
+import CityAutocomplete, { type LocationRadiusControl } from "@/components/CityAutocomplete";
 import CategoryIcon from "@/components/CategoryIcon";
 
 type SearchPanelProps = {
   query: string;
   onQueryChange: (value: string) => void;
   onShowResults: () => void;
+  /** Bumped by the phone map, whose toolbar has no search fields: opens the full filter sheet. */
   advancedRequest?: number;
   listingToolbar?: ReactNode;
   locationInput: string;
@@ -34,6 +35,7 @@ type SearchPanelProps = {
   onLocationModeChange: (mode: "city" | "radius") => void;
   onRadiusChange: (radius: number) => void;
   onAllPolandSelect: () => void;
+  /** Categories in display order (the server sorts them by popularity). */
   category: EventCategory | "Wszystkie";
   categories: CategoryOption[];
   onCategoryChange: (category: EventCategory | "Wszystkie") => void;
@@ -42,6 +44,10 @@ type SearchPanelProps = {
   onPriceModeChange: (mode: PriceFilterMode) => void;
   onMaxPriceChange: (price: number) => void;
 };
+
+/** "more" = categories + price (the "Więcej" chip); "all" = every filter (phone map, no search fields there). */
+type MenuScope = "more" | "all";
+type MenuState = { scope: MenuScope; presentation: "popover" | "sheet" };
 
 const DATE_OPTIONS: Array<{ label: string; value: DateFilter }> = [
   { label: "Wszystkie terminy", value: "all" },
@@ -52,7 +58,11 @@ const DATE_OPTIONS: Array<{ label: string; value: DateFilter }> = [
   { label: "Własny zakres", value: "custom" }
 ];
 
-const QUICK_CATEGORIES = [
+const PRICE_PRESETS = [20, 50, 100, 200];
+const SHEET_QUERY = "(max-width: 760px)";
+
+/** Hand-drawn icons, colours and short labels for some categories; the order comes from the server. */
+const CATEGORY_LOOK = [
   { slug: "koncerty", icon: Music, color: "#f25ea8" },
   { slug: "festyny", icon: Tent, color: "#ffc52e" },
   { slug: "dozynki", icon: Wheat, color: "#ffb619" },
@@ -60,8 +70,6 @@ const QUICK_CATEGORIES = [
   { slug: "kultura", icon: TheaterMaskIcon, color: "#dc59f7" },
   { slug: "rodzinne", icon: Smile, color: "#ffd34a", label: "Dla dzieci" }
 ];
-
-const MOBILE_FILTER_QUERY = "(max-width: 760px)";
 
 export default function SearchPanel({
   query,
@@ -96,67 +104,117 @@ export default function SearchPanel({
   onMaxPriceChange
 }: SearchPanelProps) {
   const id = useId();
-  const [advancedMode, setAdvancedMode] = useState<"inline" | "sheet" | null>(null);
+  const [menu, setMenu] = useState<MenuState | null>(null);
   const handledRequest = useRef(0);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const [radiusInput, setRadiusInput] = useState(String(radiusKm));
-  const [maxPriceInput, setMaxPriceInput] = useState(String(maxPrice));
+  const dateFromRef = useRef<HTMLInputElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  const [railOverflow, setRailOverflow] = useState({ start: false, end: false });
   const [dateFrom = "", dateTo = ""] = customDate.split("/");
   const isNearby = !isAllPoland && locationMode === "radius" && hasLocationCenter;
+  const canSetRadius = !isAllPoland && hasLocationCenter;
   const hasLocationFeedback = !/^(Szukam |Przeglądasz |Pokazuję |Używam )/.test(locationStatus);
-  const categoriesBySlug = new Map(categories.map((option) => [categorySlug(option), option]));
-  const quickCategories = QUICK_CATEGORIES.flatMap((shortcut) => {
-    const option = categoriesBySlug.get(shortcut.slug);
-    return option ? [{ ...shortcut, option }] : [];
-  });
-  const hasSecondaryCategory = category !== "Wszystkie" && !quickCategories.some(({ option }) => option.name === category);
-  const listingCategory = listingToolbar && hasSecondaryCategory ? categories.find((option) => option.name === category) : undefined;
-  const additionalFilterCount = Number(isNearby) + Number(priceMode !== "all") + Number(hasSecondaryCategory);
   const dateRangeLabel = formatDateRangeLabel(dateFrom, dateTo);
-  const isAdvancedOpen = advancedMode !== null;
-  const advancedId = `${id}-advanced`;
-
-  useEffect(() => { setRadiusInput(String(radiusKm)); }, [radiusKm]);
-  useEffect(() => { setMaxPriceInput(String(maxPrice)); }, [maxPrice]);
+  const menuId = `${id}-menu`;
+  const isMoreOpen = menu?.scope === "more";
 
   useEffect(() => {
     if (!advancedRequest || handledRequest.current === advancedRequest) return;
     handledRequest.current = advancedRequest;
     triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setAdvancedMode("sheet");
+    setMenu({ scope: "all", presentation: "sheet" });
   }, [advancedRequest]);
 
+  // Phone sheet: a modal dialog that locks the page scroll.
   useEffect(() => {
-    if (advancedMode === "inline") {
-      closeRef.current?.focus({ preventScroll: true });
-    }
-    if (advancedMode !== "sheet") return;
+    if (menu?.presentation !== "sheet") return;
     const dialog = dialogRef.current;
     if (!dialog) return;
     const previousOverflow = document.body.style.overflow;
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     closeRef.current?.focus({ preventScroll: true });
     document.body.style.overflow = "hidden";
     return () => {
       if (dialog.open) dialog.close();
       document.body.style.overflow = previousOverflow;
     };
-  }, [advancedMode]);
+  }, [menu?.presentation]);
 
-  function openAdvancedFilters(trigger: HTMLElement) {
-    if (advancedMode) {
-      closeAdvancedFilters();
+  // Desktop popover: closes on a click outside it or on Escape.
+  useEffect(() => {
+    if (menu?.presentation !== "popover") return;
+    closeRef.current?.focus({ preventScroll: true });
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (popoverRef.current?.contains(target) || moreRef.current?.contains(target)) return;
+      setMenu(null);
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setMenu(null);
+      triggerRef.current?.focus({ preventScroll: true });
+      triggerRef.current = null;
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menu?.presentation]);
+
+  const updateRailOverflow = useCallback(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const start = rail.scrollLeft > 2;
+    const end = rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 2;
+    setRailOverflow((current) => current.start === start && current.end === end ? current : { start, end });
+  }, []);
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    updateRailOverflow();
+    const observer = new ResizeObserver(updateRailOverflow);
+    observer.observe(rail);
+    return () => observer.disconnect();
+  }, [updateRailOverflow, categories.length]);
+
+  // Keep the selected category in view (e.g. after opening a category URL) without moving the page.
+  useLayoutEffect(() => {
+    const rail = railRef.current;
+    const selected = rail?.querySelector<HTMLElement>('button[aria-pressed="true"]');
+    if (!rail || !selected) return;
+    const left = selected.offsetLeft - rail.offsetLeft;
+    const right = left + selected.offsetWidth;
+    if (left < rail.scrollLeft) rail.scrollLeft = Math.max(0, left - 40);
+    else if (right > rail.scrollLeft + rail.clientWidth) rail.scrollLeft = right - rail.clientWidth + 40;
+    updateRailOverflow();
+  }, [category, updateRailOverflow]);
+
+  function scrollRail(direction: -1 | 1) {
+    const rail = railRef.current;
+    if (!rail) return;
+    rail.scrollBy({ left: direction * Math.max(160, rail.clientWidth * 0.7), behavior: "smooth" });
+  }
+
+  function toggleMoreMenu(trigger: HTMLElement) {
+    if (menu) {
+      closeMenu();
       return;
     }
     triggerRef.current = trigger;
-    setAdvancedMode(window.matchMedia(MOBILE_FILTER_QUERY).matches ? "sheet" : "inline");
+    setMenu({ scope: "more", presentation: window.matchMedia(SHEET_QUERY).matches ? "sheet" : "popover" });
   }
 
-  function closeAdvancedFilters() {
+  function closeMenu() {
     dialogRef.current?.close();
-    setAdvancedMode(null);
+    setMenu(null);
     triggerRef.current?.focus({ preventScroll: true });
     triggerRef.current = null;
   }
@@ -166,6 +224,37 @@ export default function SearchPanel({
     if (filter !== "custom") onCustomDateChange("");
   }
 
+  function updateDateRange(from: string, to: string) {
+    onCustomDateChange(to ? `${from}/${to}` : from);
+  }
+
+  function changePrice(value: string) {
+    if (value === "all" || value === "free") {
+      onPriceModeChange(value);
+      return;
+    }
+    onMaxPriceChange(Number(value));
+    onPriceModeChange("max");
+  }
+
+  // Hidden in the location dropdown; only offered once a place with coordinates is chosen.
+  const radiusControl: LocationRadiusControl | undefined = canSetRadius ? {
+    km: isNearby ? radiusKm : null,
+    allowPlaceOnly: canSearchCity,
+    max: MAX_RADIUS_FILTER_LIMIT,
+    onChange: (km) => {
+      if (km == null) onLocationModeChange("city");
+      else onRadiusChange(km);
+    }
+  } : undefined;
+
+  const priceValue = priceMode === "max" ? String(maxPrice) : priceMode;
+  const priceOptions = [
+    { value: "all", label: "Każda cena" },
+    { value: "free", label: "Za darmo" },
+    ...withCurrent(PRICE_PRESETS, priceMode === "max" ? maxPrice : null).map((price) => ({ value: String(price), label: `Do ${price} zł` }))
+  ];
+
   const activeFilters = [
     query.trim() ? { key: "query", label: query.trim(), clear: () => onQueryChange("") } : null,
     !isAllPoland ? { key: "location", label: isNearby ? `${locationInput} + ${radiusKm} km` : locationInput, clear: onAllPolandSelect } : null,
@@ -173,18 +262,16 @@ export default function SearchPanel({
     priceMode !== "all" ? { key: "price", label: priceMode === "free" ? "Za darmo" : `Do ${maxPrice} zł`, clear: () => onPriceModeChange("all") } : null,
     category !== "Wszystkie" ? { key: "category", label: toPluralCategoryName(category), clear: () => onCategoryChange("Wszystkie") } : null
   ];
+  const menuHasFilters = menu?.scope === "all" ? activeFilters.some(Boolean) : priceMode !== "all" || category !== "Wszystkie";
 
-  function clearFilters() {
+  function clearMenuFilters() {
+    onPriceModeChange("all");
+    onCategoryChange("Wszystkie");
+    if (menu?.scope !== "all") return;
     onQueryChange("");
     onLocationInputChange("");
     onAllPolandSelect();
     changeDate("all");
-    onPriceModeChange("all");
-    onCategoryChange("Wszystkie");
-  }
-
-  function updateDateRange(from: string, to: string) {
-    onCustomDateChange(to ? `${from}/${to}` : from);
   }
 
   function renderLocation(inputId: string) {
@@ -198,22 +285,23 @@ export default function SearchPanel({
         onAllPolandSelect={onAllPolandSelect}
         priorityLocations={citySuggestions}
         placeholder={isAllPoland ? "Cała Polska" : "Wpisz miejscowość…"}
+        radius={radiusControl}
       />
     );
   }
 
-  function renderDatePicker(inputId: string, compact = false) {
+  function renderDatePicker(inputId: string) {
     return (
       <div className="discoverySearchDatePicker">
         <CalendarDays size={20} aria-hidden="true" />
-        <span className="discoverySearchDateLabel" aria-hidden="true">{dateOptionLabel(dateFilter, compact)}</span>
+        <span className="discoverySearchDateLabel" aria-hidden="true">{dateOptionLabel(dateFilter)}</span>
         <select id={inputId} value={dateFilter} onChange={(event) => {
           const next = event.target.value as DateFilter;
           changeDate(next);
-          if (compact && next === "custom" && !isAdvancedOpen) openAdvancedFilters(event.currentTarget);
+          if (next === "custom") requestAnimationFrame(() => dateFromRef.current?.focus({ preventScroll: true }));
         }}>
           {DATE_OPTIONS.map(({ value }) => (
-            <option key={value} value={value}>{dateOptionLabel(value, compact)}</option>
+            <option key={value} value={value}>{dateOptionLabel(value)}</option>
           ))}
         </select>
         <ChevronDown size={17} aria-hidden="true" />
@@ -221,27 +309,46 @@ export default function SearchPanel({
     );
   }
 
-  function dateOptionLabel(value: DateFilter, compact: boolean) {
-    if (compact && value === "all") return "Wybierz datę";
-    if (compact && value === "custom" && dateRangeLabel) return dateRangeLabel;
+  function dateOptionLabel(value: DateFilter) {
+    if (value === "all") return "Wybierz datę";
+    if (value === "custom" && dateRangeLabel) return dateRangeLabel;
     return DATE_OPTIONS.find((option) => option.value === value)?.label ?? "";
   }
 
-  function renderCategory(option?: CategoryOption, quick = false) {
-    const shortcut = option ? QUICK_CATEGORIES.find(({ slug }) => slug === categorySlug(option)) : null;
-    const Icon = option ? shortcut?.icon : Layers;
+  function renderDateRange(inline: boolean) {
+    return (
+      <div className={`discoverySearchDateRange${inline ? " discoverySearchDateRangeInline" : ""}`} role="group" aria-label="Własny zakres dat">
+        <label>
+          <span>Od</span>
+          <input ref={inline ? dateFromRef : undefined} type="date" value={dateFrom} onChange={(event) => {
+            const value = event.target.value;
+            updateDateRange(value, dateTo && value > dateTo ? value : dateTo);
+          }} />
+        </label>
+        <label>
+          <span>Do</span>
+          <input type="date" value={dateTo} min={dateFrom || undefined} onChange={(event) => {
+            const value = event.target.value;
+            updateDateRange(dateFrom && value && value < dateFrom ? value : dateFrom, value);
+          }} />
+        </label>
+      </div>
+    );
+  }
+
+  function renderCategory(option?: CategoryOption) {
+    const look = option ? CATEGORY_LOOK.find(({ slug }) => slug === categorySlug(option)) : null;
+    const Icon = option ? look?.icon : Layers;
     const name = option?.name ?? "Wszystkie";
     const selected = category === name;
-    const label = option ? (quick && shortcut?.label) || toPluralCategoryName(name) : name;
+    const label = option ? look?.label || toPluralCategoryName(name) : "Wszystkie";
     return (
       <button
         type="button"
         key={option?.id ?? "all"}
-        className={quick && (!option || shortcut?.slug === "rodzinne") ? "discoverySearchDesktopShortcut" : undefined}
         aria-pressed={selected}
-        data-shortcut={quick ? shortcut?.slug : undefined}
         onClick={() => onCategoryChange(selected ? "Wszystkie" : name)}
-        style={categoryColor(shortcut?.color ?? option?.color ?? "var(--brand)")}
+        style={categoryColor(look?.color ?? option?.color ?? "var(--search-accent)")}
       >
         {Icon ? <Icon size={21} aria-hidden="true" /> : <CategoryIcon iconName={option?.icon} size={21} />}
         <span>{label}</span>
@@ -249,146 +356,76 @@ export default function SearchPanel({
     );
   }
 
+  function renderPills(label: string, value: string, options: Array<{ value: string; label: string }>, onChange: (value: string) => void) {
+    return (
+      <div className="discoveryFilterPills" role="group" aria-label={label}>
+        {options.map((option) => (
+          <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)}>{option.label}</button>
+        ))}
+      </div>
+    );
+  }
+
   const locationFeedback = (
     <p className={`discoverySearchStatus${hasLocationFeedback ? "" : " discoverySearchVisuallyHidden"}`} role="status">{locationStatus}</p>
   );
 
-  const advancedContents = (
+  const menuContents = menu ? (
     <>
       <div className="discoveryFilterHeader">
-        <h2 id={`${id}-filter-heading`}>Filtry wydarzeń</h2>
-        <button ref={closeRef} type="button" className="discoveryFilterClose" aria-label="Zamknij filtry" onClick={closeAdvancedFilters}><X size={21} aria-hidden="true" /></button>
+        <h2 id={`${id}-menu-heading`}>{menu.scope === "all" ? "Filtry wydarzeń" : "Kategorie i cena"}</h2>
+        <button ref={closeRef} type="button" className="discoveryFilterClose" aria-label="Zamknij" onClick={closeMenu}><X size={20} aria-hidden="true" /></button>
       </div>
 
-      {activeFilters.some(Boolean) ? (
+      {menu.scope === "all" && activeFilters.some(Boolean) ? (
         <div className="discoveryFilterChips" role="group" aria-label="Aktywne filtry">
           {activeFilters.map((filter) => filter?.label ? (
             <button key={filter.key} type="button" aria-label={`Usuń filtr ${filter.label}`} onClick={filter.clear}>
-              <span>{filter.label}</span> <X size={14} aria-hidden="true" />
+              <span>{filter.label}</span> <X size={13} aria-hidden="true" />
             </button>
           ) : null)}
         </div>
       ) : null}
 
       <div className="discoverySearchAdvanced">
-        <fieldset className="discoveryFilterSection discoveryFilterWhere">
-          <legend className="discoveryFilterSectionTitle"><MapPin size={18} aria-hidden="true" />Gdzie</legend>
-          {advancedMode === "sheet" ? (
-            <div className="discoverySearchField discoveryFilterLocation">
-              <label className="discoverySearchVisuallyHidden" htmlFor={`${id}-sheet-location`}>Miejscowość</label>
-              {renderLocation(`${id}-sheet-location`)}
-              {locationFeedback}
+        {menu.scope === "all" ? (
+          <>
+            <div className="discoveryFilterSection">
+              <h3 className="discoveryFilterSectionTitle"><MapPin size={16} aria-hidden="true" />Gdzie</h3>
+              <div className="discoverySearchField discoveryFilterLocation">
+                <label className="discoverySearchVisuallyHidden" htmlFor={`${id}-sheet-location`}>Miejscowość</label>
+                {renderLocation(`${id}-sheet-location`)}
+                {locationFeedback}
+              </div>
             </div>
-          ) : null}
-          {/* The area choice only matters once a place is chosen; "Cała Polska" then resets it. */}
-          {!isAllPoland ? (
-            <div className="discoverySearchSegments" role="group" aria-label="Obszar wyszukiwania">
-              {canSearchCity ? <button type="button" aria-pressed={locationMode === "city"} onClick={() => onLocationModeChange("city")}>W mieście</button> : null}
-              <button type="button" aria-pressed={locationMode === "radius"} disabled={!hasLocationCenter} onClick={() => onLocationModeChange("radius")}>W okolicy</button>
-              <button type="button" aria-pressed={false} onClick={onAllPolandSelect}>Cała Polska</button>
+            <div className="discoveryFilterSection">
+              <h3 className="discoveryFilterSectionTitle"><CalendarDays size={16} aria-hidden="true" />Kiedy</h3>
+              {renderPills("Termin", dateFilter, DATE_OPTIONS, (value) => changeDate(value as DateFilter))}
+              {dateFilter === "custom" ? renderDateRange(false) : null}
             </div>
-          ) : null}
-          {isNearby ? (
-            <div className="discoverySearchRangeRow">
-              <input
-                type="range" className="discoverySearchSlider" min={5} max={MAX_RADIUS_FILTER_LIMIT} step={1} value={radiusKm}
-                onChange={(event) => onRadiusChange(Number(event.target.value))}
-                style={{ "--discovery-range-progress": `${((radiusKm - 5) / (MAX_RADIUS_FILTER_LIMIT - 5)) * 100}%` } as CSSProperties}
-                aria-label="Promień wyszukiwania" aria-valuetext={`${radiusKm} km`} aria-describedby={`${id}-radius-help`}
-              />
-              <label className="discoverySearchNumber">
-                <input type="text" inputMode="numeric" value={radiusInput} aria-label="Promień w kilometrach"
-                  onFocus={(event) => event.currentTarget.select()}
-                  onBlur={() => setRadiusInput(String(radiusKm))}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setRadiusInput(value);
-                    if (isWithinRange(value, 5, MAX_RADIUS_FILTER_LIMIT)) onRadiusChange(Number(value));
-                  }} />
-                <span>km</span>
-              </label>
-            </div>
-          ) : null}
-          <p className="discoverySearchHelp" id={`${id}-radius-help`}>
-            {isAllPoland
-              ? advancedMode === "sheet" ? "Wpisz miejscowość, aby zawęzić wyniki i ustawić promień." : "Wybierz miejscowość w wyszukiwarce, aby ustawić promień."
-              : !hasLocationCenter ? "Lokalizacja bez współrzędnych. Możesz szukać w mieście."
-              : isNearby ? "Promień liczony od wybranej lokalizacji." : "Wybierz „W okolicy”, aby dodać miejscowości w promieniu."}
-          </p>
-        </fieldset>
+          </>
+        ) : null}
 
-        <fieldset className="discoveryFilterSection discoveryFilterDates">
-          <legend className="discoveryFilterSectionTitle"><CalendarDays size={18} aria-hidden="true" />Kiedy</legend>
-          <div className="discoveryFilterPills" role="group" aria-label="Termin">
-            {DATE_OPTIONS.map(({ label, value }) => (
-              <button key={value} type="button" aria-pressed={dateFilter === value} onClick={() => changeDate(value)}>{label}</button>
-            ))}
-          </div>
-          {dateFilter === "custom" ? (
-            <div className="discoverySearchDateRange">
-              <label>
-                <span>Od</span>
-                <input type="date" value={dateFrom} onChange={(event) => {
-                  const value = event.target.value;
-                  updateDateRange(value, dateTo && value > dateTo ? value : dateTo);
-                }} />
-              </label>
-              <label>
-                <span>Do</span>
-                <input type="date" value={dateTo} onChange={(event) => {
-                  const value = event.target.value;
-                  updateDateRange(dateFrom && value && value < dateFrom ? value : dateFrom, value);
-                }} />
-              </label>
-            </div>
-          ) : null}
-        </fieldset>
-
-        <fieldset className="discoveryFilterSection discoveryFilterPrice">
-          <legend className="discoveryFilterSectionTitle"><Ticket size={18} aria-hidden="true" />Cena</legend>
-          <div className="discoverySearchSegments" role="group" aria-label="Cena biletu">
-            <button type="button" aria-pressed={priceMode === "all"} onClick={() => onPriceModeChange("all")}>Bez limitu</button>
-            <button type="button" aria-pressed={priceMode === "free"} onClick={() => onPriceModeChange("free")}>Za darmo</button>
-            <button type="button" aria-pressed={priceMode === "max"} onClick={() => onPriceModeChange("max")}>Do kwoty</button>
-          </div>
-          {priceMode === "max" ? (
-            <div className="discoverySearchRangeRow">
-              <input
-                type="range" className="discoverySearchSlider" min={0} max={MAX_PRICE_FILTER_LIMIT} step={1} value={maxPrice}
-                onChange={(event) => onMaxPriceChange(Number(event.target.value))}
-                style={{ "--discovery-range-progress": `${(maxPrice / MAX_PRICE_FILTER_LIMIT) * 100}%` } as CSSProperties}
-                aria-label="Maksymalna cena biletu" aria-valuetext={`${maxPrice} zł`}
-              />
-              <label className="discoverySearchNumber">
-                <input type="text" inputMode="numeric" value={maxPriceInput} aria-label="Maksymalna cena w złotych"
-                  onFocus={(event) => event.currentTarget.select()}
-                  onBlur={() => setMaxPriceInput(String(maxPrice))}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setMaxPriceInput(value);
-                    if (isWithinRange(value, 0, MAX_PRICE_FILTER_LIMIT)) onMaxPriceChange(Number(value));
-                  }} />
-                <span>zł</span>
-              </label>
-            </div>
-          ) : null}
-        </fieldset>
-
-        <fieldset className="discoveryFilterSection discoveryFilterCategories">
-          <legend className="discoveryFilterSectionTitle"><Layers size={18} aria-hidden="true" />Kategoria</legend>
-          <div className="discoverySearchCategoryOptions">
+        <div className="discoveryFilterSection">
+          <h3 className="discoveryFilterSectionTitle"><Layers size={16} aria-hidden="true" />Kategoria</h3>
+          <div className="discoverySearchCategoryOptions discoveryFilterCategoryPills">
             {renderCategory()}
             {categories.map((option) => renderCategory(option))}
           </div>
-        </fieldset>
+        </div>
+
+        <div className="discoveryFilterSection">
+          <h3 className="discoveryFilterSectionTitle"><Ticket size={16} aria-hidden="true" />Cena</h3>
+          {renderPills("Cena biletu", priceValue, priceOptions, changePrice)}
+        </div>
       </div>
 
       <div className="discoveryFilterFooter">
-        <button type="button" className="discoverySearchClear" onClick={clearFilters} disabled={!activeFilters.some(Boolean)}><Trash2 size={16} aria-hidden="true" />Wyczyść filtry</button>
-        <button type="button" className="discoveryFilterDone" onClick={closeAdvancedFilters}>Gotowe</button>
+        <button type="button" className="discoverySearchClear" onClick={clearMenuFilters} disabled={!menuHasFilters}><Trash2 size={16} aria-hidden="true" />Wyczyść</button>
+        <button type="button" className="discoveryFilterDone" onClick={closeMenu}>{menu.presentation === "sheet" ? "Pokaż wyniki" : "Gotowe"}</button>
       </div>
     </>
-  );
+  ) : null;
 
   return (
     <section className="discoverySearch" id="search-panel" aria-labelledby={`${id}-heading`}>
@@ -409,90 +446,65 @@ export default function SearchPanel({
           <div className="discoverySearchKeywordInput">
             <Search size={21} aria-hidden="true" />
             <input id={`${id}-query`} type="search" maxLength={PUBLIC_EVENT_QUERY_MAX_LENGTH} placeholder="Szukaj wydarzeń, np. „jarmark”, „koncert”, „festiwal”…" value={query} onChange={(event) => onQueryChange(event.target.value)} />
-            <button
-              type="button" className="discoverySearchToggle" aria-label={additionalFilterCount ? `Filtry zaawansowane (${additionalFilterCount})` : "Filtry zaawansowane"}
-              aria-expanded={isAdvancedOpen} aria-haspopup={advancedMode === "sheet" ? "dialog" : undefined} aria-controls={isAdvancedOpen ? advancedId : undefined}
-              onClick={(event) => openAdvancedFilters(event.currentTarget)}
-            >
-              <SlidersHorizontal size={20} aria-hidden="true" />
-              {additionalFilterCount > 0 ? <span className="discoverySearchFilterCount" aria-hidden="true">{additionalFilterCount}</span> : null}
-            </button>
           </div>
         </div>
 
         <div className="discoverySearchField discoverySearchDate">
           <label className="discoverySearchVisuallyHidden" htmlFor={`${id}-date`}>Termin</label>
-          {renderDatePicker(`${id}-date`, true)}
+          {renderDatePicker(`${id}-date`)}
         </div>
+
+        {dateFilter === "custom" ? renderDateRange(true) : null}
 
         <button type="submit" className="discoverySearchSubmit"><Search size={20} aria-hidden="true" /> Szukaj</button>
       </form>
 
-      <fieldset className="discoverySearchCategories">
-        <legend className="discoverySearchVisuallyHidden">Szybkie filtry</legend>
-        <div className="discoverySearchCategoryOptions">
-          {renderCategory(undefined, true)}
-          {quickCategories.map(({ option }) => renderCategory(option, true))}
-          {listingCategory ? renderCategory(listingCategory, true) : null}
-          <button type="button" className="discoverySearchDesktopShortcut" aria-pressed={priceMode === "free"} onClick={() => onPriceModeChange(priceMode === "free" ? "all" : "free")} style={categoryColor("#22e0a0")}>
-            <Gift size={21} aria-hidden="true" /><span>Za darmo</span>
-          </button>
-          <button type="button" className="discoverySearchDesktopShortcut" aria-pressed={dateFilter === "weekend"} onClick={() => changeDate(dateFilter === "weekend" ? "all" : "weekend")} style={categoryColor("#35aafd")}>
-            <CalendarDays size={21} aria-hidden="true" /><span>Na weekend</span>
-          </button>
-          <button
-            type="button" className="discoverySearchMore" aria-expanded={isAdvancedOpen} aria-haspopup="dialog" aria-controls={isAdvancedOpen ? advancedId : undefined}
-            onClick={(event) => openAdvancedFilters(event.currentTarget)} style={categoryColor("var(--ink-secondary)")}
-          >
-            <MoreCategoriesIcon size={21} /><span>Więcej</span>
-            {additionalFilterCount > 0 ? <span className="discoverySearchFilterCount" aria-hidden="true">{additionalFilterCount}</span> : null}
-          </button>
+      <div className="discoverySearchCategoryBar">
+        <div className={`discoverySearchCategories${railOverflow.start ? " canScrollStart" : ""}${railOverflow.end ? " canScrollEnd" : ""}`} role="group" aria-label="Kategorie">
+          <button type="button" className="discoverySearchRailArrow isStart" tabIndex={-1} aria-hidden="true" onClick={() => scrollRail(-1)}><ChevronLeft size={18} /></button>
+          <div ref={railRef} className="discoverySearchCategoryOptions" onScroll={updateRailOverflow}>
+            {renderCategory()}
+            {categories.map((option) => renderCategory(option))}
+          </div>
+          <button type="button" className="discoverySearchRailArrow isEnd" tabIndex={-1} aria-hidden="true" onClick={() => scrollRail(1)}><ChevronRight size={18} /></button>
         </div>
-      </fieldset>
 
-      {listingToolbar ? (
-        <div className="listingToolbar">
-          {listingToolbar}
-          <button
-            type="button" className="listingToolbarFilters" aria-expanded={isAdvancedOpen} aria-haspopup="dialog" aria-controls={isAdvancedOpen ? advancedId : undefined}
-            onClick={(event) => openAdvancedFilters(event.currentTarget)}
-          >
-            <Filter size={16} aria-hidden="true" /> Filtry
-            {activeFilters.some(Boolean) ? <span className="listingToolbarFilterDot" aria-hidden="true" /> : null}
-          </button>
-        </div>
-      ) : null}
-
-      {advancedMode === "inline" ? (
-        <div
-          className="discoveryFilterPanel discoveryFilterInline" id={advancedId} role="region" aria-labelledby={`${id}-filter-heading`}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              closeAdvancedFilters();
-            }
-          }}
+        <button
+          ref={moreRef} type="button" className={`discoverySearchMore${priceMode !== "all" ? " isActive" : ""}`}
+          aria-expanded={isMoreOpen} aria-haspopup="dialog" aria-controls={isMoreOpen ? menuId : undefined}
+          aria-label={priceMode !== "all" ? "Więcej: kategorie i cena (aktywny filtr ceny)" : "Więcej: kategorie i cena"}
+          onClick={(event) => toggleMoreMenu(event.currentTarget)}
         >
-          {advancedContents}
-        </div>
-      ) : null}
-      {advancedMode === "sheet" ? createPortal(
+          <MoreCategoriesIcon size={21} /><span>Więcej</span>
+          {priceMode !== "all" ? <span className="discoverySearchFilterCount" aria-hidden="true">1</span> : null}
+        </button>
+
+        {menu?.presentation === "popover" ? (
+          <div ref={popoverRef} className="discoveryFilterPanel discoveryFilterPopover" id={menuId} role="dialog" aria-labelledby={`${id}-menu-heading`}>
+            {menuContents}
+          </div>
+        ) : null}
+      </div>
+
+      {listingToolbar ? <div className="listingToolbar">{listingToolbar}</div> : null}
+
+      {menu?.presentation === "sheet" ? createPortal(
         <dialog
           ref={dialogRef}
           className="discoveryFilterPanel discoveryFilterDialog"
-          id={advancedId}
-          aria-labelledby={`${id}-filter-heading`}
+          id={menuId}
+          aria-labelledby={`${id}-menu-heading`}
           onCancel={(event) => {
             event.preventDefault();
-            closeAdvancedFilters();
+            closeMenu();
           }}
           onClick={(event) => {
             if (event.target !== event.currentTarget) return;
             const rect = event.currentTarget.getBoundingClientRect();
-            if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeAdvancedFilters();
+            if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeMenu();
           }}
         >
-          {advancedContents}
+          {menuContents}
         </dialog>,
         document.body
       ) : null}
@@ -502,6 +514,11 @@ export default function SearchPanel({
 
 function categorySlug(option: CategoryOption) {
   return toPluralCategorySlug(option.slug || toSlug(option.name));
+}
+
+/** Presets plus the current value when a URL brought one that is not a preset. */
+function withCurrent(presets: number[], current: number | null) {
+  return current == null || presets.includes(current) ? presets : [...presets, current].sort((a, b) => a - b);
 }
 
 function MoreCategoriesIcon({ size = 21 }: { size?: number }) {
@@ -518,11 +535,6 @@ function RunningIcon({ size = 21 }: { size?: number }) {
 
 function categoryColor(color: string) {
   return { "--search-category-color": color } as CSSProperties;
-}
-
-function isWithinRange(value: string, min: number, max: number) {
-  const parsed = Number(value);
-  return /^\d+$/.test(value) && parsed >= min && parsed <= max;
 }
 
 function formatDateRangeLabel(from: string, to: string) {

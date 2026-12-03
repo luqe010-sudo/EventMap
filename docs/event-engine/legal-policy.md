@@ -57,3 +57,4 @@ Prywatność właściciela (decyzja z 2026-11-30: „legalnie” nie znaczy „p
 1. Zatwierdzenie reguł L4/L5/L6 (lub części).
 2. Czy portale miejskie (np. kalendarz miasta zbierający wydarzenia wielu podmiotów) traktować jako L6, czy kierować pojedynczo do decyzji.
 3. Ewentualna konsultacja prawnika ws. prawa sui generis baz danych przy dużej skali z jednej domeny (silnik już ogranicza się do własnych wydarzeń organizatora).
+4. Portale biletowe jako źródło odkrywania i weryfikacji (propozycja 2026-12-03, bez zmiany L0): `ticket-portals.md`.

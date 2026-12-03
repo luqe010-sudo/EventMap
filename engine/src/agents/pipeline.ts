@@ -11,11 +11,16 @@ import { factsForWriter, SOURCE_NOTE, writeDescriptions } from "../content.ts";
 import { type Db, json, nowIso } from "../db.ts";
 import { classifyEventForDiscovery } from "../event-classification.ts";
 import { type EventFacts, normalizeText, sha256 } from "../facts.ts";
-import { assessQuality, classifyCategory, type EventRef, fallbackCategory, fallbackStrength, inPoland, isSameEvent, type QualityIssue } from "../quality.ts";
+import { assessQuality, classifyCategory, type EventRef, fallbackCategory, fallbackStrength, inPoland, isCollapsedStart, isSameEvent, type QualityIssue } from "../quality.ts";
 import { getSource, updateSource } from "../sources.ts";
 import { ensureOwnerPolicyDecision, ownerPolicies, sourceContext } from "../owner-policy.ts";
 import { findVenue, rememberVenue, streetFromVenue, syncCityLocations } from "../venues.ts";
 import { eventOpportunity, eventWeights, priorityFromScore } from "../growth.ts";
+import { eventEndsAt, indexedPathSet, type LeadDecision, leadDecision, readIndexedPages, storeIndexedPages } from "../lead-time.ts";
+import { type PublicationTier, publicationTier, type TierDecision, tierNote } from "../tiers.ts";
+import { fetchPagesWithImpressions } from "../gsc.ts";
+import type { Catalog } from "../supabase.ts";
+import type { EngineConfig } from "../config.ts";
 import type { DefaultVenue } from "./discovery.ts";
 import { audit, bumpMetric, metricsForDay, recall, remember, warsawDay } from "../store.ts";
 import { CITY_DAILY_CAP, CITY_MIN_WAITING_EVENTS, citySlug, pickCity, plausibleCityName, type VerifiedCity } from "../cities.ts";
@@ -26,8 +31,28 @@ type CandidateRow = {
   id: number; source_id: number; external_id: string; fingerprint: string; facts: string; status: string; quality_score: number | null;
   category_slug: string | null; city_id: string | null; city_name: string | null; voivodeship: string | null; short_description: string | null;
   description: string | null; supabase_event_id: string | null; supabase_updated_at: string | null; last_seen_at: string;
-  image: string | null; enriched_at: string | null; quality_issues: string | null;
+  image: string | null; enriched_at: string | null; quality_issues: string | null; tier: string | null;
 };
+
+/**
+ * True when this event's exact start is shared by most of the source's current titles — the reader
+ * took one date (page date, today, a heading) for every entry. Duplicates and retracted rows do not count.
+ */
+export function startCollapsed(db: Db, sourceId: number, facts: EventFacts, now: Date): boolean {
+  const rows = db.prepare(`SELECT json_extract(facts, '$.title') AS title, json_extract(facts, '$.startAt') AS startAt FROM candidates
+    WHERE source_id = ? AND status NOT IN ('duplicate', 'retracted') AND COALESCE(json_extract(facts, '$.endAt'), json_extract(facts, '$.startAt')) >= ?`)
+    .all(sourceId, now.toISOString()) as Array<{ title: string | null; startAt: string | null }>;
+  const titles = new Set<string>();
+  const sameStart = new Set<string>([normalizeText(facts.title)]);
+  titles.add(normalizeText(facts.title));
+  for (const row of rows) {
+    if (!row.title) continue;
+    const key = normalizeText(row.title);
+    titles.add(key);
+    if (row.startAt === facts.startAt) sameStart.add(key);
+  }
+  return isCollapsedStart(sameStart.size, titles.size);
+}
 
 function loadCandidate(db: Db, id: number): { row: CandidateRow; facts: EventFacts } {
   const row = db.prepare("SELECT * FROM candidates WHERE id = ?").get(id) as unknown as CandidateRow | undefined;
@@ -61,6 +86,51 @@ export function scoreCandidate(db: Db, id: number, now: Date): number | null {
   db.prepare("UPDATE candidates SET opportunity_score = ?, opportunity_detail = ? WHERE id = ?").run(detail.score, JSON.stringify(detail), id);
   return detail.score;
 }
+
+/** Lead-time rule for a new event (lead-time.ts): ends far enough ahead, or lands on a page Google already shows. */
+function leadFor(db: Db, config: EngineConfig, catalog: Catalog, input: { facts: EventFacts; cityId: string | null; categorySlug: string | null; now: Date }): LeadDecision {
+  const city = input.cityId ? catalog.cities.find(item => item.id === input.cityId) ?? null : null;
+  return leadDecision({
+    facts: input.facts, now: input.now, minLeadDays: config.publishMinLeadDays,
+    citySlug: city?.slug ?? null, categorySlug: input.categorySlug, indexed: indexedPathSet(db, input.now)
+  });
+}
+
+function holdForShortLead(db: Db, id: number, decision: Extract<LeadDecision, { publish: false }>, patch: Record<string, string | number | null> = {}): void {
+  const message = `Kończy się za ${decision.endsInDays} dni (< ${decision.minLeadDays}) — Google nie zdąży zaindeksować strony; ` +
+    (decision.indexedData ? `żadna ze stron ${decision.checkedPages.join(", ") || "(brak miasta)"} nie ma wyświetleń w Search Console.` : "brak danych z Search Console.");
+  setCandidate(db, id, { ...patch, status: "short_lead", lead_note: message });
+  bumpMetric(db, "short_lead");
+}
+
+/** Publication tier of a candidate from its stored facts, issues, EOS and image (tiers.ts); stored with its reasons. */
+export function tierCandidate(db: Db, config: EngineConfig, id: number): TierDecision | null {
+  const row = db.prepare("SELECT facts, fingerprint, source_id, category_slug, city_name, opportunity_score, quality_issues, image FROM candidates WHERE id = ?").get(id) as
+    { facts: string; fingerprint: string; source_id: number; category_slug: string | null; city_name: string | null; opportunity_score: number | null; quality_issues: string | null; image: string | null } | undefined;
+  const facts = row ? json<EventFacts | null>(row.facts, null) : null;
+  if (!row || !facts) return null;
+  const otherSources = (db.prepare("SELECT COUNT(DISTINCT source_id) AS n FROM candidates WHERE fingerprint = ? AND source_id != ?").get(row.fingerprint, row.source_id) as { n: number }).n;
+  const decision = publicationTier({
+    facts, categorySlug: row.category_slug, cityName: row.city_name, opportunityScore: row.opportunity_score, otherSources,
+    issues: json<QualityIssue[]>(row.quality_issues, []).filter(issue => !issue.blocking), imageOrigin: json<EventImage | null>(row.image, null)?.origin ?? null
+  }, config.tiers);
+  db.prepare("UPDATE candidates SET tier = ?, tier_note = ? WHERE id = ?").run(decision.tier, tierNote(decision), id);
+  return decision;
+}
+
+/** Tier C: kept in SQLite until the source fills the gaps (facts change → extracted again); never written to Supabase. */
+function holdForTier(db: Db, id: number): void {
+  setCandidate(db, id, { status: "tier_hold" });
+  bumpMetric(db, "tier_hold");
+}
+
+/** Queue priority by tier: A first, then the business score (lower runs first). */
+function tierPriority(tier: PublicationTier | string | null, score: number | null, low: number, high: number): number {
+  return tier === "A" ? low - 8 : priorityFromScore(score, low, high);
+}
+
+/** Share of the daily cap kept for tier A: B events stop earlier, so A events are never queued behind them. */
+export const TIER_A_CAP_RESERVE = 0.1;
 
 export function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const rad = Math.PI / 180;
@@ -207,9 +277,58 @@ function releaseWaitingForCity(ctx: Parameters<JobHandler>[1], cityName: string)
 export const qualityAgent: AgentDefinition = {
   name: "quality",
   title: "Quality Agent",
-  description: "Waliduje fakty, liczy wynik jakości, przypisuje kategorię regułami i usuwa duplikaty między źródłami.",
+  description: "Waliduje fakty, liczy wynik jakości, przypisuje kategorię regułami, usuwa duplikaty między źródłami i wstrzymuje nowe wydarzenia, które skończą się, zanim Google zaindeksuje ich stronę.",
   role: "worker",
+  schedules: [{ jobType: "quality.short_lead_recheck", everyMs: 6 * HOUR }, { jobType: "quality.tier_recheck", everyMs: 12 * HOUR }],
   handlers: {
+    /**
+     * Held events whose city page has since appeared in Google (or after the owner lowered the
+     * lead time) go back through quality.check; events that are over are left as they are.
+     */
+    async "quality.short_lead_recheck"(_job, ctx) {
+      const catalog = await ctx.services.catalog();
+      if (!catalog) throw new DeferError("Brak katalogu miast.", HOUR);
+      const now = ctx.now();
+      const rows = ctx.db.prepare("SELECT id, facts, city_id, category_slug FROM candidates WHERE status = 'short_lead' AND supabase_event_id IS NULL ORDER BY id DESC LIMIT 2000")
+        .all() as Array<{ id: number; facts: string; city_id: string | null; category_slug: string | null }>;
+      let requeued = 0;
+      let over = 0;
+      for (const row of rows) {
+        const facts = json<EventFacts | null>(row.facts, null);
+        if (!facts) continue;
+        if (eventEndsAt(facts) <= now.getTime()) { over += 1; continue; }
+        if (leadFor(ctx.db, ctx.config, catalog, { facts, cityId: row.city_id, categorySlug: row.category_slug, now }).publish
+          && ctx.enqueue("quality.check", { candidateId: row.id }, { dedupeKey: `quality:${row.id}`, priority: 44 })) requeued += 1;
+      }
+      return { held: rows.length - over, over, requeued };
+    },
+
+    /**
+     * Tier C events (tiers.ts) wait for the source to fill the gaps. A change of facts sends them through the
+     * pipeline again on its own; this sweep releases those that pass under changed settings and rejects
+     * those that are over (never written to Supabase).
+     */
+    async "quality.tier_recheck"(_job, ctx) {
+      const now = ctx.now();
+      const rows = ctx.db.prepare("SELECT id, facts FROM candidates WHERE status = 'tier_hold' AND supabase_event_id IS NULL ORDER BY id DESC LIMIT 2000").all() as Array<{ id: number; facts: string }>;
+      let held = 0;
+      let released = 0;
+      let rejected = 0;
+      for (const row of rows) {
+        const facts = json<EventFacts | null>(row.facts, null);
+        if (!facts || eventEndsAt(facts) <= now.getTime()) {
+          setCandidate(ctx.db, row.id, { status: "tier_rejected" });
+          bumpMetric(ctx.db, "tier_rejected");
+          rejected += 1;
+          continue;
+        }
+        if (tierCandidate(ctx.db, ctx.config, row.id)?.tier === "C") { held += 1; continue; }
+        setCandidate(ctx.db, row.id, { status: "quality_ok" });
+        if (ctx.enqueue("content.write", { candidateId: row.id }, { dedupeKey: `content:${row.id}`, priority: 43 })) released += 1;
+      }
+      return { held, released, rejected };
+    },
+
     async "quality.check"(job, ctx) {
       const { row, facts } = loadCandidate(ctx.db, Number(job.payload.candidateId));
       if (row.status === "retracted") return { skipped: "retracted" };
@@ -255,7 +374,8 @@ export const qualityAgent: AgentDefinition = {
           return { awaiting: "detail_page" };
         }
       }
-      const { score, issues } = assessQuality(facts, { cityId: row.city_id, categorySlug, categoryFromFallback, categoryFromAi, sourceKind: getSource(ctx.db, row.source_id)?.kind ?? null, now: ctx.now() });
+      const collapsedDate = startCollapsed(ctx.db, row.source_id, facts, ctx.now());
+      const { score, issues } = assessQuality(facts, { cityId: row.city_id, categorySlug, categoryFromFallback, categoryFromAi, sourceKind: getSource(ctx.db, row.source_id)?.kind ?? null, now: ctx.now(), collapsedDate });
       const blocking = issues.filter(issue => issue.blocking);
       if (blocking.length) {
         setCandidate(ctx.db, row.id, { status: "quality_failed", quality_score: score, quality_issues: JSON.stringify(issues), category_slug: categorySlug });
@@ -279,12 +399,23 @@ export const qualityAgent: AgentDefinition = {
           return { duplicateOf: duplicate.id };
         }
       }
-      setCandidate(ctx.db, row.id, { status: "quality_ok", quality_score: score, quality_issues: JSON.stringify(issues), category_slug: categorySlug });
+      if (!row.supabase_event_id) {
+        // New event that will be over before Google indexes it: no enrichment, no AI, no publication.
+        const lead = leadFor(ctx.db, ctx.config, catalog, { facts, cityId: row.city_id, categorySlug, now: ctx.now() });
+        if (!lead.publish) {
+          holdForShortLead(ctx.db, row.id, lead, { quality_score: score, quality_issues: JSON.stringify(issues), category_slug: categorySlug });
+          return { shortLead: lead.endsInDays };
+        }
+      }
+      setCandidate(ctx.db, row.id, { status: "quality_ok", quality_score: score, quality_issues: JSON.stringify(issues), category_slug: categorySlug, lead_note: null });
       scoreCandidate(ctx.db, row.id, ctx.now());
+      // Preliminary tier (before the event page and image): A is enriched first; C is decided after enrichment,
+      // which may confirm the date or add the missing details.
+      const tier = tierCandidate(ctx.db, ctx.config, row.id);
       ctx.db.prepare("UPDATE sources SET events_valid_total = events_valid_total + ? WHERE id = ?").run(row.supabase_event_id ? 0 : 1, row.source_id);
-      ctx.enqueue("content.enrich", { candidateId: row.id }, { dedupeKey: `enrich:${row.id}`, priority: 43 });
+      ctx.enqueue("content.enrich", { candidateId: row.id }, { dedupeKey: `enrich:${row.id}`, priority: tier?.tier === "A" ? 35 : 43 });
       const classification = classifyEventForDiscovery({ title: facts.title, categorySlug: categoryFromFallback ? null : categorySlug, keywords: facts.keywords });
-      return { score, category: categorySlug, discovery: {
+      return { score, category: categorySlug, tier: tier?.tier ?? null, discovery: {
         audiences: [...classification.audiences], moods: [...classification.moods], features: [...classification.features]
       } };
     }
@@ -351,7 +482,7 @@ export const contentAgent: AgentDefinition = {
       setCandidate(ctx.db, row.id, patch);
       if (read === "page") bumpMetric(ctx.db, "events_enriched");
       if (image) bumpMetric(ctx.db, `images_${image.origin}`);
-      ctx.enqueue("content.write", { candidateId: row.id, ...(refresh ? { refresh: true } : {}) }, { dedupeKey: `content:${row.id}`, priority: 43 });
+      ctx.enqueue("content.write", { candidateId: row.id, ...(refresh ? { refresh: true } : {}) }, { dedupeKey: `content:${row.id}`, priority: row.tier === "A" ? 35 : 43 });
       return { read, confirmed, rescored, image: image?.origin ?? null, details: Object.keys(facts.details ?? {}).filter(key => key !== "sourceText" && key !== "images") };
     },
 
@@ -368,6 +499,15 @@ export const contentAgent: AgentDefinition = {
       const { row, facts } = loadCandidate(ctx.db, Number(job.payload.candidateId));
       const refresh = Boolean(job.payload.refresh);
       if (!(row.status === "quality_ok" || (refresh && ["published", "pending_review"].includes(row.status)))) return { skipped: row.status };
+      let tier: TierDecision | null = null;
+      if (!row.supabase_event_id) {
+        // Final tier with the event page read and the image chosen: C waits here, before any AI call.
+        tier = tierCandidate(ctx.db, ctx.config, row.id);
+        if (tier?.tier === "C") {
+          holdForTier(ctx.db, row.id);
+          return { tier: "C", held: tier.reasons };
+        }
+      }
       let text = writeDescriptions(facts, row.category_slug ?? "inne", row.city_name ?? facts.city ?? "");
       const sourceText = facts.details?.sourceText ?? "";
       let rewritten = false;
@@ -394,8 +534,8 @@ export const contentAgent: AgentDefinition = {
         }
       }
       setCandidate(ctx.db, row.id, { status: "ready", short_description: text.short, description: text.long });
-      ctx.enqueue("publish.candidate", { candidateId: row.id }, { dedupeKey: `publish:${row.id}`, priority: 42 });
-      return { ok: true, rewritten };
+      ctx.enqueue("publish.candidate", { candidateId: row.id }, { dedupeKey: `publish:${row.id}`, priority: (tier?.tier ?? row.tier) === "A" ? 30 : 42 });
+      return { ok: true, rewritten, tier: tier?.tier ?? row.tier };
     }
   }
 };
@@ -419,13 +559,31 @@ export const publisherAgent: AgentDefinition = {
   title: "Publisher",
   description: "Zapisuje gotowe wydarzenia do Supabase (pending_review lub publikacja wg trybu i progu jakości), aktualizuje zmiany, odwołania i wycofuje rekordy źródła.",
   role: "publisher",
-  schedules: [{ jobType: "publish.sweep", everyMs: 15 * 60_000 }, { jobType: "publish.promote", everyMs: 15 * 60_000 }, { jobType: "publish.enable_autopublish", everyMs: 30 * 60_000 }],
+  schedules: [{ jobType: "publish.sweep", everyMs: 15 * 60_000 }, { jobType: "publish.promote", everyMs: 15 * 60_000 }, { jobType: "publish.enable_autopublish", everyMs: 30 * 60_000 }, { jobType: "publish.sync_indexed_pages", everyMs: 12 * HOUR }],
   handlers: {
+    /**
+     * Pages Google already shows (Search Console impressions, last 28 days) for the lead-time rule.
+     * Runs in the publisher: the read-only GSC key is mounted only there.
+     */
+    async "publish.sync_indexed_pages"(_job, ctx) {
+      if (!ctx.config.gscCredentialsFile) return { skipped: "no_credentials", previous: readIndexedPages(ctx.db)?.fetchedAt ?? null };
+      const now = ctx.now();
+      let result: { paths: string[]; days: number };
+      try {
+        result = await fetchPagesWithImpressions({ credentialsFile: ctx.config.gscCredentialsFile, site: ctx.config.gscSite, now });
+      } catch (error) {
+        throw new DeferError(`Search Console: ${error instanceof Error ? error.message : String(error)}`, 6 * HOUR);
+      }
+      storeIndexedPages(ctx.db, { fetchedAt: now.toISOString(), site: ctx.config.gscSite, days: result.days, paths: result.paths });
+      ctx.enqueue("quality.short_lead_recheck", {}, { dedupeKey: "short_lead_recheck:after-gsc", priority: 50 });
+      return { pages: result.paths.length };
+    },
+
     async "publish.sweep"(_job, ctx) {
       if (ctx.config.publishMode === "off") return { mode: "off" };
       // Highest business potential first when the daily cap is the limit (quality decides whether, EOS decides when).
-      const rows = ctx.db.prepare("SELECT id, opportunity_score FROM candidates WHERE status = 'ready' ORDER BY COALESCE(opportunity_score, 50) DESC, quality_score DESC, id ASC LIMIT 500").all() as Array<{ id: number; opportunity_score: number | null }>;
-      for (const row of rows) ctx.enqueue("publish.candidate", { candidateId: row.id }, { dedupeKey: `publish:${row.id}`, priority: priorityFromScore(row.opportunity_score, 38, 46) });
+      const rows = ctx.db.prepare("SELECT id, opportunity_score, tier FROM candidates WHERE status = 'ready' ORDER BY tier = 'A' DESC, COALESCE(opportunity_score, 50) DESC, quality_score DESC, id ASC LIMIT 500").all() as Array<{ id: number; opportunity_score: number | null; tier: string | null }>;
+      for (const row of rows) ctx.enqueue("publish.candidate", { candidateId: row.id }, { dedupeKey: `publish:${row.id}`, priority: tierPriority(row.tier, row.opportunity_score, 38, 46) });
       return { queued: rows.length };
     },
 
@@ -442,6 +600,20 @@ export const publisherAgent: AgentDefinition = {
       const catalog = await ctx.services.catalog();
       const categoryId = catalog?.categories.get(row.category_slug ?? "");
       if (!catalog || !categoryId || !row.city_id || !row.city_name) throw new DeferError("Brak katalogu lub kategorii.", HOUR);
+      if (!row.supabase_event_id) {
+        // A new event may have waited for the daily cap or for AI text: check the lead time again.
+        const lead = leadFor(ctx.db, ctx.config, catalog, { facts, cityId: row.city_id, categorySlug: row.category_slug, now: ctx.now() });
+        if (!lead.publish) {
+          holdForShortLead(ctx.db, row.id, lead);
+          return { shortLead: lead.endsInDays };
+        }
+      }
+      // New events: the tier again (rows that became ready before the tier rule, or whose data changed).
+      const tier = row.supabase_event_id ? (row.tier as PublicationTier | null) : tierCandidate(ctx.db, ctx.config, row.id)?.tier ?? null;
+      if (!row.supabase_event_id && tier === "C") {
+        holdForTier(ctx.db, row.id);
+        return { tier: "C", held: true };
+      }
 
       if (row.supabase_event_id && mode === "dry_run") {
         ctx.log("info", `[dry-run] aktualizacja: ${facts.title} (${row.city_name}, ${facts.startAt})`);
@@ -469,8 +641,9 @@ export const publisherAgent: AgentDefinition = {
       // Cap check, duplicate check and insert run one at a time, so parallel jobs can
       // neither overshoot the daily cap nor insert the same occurrence twice.
       return withWriteLock(async () => {
-      if (mode !== "dry_run" && writtenToday(ctx.db) >= ctx.config.publishDailyCap) {
-        throw new DeferError(`Dzienny limit zapisów (${ctx.config.publishDailyCap}) osiągnięty.`, 3 * HOUR);
+      const cap = tier === "A" || !ctx.config.tiers.enabled ? ctx.config.publishDailyCap : Math.floor(ctx.config.publishDailyCap * (1 - TIER_A_CAP_RESERVE));
+      if (mode !== "dry_run" && writtenToday(ctx.db) >= cap) {
+        throw new DeferError(`Dzienny limit zapisów (${cap}${cap < ctx.config.publishDailyCap ? `, reszta zarezerwowana dla poziomu A` : ""}) osiągnięty.`, 3 * HOUR);
       }
       if (!row.city_id || !row.city_name) throw new DeferError("Brak miasta.", HOUR);
       const existing = await sameDayEvents(client, row.city_id, facts.startAt);
@@ -484,11 +657,11 @@ export const publisherAgent: AgentDefinition = {
         return { duplicateOf: duplicate.id };
       }
       // Facts read by AI from plain page text always go to moderation, whatever the score.
-      const autopublish = mode === "publish" && eventGoesLive(ctx.db, ctx.config, source, facts, row.quality_score ?? 0);
+      const autopublish = mode === "publish" && eventGoesLive(ctx.db, ctx.config, source, facts, row.quality_score ?? 0, tier);
       if (mode === "dry_run") {
-        ctx.log("info", `[dry-run] ${autopublish ? "publikacja" : "pending_review"}: ${facts.title} (${row.city_name}, ${facts.startAt})`);
+        ctx.log("info", `[dry-run] ${autopublish ? "publikacja" : "pending_review"} (poziom ${tier ?? "?"}): ${facts.title} (${row.city_name}, ${facts.startAt})`);
         bumpMetric(ctx.db, "dry_run_ready");
-        return { dryRun: true, autopublish };
+        return { dryRun: true, autopublish, tier };
       }
       const result = await insertEvent(client, {
         sourceId: source.id, sourceName: source.name ?? source.domain, facts, cityId: row.city_id, cityName: row.city_name, categoryId,
@@ -500,7 +673,8 @@ export const publisherAgent: AgentDefinition = {
         ctx.db.prepare("UPDATE sources SET events_published_total = events_published_total + 1 WHERE id = ?").run(source.id);
         bumpMetric(ctx.db, "events_published");
       } else bumpMetric(ctx.db, "events_pending_review");
-      return { eventId: result.eventId, status: result.status };
+      if (tier) bumpMetric(ctx.db, `tier_${tier.toLowerCase()}_${result.status === "published" ? "published" : "pending"}`);
+      return { eventId: result.eventId, status: result.status, tier };
       });
     },
 
@@ -554,15 +728,17 @@ export const publisherAgent: AgentDefinition = {
       const promotedToday = metricsForDay(ctx.db, warsawDay()).events_promoted ?? 0;
       const budget = Math.max(0, ctx.config.publishDailyCap - promotedToday);
       if (!budget) return { capped: true };
-      const rows = ctx.db.prepare(`SELECT c.id, c.facts, c.supabase_event_id, c.supabase_updated_at, c.source_id, c.quality_score, s.autopublish FROM candidates c JOIN sources s ON s.id = c.source_id
+      const tierA = ctx.config.tiers.enabled && ctx.config.tiers.aAutopublish ? 1 : 0;
+      const rows = ctx.db.prepare(`SELECT c.id, c.facts, c.supabase_event_id, c.supabase_updated_at, c.source_id, c.quality_score, c.tier, s.autopublish FROM candidates c JOIN sources s ON s.id = c.source_id
         WHERE c.status = 'pending_review' AND c.supabase_event_id IS NOT NULL AND s.status IN ('active','approved','failing')
-          AND ((s.autopublish = 1 AND c.quality_score >= ?) OR (? > 0 AND c.quality_score >= ?))
-          ORDER BY c.quality_score DESC, c.id ASC LIMIT ?`).all(ctx.config.autoPublishMinScore, ctx.config.eventAutopublishMinScore, ctx.config.eventAutopublishMinScore, Math.min(200, budget)) as Array<{ id: number; facts: string; supabase_event_id: string; supabase_updated_at: string | null; source_id: number; quality_score: number; autopublish: number }>;
+          AND ((s.autopublish = 1 AND c.quality_score >= ?) OR (? > 0 AND c.quality_score >= ?) OR (? = 1 AND c.tier = 'A' AND c.quality_score >= ?))
+          ORDER BY c.tier = 'A' DESC, c.quality_score DESC, c.id ASC LIMIT ?`).all(ctx.config.autoPublishMinScore, ctx.config.eventAutopublishMinScore, ctx.config.eventAutopublishMinScore,
+          tierA, ctx.config.autoPublishMinScore, Math.min(200, budget)) as Array<{ id: number; facts: string; supabase_event_id: string; supabase_updated_at: string | null; source_id: number; quality_score: number; tier: string | null; autopublish: number }>;
       let promoted = 0;
       let locked = 0;
       for (const row of rows) {
         const facts = json<EventFacts | null>(row.facts, null);
-        if (!facts || !eventGoesLive(ctx.db, ctx.config, { id: row.source_id, autopublish: row.autopublish }, facts, row.quality_score) || Date.parse(facts.startAt) < ctx.now().getTime() + 30 * 60_000) continue;
+        if (!facts || !eventGoesLive(ctx.db, ctx.config, { id: row.source_id, autopublish: row.autopublish }, facts, row.quality_score, row.tier) || Date.parse(facts.startAt) < ctx.now().getTime() + 30 * 60_000) continue;
         if (recall<string | null>(ctx.db, "promote_locked", String(row.id), null) === row.supabase_updated_at) continue;
         const result = await withWriteLock(() => promoteOwnedEvent(client, row.supabase_event_id, row.supabase_updated_at));
         if (result.applied) {

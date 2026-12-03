@@ -1,5 +1,12 @@
 # Deployment
 
+## Wydanie 2026-12-03 — prostsza wyszukiwarka i poziomy publikacji Event Engine
+
+- `mapaimprez.pl` wskazuje `dpl_B2MKmc55cUnCMGoP8ZFJer6BYZ9d`, zbudowane na Vercel z czystego eksportu commita `e349bc4` (gałąź `release/2026-12-03`, PR #14), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_BCciy4jyz3HeoNxya8RFKuN2XSsE` (produkcja z 01.12.2026; `vercel promote dpl_BCciy4jyz3HeoNxya8RFKuN2XSsE`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.
+- Zakres portalu: rząd kategorii „Wszystkie” + wszystkie kategorie według liczby nadchodzących wydarzeń („Inne” na końcu, `lib/category-popularity.ts`), „Więcej” z kategoriami i ceną, zasięg jako suwak w polu miejsca, własny zakres dat pod wyszukiwarką. Bez migracji SQL i nowych zmiennych Vercel.
+- Przed przełączeniem: typecheck, 904 testy, eslint bez błędów; build Vercel. Przez `vercel curl` (w Git Bash z `MSYS_NO_PATHCONV=1`, inaczej ścieżki typu `/koncerty` są zamieniane na ścieżki Windows) sprawdzono stronę główną (rząd „Wszystkie” … „Więcej”), `/koncerty`, `/koncerty/warszawa`, `/warszawa/weekend`, API wyszukiwania, obie mapy witryny, kreator, manifest, `/admin` → `/login?next=%2Fadmin` i 404 dla `/bot`. Po przełączeniu te same adresy i przekierowanie `www` sprawdzono na domenie.
+- Event Engine (osobna ścieżka): lokalny pilot zrestartowany na tym samym kodzie ok. 13:55 (VPN potwierdzony, wyłącznik przez CLI, migracja SQLite v7). Opis: [event-engine/STATE.md](event-engine/STATE.md).
+
 ## Wydanie 2026-12-01 — Event Engine 2.0 i jedna karta dla powtarzających się terminów
 
 - `mapaimprez.pl` wskazuje `dpl_7K3aA84Pjs11FKiE64vVd9Q5bUxd`, zbudowane na Vercel z czystego eksportu commita `75618b1` (gałąź `release/2026-12-01`, PR #13), przez `vercel deploy --prod --skip-domain` i `vercel promote`. `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd. Wydanie do ewentualnego wycofania: `dpl_EQoKoM9rPb7Ua8nKMcv5G3XqUKrN` (z 30.11.2026, `main` po scaleniu `fix/engine-pilot-quality`).
@@ -44,6 +51,7 @@ Profil lokalnego pilota engine/deploy/env/local-pilot.env ma ENGINE_PUBLISH_MODE
 - Crawlee w silniku (2026-11-30): nowe zależności produkcyjne `@crawlee/basic`, `@crawlee/utils`, `@crawlee/memory-storage` (3.18.2, przypięte) — obraz silnika instaluje je przez `npm ci --omit=dev`; frontend ich nie importuje. Opcjonalne zmienne silnika `ENGINE_EXPLORE_BATCH_SIZE`, `ENGINE_EXPLORE_CONCURRENCY`, `ENGINE_EXPLORE_MAX_REQUESTS_PER_SITE`. Szczegóły: [event-engine/architecture.md](event-engine/architecture.md).
 - Sloty silnika (2026-11-30): opcjonalna zmienna `ENGINE_AGENT_CAPS` (np. `integration=16`) podnosi limit wybranego agenta ponad 1/3 `ENGINE_WORKER_CONCURRENCY`; 4 sloty zawsze zostają dla pozostałych agentów. Lokalny pilot: 28 slotów, integracja 16.
 - Lokalny pilotaż silnika (2026-11-28): autostart po zalogowaniu przez zadanie Windows „MapaImprez Event Engine” (`engine/deploy/windows/`), limit `ENGINE_PUBLISH_DAILY_CAP=1000`. Obsługa: [event-engine/RUNBOOK.md](event-engine/RUNBOOK.md) §11.
+- Event Engine od 2026-12-03: `ENGINE_PUBLISH_MIN_LEAD_DAYS` (domyślnie 2) wstrzymuje nowe wydarzenia, które skończą się przed indeksacją; opcjonalny `ENGINE_GSC_CREDENTIALS_FILE` (tylko kontener publisher) i `ENGINE_GSC_SITE` włączają wyjątek dla zaindeksowanych stron miast. Szczegóły: [event-engine/RUNBOOK.md](event-engine/RUNBOOK.md) §9.
 
 ## Płatne polecanie z datą końca — 2026-11-23
 

@@ -7,8 +7,9 @@ import { loadConfig } from "../src/config.ts";
 import { writeDescriptions } from "../src/content.ts";
 import { openDb } from "../src/db.ts";
 import { mergeDailySeries } from "../src/extract/series.ts";
-import type { EventFacts } from "../src/facts.ts";
-import { assessQuality, classifyCategory, fallbackCategory } from "../src/quality.ts";
+import { startCollapsed } from "../src/agents/pipeline.ts";
+import { cleanText, decodeEntities, type EventFacts } from "../src/facts.ts";
+import { assessQuality, classifyCategory, fallbackCategory, isCollapsedStart } from "../src/quality.ts";
 import { claim, enqueue } from "../src/queue.ts";
 import { createRuntime } from "../src/runtime.ts";
 import { getSource, registerSource, updateSource } from "../src/sources.ts";
@@ -157,6 +158,59 @@ describe("quality guards", () => {
     expect(blocking({ title: "Śląski Jarmark Bożonarodzeniowy", venueName: "Görlitz (DE)" })).toContain("foreign_venue");
     expect(blocking({ title: "Koncert", city: "Český Těšín", venueName: "Dom Kultury", address: "Czechy" })).toContain("foreign_venue");
     expect(blocking({})).toEqual([]);
+  });
+});
+
+describe("moderation-review guards (2026-12-03)", () => {
+  const codes = (facts: Partial<EventFacts>, collapsedDate = false) => assessQuality({ ...base, ...facts }, { cityId: "c", categorySlug: "kultura", now, collapsedDate })
+    .issues.filter(issue => issue.blocking).map(issue => issue.code);
+  it("blocks council business, financial statements, digests, venue notices and ticket products", () => {
+    for (const title of [
+      "Posiedzenie Komisji Budżetu i Rozwoju Miasta Rady Miasta Oświęcim", "Kontrola Komisji Rewizyjnej", "Sesja nadzwyczajna nr XXXIII w dniu",
+      "Dyżur Rady Seniorów Dzielnicy Śródmieście", "17:00 - Burmistrz bierze udział w naradzie rocznej Zarządu",
+      "Sprawozdanie niezależnego biegłego rewidenta z badania JSF", "SSF Cavatina Sp. z o.o. za rok obrotowy zakończony dnia 2023r.",
+      "Grudzień z Zielonogórskim Ośrodkiem Kultury", "KULTURALNY GRUDZIEŃ", "2026 grudzień", "Wystawy stałe",
+      "Informacja dotycząca funkcjonowania Muzeum w dniach 24.12- r.", "Zmiany organizacji ruchu – pl. Grunwaldzki – r.", "SZUKAMY WYSTAWCÓW! TWÓRZMY RAZEM MAGIĘ ŚWIĄT!",
+      "Ruszamy z zapisami! – Feniks Siedlce", "Ostatnie dni Promocji -50%", "CavaCELLOS - One-Day Pass 30 January", "CavaCELLOS – karnet jednodniowy",
+      "Pakiet wystaw interaktywnych", "Warsztaty ETNO-DESIGN [OFERTA WARSZTATÓW STAŁYCH]", "II Charytatywny Bieg Mikołajkowy – wirtualnie – Feniks Siedlce",
+      "Półkolonie zimowe z MOK Radlin – „Zima w kolorach”", "Świąteczny konkurs plastyczny zgłoszenia do"
+    ]) expect(codes({ title }), title).toContain("not_event");
+  });
+  it("blocks page headings and date fragments read as titles", () => {
+    for (const title of ["Blog", "Wydarzenia", "Obsada", "(niedziela)", "r. (środa – Święto Trzech Króli)", "Urban Lab Zielona Góra | Najbliższe wydarzenia", "FILIE OS. GRUNWALDZKIE", "SEKCJA DLA MŁODZIEŻY – BEKA", "DZIELNICOWA BIBLIOTEKA PUBLICZNA"]) {
+      expect(codes({ title }), title).toContain("title_placeholder");
+    }
+  });
+  it("keeps real events that share words with the rules", () => {
+    for (const title of [
+      "Promocja książki „Arcydzieła z Biblioteki Raczyńskich”", "Arcydzieła pod choinkę. Promocja książki", "Koncert świąteczny. Zapisy od 7 grudnia",
+      "Sesja zdjęciowa z Mikołajem", "Gala Sylwestrowa – Opowieści Tysiąca i jednej nocy", "Mikołajki w Filii nr 2", "Filharmonia dzieciom: Grudzień z Mozartem",
+      "Mokotowska akcja poboru krwi", "Blog Story – koncert", "Wigilia Miejska", "Klub Książki u Raczyńskich", "Spotkanie Klubu Książki Marynistycznej"
+    ]) expect(codes({ title }), title).toEqual([]);
+  });
+  it("blocks every event of a source whose dates collapsed onto one start", () => {
+    expect(isCollapsedStart(10, 10)).toBe(true);
+    expect(isCollapsedStart(18, 20)).toBe(true);
+    // Hevelianum: six real workshops on each weekend date, 55 titles in total.
+    expect(isCollapsedStart(6, 55)).toBe(false);
+    expect(isCollapsedStart(3, 3)).toBe(false);
+    expect(codes({}, true)).toContain("date_collapsed");
+  });
+  it("counts a source's current titles sharing one start", () => {
+    const db = openDb(":memory:");
+    const source = getSource(db, registerSource(db, { url: "https://teatr.example.pl", discoveredVia: "test" })!.id)!;
+    const same = "2026-12-03T18:00:00.000Z";
+    for (let i = 0; i < 7; i += 1) upsertCandidate(db, source, { ...base, externalId: `s${i}`, title: `Spektakl ${i}`, startAt: same }, null, now);
+    upsertCandidate(db, source, { ...base, externalId: "x", title: "Inny spektakl", startAt: "2026-12-10T18:00:00.000Z" }, null, now);
+    expect(startCollapsed(db, source.id, { ...base, title: "Spektakl 0", startAt: same }, now)).toBe(true);
+    expect(startCollapsed(db, source.id, { ...base, title: "Inny spektakl", startAt: "2026-12-10T18:00:00.000Z" }, now)).toBe(false);
+    db.close();
+  });
+  it("decodes named entities left by CMS feeds", () => {
+    expect(cleanText("P&oacute;łkolonie zimowe z MOK Radlin &ndash; &bdquo;Zima w kolorach&rdquo")).toBe("Półkolonie zimowe z MOK Radlin – „Zima w kolorach”");
+    expect(cleanText("Rock &amp;oacute; roll")).toBe("Rock ó roll");
+    expect(cleanText("Tom &amp; Jerry")).toBe("Tom & Jerry");
+    expect(decodeEntities("https://x.pl/?a=1&copy=2")).toBe("https://x.pl/?a=1&copy=2");
   });
 });
 

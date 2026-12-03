@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import HomeLoading from "@/components/HomeLoading";
 import HomePage from "@/components/HomePage";
 import { getHomeData } from "@/lib/events";
+import { sortCategoriesByPopularity } from "@/lib/category-popularity";
 import { parsePublicFilterParams } from "@/lib/filters";
 import type { Metadata } from "next";
 import { listingMetadata } from "@/lib/listing-metadata";
@@ -37,7 +38,7 @@ async function HomeContent({ searchParams }: { searchParams: Promise<SearchParam
       initialEvents={events}
       initialFeaturedEvents={featuredEvents}
       initialEventSearch={eventSearch}
-      categoryOptions={categories}
+      categoryOptions={await sortCategoriesByPopularity(categories)}
       initialFilters={initialFilters}
       activeCityLocations={activeCityLocations}
     />

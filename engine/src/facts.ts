@@ -131,8 +131,17 @@ export function canonicalUrl(value: string): string {
   return url.toString();
 }
 
+/** Named entities seen in Polish CMS output (radlin.pl RSS: "P&oacute;łkolonie &ndash; &bdquo;Zima&rdquo;"). */
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  oacute: "ó", Oacute: "Ó", aacute: "á", eacute: "é", uuml: "ü", ouml: "ö", auml: "ä", szlig: "ß",
+  ndash: "–", mdash: "—", hellip: "…", bdquo: "„", rdquo: "”", ldquo: "“", rsquo: "’", lsquo: "‘", sbquo: "‚",
+  laquo: "«", raquo: "»", deg: "°", euro: "€", middot: "·", bull: "•", shy: ""
+};
+
 export function decodeEntities(text: string): string {
   return text
+    // A cut-off title may end in "&rdquo" without the semicolon.
+    .replace(/&([a-z]+)(;|$)/gi, (match, name: string) => Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name] : match)
     .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
     .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)))
     .replace(/&nbsp;/g, " ").replace(/&quot;/g, "\"").replace(/&apos;|&#39;/g, "'")
@@ -141,6 +150,9 @@ export function decodeEntities(text: string): string {
 
 export function cleanText(value: unknown, max = 300): string | null {
   if (typeof value !== "string") return null;
-  const text = decodeEntities(value.replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+  let decoded = decodeEntities(value.replace(/<[^>]*>/g, " "));
+  // Feeds that escape twice ("&amp;oacute;") leave an entity after the first pass.
+  if (/&(#\d+|#x[0-9a-f]+|[a-z]+);/i.test(decoded)) decoded = decodeEntities(decoded);
+  const text = decoded.replace(/\s+/g, " ").trim();
   return text ? text.slice(0, max) : null;
 }

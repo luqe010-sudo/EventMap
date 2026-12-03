@@ -167,7 +167,7 @@ html:root .discoverySearchKeywordInput input::placeholder { color: #c3cbd6; }
   box-shadow: none;
 }
 
-.discoverySearchToggle, .locationBoxDropdownBtn {
+.locationBoxDropdownBtn {
   position: relative;
   display: inline-grid;
   flex: 0 0 44px;
@@ -180,8 +180,8 @@ html:root .discoverySearchKeywordInput input::placeholder { color: #c3cbd6; }
   background: transparent;
   color: var(--ink);
 }
-:is(.discoverySearchToggle, .locationBoxDropdownBtn):hover,
-:is(.discoverySearchToggle, .locationBoxDropdownBtn)[aria-expanded="true"] {
+.locationBoxDropdownBtn:hover,
+.locationBoxDropdownBtn[aria-expanded="true"] {
   background: var(--search-active-bg);
   color: var(--search-active-ink);
 }
@@ -252,16 +252,36 @@ html:root .discoverySearchKeywordInput input::placeholder { color: #c3cbd6; }
 .discoverySearchStatus { margin: 5px 0 0; color: var(--ink-secondary); font-size: .78rem; line-height: 1.45; }
 .discoverySearchStatus:empty { display: none; }
 
-.discoverySearchCategories, .discoverySearchAdvanced fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.discoverySearchAdvanced legend { margin: 0 0 8px; padding: 0; }
+/* Category rail: "Wszystkie" + every category in one swipeable / scrollable row. */
+.discoverySearch { --search-chip-height: 44px; }
+.discoverySearchCategoryBar { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.discoverySearchCategories { position: relative; flex: 1 1 auto; min-width: 0; }
 .discoverySearchCategoryOptions { display: flex; flex-wrap: wrap; gap: 8px; }
+.discoverySearchCategories .discoverySearchCategoryOptions {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+.discoverySearchCategories .discoverySearchCategoryOptions::-webkit-scrollbar { display: none; }
+.discoverySearchCategories.canScrollEnd .discoverySearchCategoryOptions {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 46px), transparent);
+}
+.discoverySearchCategories.canScrollStart .discoverySearchCategoryOptions {
+  mask-image: linear-gradient(90deg, transparent, #000 46px);
+}
+.discoverySearchCategories.canScrollStart.canScrollEnd .discoverySearchCategoryOptions {
+  mask-image: linear-gradient(90deg, transparent, #000 46px, #000 calc(100% - 46px), transparent);
+}
 .discoverySearchCategoryOptions button {
   display: inline-flex;
+  flex: 0 0 auto;
   justify-content: center;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  min-height: 44px;
+  min-height: var(--search-chip-height, 44px);
   padding: 6px 12px;
   border: 1px solid var(--search-surface-border);
   border-radius: 15px;
@@ -270,10 +290,10 @@ html:root .discoverySearchKeywordInput input::placeholder { color: #c3cbd6; }
   font-size: .84rem;
   font-weight: 650;
   white-space: nowrap;
+  scroll-snap-align: start;
   box-shadow: inset 0 1px 0 rgb(186 211 239 / .08), 0 3px 10px rgb(0 0 0 / .12);
   transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
 }
-.discoverySearchCategories .discoverySearchCategoryOptions button { flex: 1 0 auto; }
 .discoverySearchCategoryOptions button svg {
   flex-shrink: 0;
   color: var(--search-category-color);
@@ -292,8 +312,110 @@ html:root .discoverySearchCategoryOptions button svg {
   color: var(--search-active-ink);
   box-shadow: inset 0 0 0 1px rgb(255 153 72 / .38), inset 0 0 15px rgb(255 113 20 / .14), 0 0 14px rgb(255 101 10 / .42);
 }
-.discoverySearchCategories .discoverySearchMore { position: relative; }
+/* Mouse users get arrows at the faded edges; touch swipes. */
+.discoverySearchRailArrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--search-surface-border);
+  border-radius: 50%;
+  background: var(--search-panel);
+  color: var(--ink);
+  box-shadow: 0 4px 12px rgb(0 0 0 / .3);
+  transform: translateY(-50%);
+}
+.discoverySearchRailArrow.isStart { left: -4px; }
+.discoverySearchRailArrow.isEnd { right: -4px; }
+.discoverySearchRailArrow:hover { border-color: var(--search-accent); color: var(--search-active-ink); }
+@media (hover: hover) and (min-width: 761px) {
+  .discoverySearchCategories.canScrollStart .discoverySearchRailArrow.isStart,
+  .discoverySearchCategories.canScrollEnd .discoverySearchRailArrow.isEnd { display: grid; }
+}
 
+/* "Więcej" sits at the end of the rail, always visible; it opens categories + price. */
+.discoverySearchCategoryBar { position: relative; }
+.discoverySearchMore {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--search-chip-height, 44px);
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 15px;
+  background: var(--search-tile-glass);
+  color: var(--ink);
+  font-size: .84rem;
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: 0 3px 10px rgb(0 0 0 / .12);
+}
+html:root .discoverySearchMore { box-shadow: 0 8px 18px rgb(0 0 0 / .32); }
+.discoverySearchMore svg { flex-shrink: 0; color: var(--ink-secondary); }
+.discoverySearchMore:hover, .discoverySearchMore[aria-expanded="true"] { border-color: var(--search-accent); }
+.discoverySearchMore[aria-expanded="true"] { background: var(--search-active-bg); color: var(--search-active-ink); }
+.discoverySearchMore .discoverySearchFilterCount { inset: -5px -5px auto auto; }
+
+/* Desktop: the menu drops under the rail, right-aligned with "Więcej". */
+.discoveryFilterPopover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 40;
+  width: min(100%, 620px);
+  max-height: min(70vh, 560px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  animation: filterPopoverIn .14s ease-out;
+}
+@keyframes filterPopoverIn {
+  from { transform: translateY(-6px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+/* Radius slider inside the location dropdown, shown only once a place is chosen. */
+.autocompleteRadius { display: grid; gap: 2px; padding: 8px 8px 4px; margin-bottom: 3px; border-bottom: 1px solid var(--border); }
+.autocompleteRadiusLabel { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ink-secondary); font-size: .74rem; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.autocompleteRadiusLabel span { display: inline-flex; align-items: center; gap: 6px; }
+.autocompleteRadiusLabel svg { color: var(--search-accent, var(--brand)); }
+.autocompleteRadiusLabel strong { color: var(--search-active-ink, var(--brand-dark)); font-size: .82rem; letter-spacing: 0; text-transform: none; }
+html:root .autocompleteRadiusLabel strong { color: #ffb36b; }
+.autocompleteRadiusSlider { appearance: none; display: block; width: 100%; height: 36px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.autocompleteRadiusSlider::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--search-accent, var(--brand)) var(--radius-progress), var(--search-surface-border, var(--border)) var(--radius-progress)); }
+.autocompleteRadiusSlider::-moz-range-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--search-accent, var(--brand)) var(--radius-progress), var(--search-surface-border, var(--border)) var(--radius-progress)); }
+.autocompleteRadiusSlider::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -8px; border: 3px solid var(--search-panel, var(--bg-card)); border-radius: 50%; background: var(--search-accent, var(--brand)); box-shadow: 0 0 0 1px var(--search-accent, var(--brand)); }
+.autocompleteRadiusSlider::-moz-range-thumb { width: 15px; height: 15px; border: 3px solid var(--search-panel, var(--bg-card)); border-radius: 50%; background: var(--search-accent, var(--brand)); box-shadow: 0 0 0 1px var(--search-accent, var(--brand)); }
+.autocompleteRadiusSlider:focus-visible { outline: 2px solid var(--search-accent, var(--brand)); outline-offset: 2px; border-radius: 6px; }
+
+/* Custom date range: one compact line under the date field, no panel. */
+.discoverySearchDateRange { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.discoverySearchDateRange label { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--ink-secondary); font-size: .8rem; font-weight: 600; }
+.discoverySearchDateRange input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 9px;
+  border: 1px solid var(--search-surface-border);
+  border-radius: 11px;
+  background: var(--search-control-glass);
+  color: var(--ink);
+  color-scheme: light dark;
+  font-family: inherit;
+  font-size: .875rem;
+}
+.discoverySearchDateRange input::-webkit-date-and-time-value { min-width: 0; text-align: start; }
+.discoverySearchDateRangeInline { grid-column: 3 / 5; margin-top: -6px; }
+
+/* Filter sheet. Phones open "Więcej filtrów" (zasięg + cena); the phone map, which has no
+   search fields, opens the full "Filtry wydarzeń". */
 .discoveryFilterPanel {
   border: 1px solid var(--search-surface-border);
   border-radius: 17px;
@@ -301,19 +423,18 @@ html:root .discoverySearchCategoryOptions button svg {
   color: var(--ink);
   box-shadow: 0 18px 48px rgb(0 0 0 / .19);
 }
-.discoveryFilterInline { position: relative; }
 .discoveryFilterDialog {
   position: fixed;
   inset: auto 0 0;
-  width: min(100%, 560px);
+  width: min(100%, 520px);
   max-width: 100%;
-  max-height: min(88dvh, 760px);
+  max-height: min(88dvh, 720px);
   margin: 0 auto;
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
   border-bottom: 0;
-  border-radius: 24px 24px 0 0;
+  border-radius: 22px 22px 0 0;
 }
 .discoveryFilterDialog[open] { animation: filterSheetIn .2s ease-out; }
 .discoveryFilterDialog::backdrop { background: rgb(2 7 14 / .72); backdrop-filter: blur(3px); }
@@ -325,37 +446,37 @@ html:root .discoverySearchCategoryOptions button svg {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 12px 20px;
+  gap: 12px;
+  padding: 10px 16px;
   background: var(--search-panel);
 }
-.discoveryFilterHeader { border-bottom: 1px solid var(--border); border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-.discoveryFilterHeader h2 { margin: 0; color: var(--ink); font-size: 1.15rem; font-weight: 760; letter-spacing: -.02em; }
-.discoveryFilterDialog .discoveryFilterHeader { position: sticky; top: 0; z-index: 3; padding-top: 17px; }
+.discoveryFilterHeader { position: sticky; top: 0; z-index: 3; border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .discoveryFilterDialog .discoveryFilterHeader::before {
   content: "";
   position: absolute;
   top: 6px;
   left: 50%;
-  width: 38px;
+  width: 36px;
   height: 4px;
   border-radius: 4px;
   background: var(--ink-secondary);
-  opacity: .65;
+  opacity: .55;
   transform: translateX(-50%);
 }
-.discoveryFilterFooter { border-top: 1px solid var(--border); border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
-.discoveryFilterDialog .discoveryFilterFooter {
+.discoveryFilterDialog .discoveryFilterHeader { padding-top: 16px; }
+.discoveryFilterHeader h2 { margin: 0; color: var(--ink); font-size: 1.05rem; font-weight: 750; letter-spacing: -.02em; }
+.discoveryFilterFooter {
   position: sticky;
   bottom: 0;
   z-index: 2;
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
 }
 .discoveryFilterClose {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   flex-shrink: 0;
   padding: 0;
   border: 1px solid var(--search-surface-border);
@@ -378,102 +499,90 @@ html:root .discoverySearchCategoryOptions button svg {
   font-weight: 650;
 }
 .discoverySearchClear:not(:disabled):hover { background: var(--search-active-bg); color: var(--search-active-ink); }
-.discoveryFilterChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 12px 20px 0;
-}
+.discoveryFilterDone { min-height: 42px; }
+
+.discoveryFilterChips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 16px 4px; }
 .discoveryFilterChips button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   max-width: 100%;
-  min-height: 44px;
-  padding: 4px 9px;
+  min-height: 32px;
+  padding: 3px 10px;
+  border: 1px solid #ff811e80;
+  border-radius: 999px;
+  background: var(--search-active-bg);
+  color: var(--search-active-ink);
+  font-size: .78rem;
+  font-weight: 620;
+  text-align: left;
+}
+html:root .discoveryFilterChips button { color: #ffd2ad; }
+.discoveryFilterChips button svg { flex-shrink: 0; }
+.discoveryFilterChips button span { overflow-wrap: anywhere; }
+
+.discoverySearchAdvanced { display: grid; padding: 0 16px 4px; }
+.discoveryFilterSection { display: grid; gap: 9px; min-width: 0; padding: 12px 0 14px; }
+.discoveryFilterSection + .discoveryFilterSection { border-top: 1px solid var(--border); }
+.discoveryFilterSectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--ink-secondary);
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+.discoveryFilterSectionTitle svg { flex-shrink: 0; color: var(--search-accent); stroke-width: 2.1; }
+.discoveryFilterSection .discoverySearchHelp { margin: 0; font-size: .8rem; }
+.discoveryFilterSection .discoverySearchStatus { margin-top: 6px; }
+.discoverySearchHelp { margin: 5px 0 0; color: var(--ink-secondary); font-size: .8rem; line-height: 1.45; }
+
+/* Choices are small pills with an orange active edge. */
+.discoveryFilterPills, .discoveryFilterCategoryPills { display: flex; flex-wrap: wrap; gap: 6px; }
+.discoveryFilterPills button, .discoveryFilterCategoryPills button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
   border: 1px solid var(--search-surface-border);
-  border-radius: 8px;
+  border-radius: 999px;
   background: var(--search-surface);
   color: var(--ink);
   font-size: .8rem;
-  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: none;
 }
-.discoveryFilterChips button:hover { color: var(--search-active-ink); }
-.discoveryFilterChips button svg { flex-shrink: 0; }
-.discoveryFilterChips button span { overflow-wrap: anywhere; }
-.discoverySearchAdvanced {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
-  gap: 18px;
-  padding: 18px 20px;
+.discoveryFilterCategoryPills button { padding-left: 10px; }
+.discoveryFilterCategoryPills button svg { width: 16px; height: 16px; }
+.discoveryFilterPills button:hover:not(:disabled) { border-color: var(--search-accent); }
+.discoveryFilterPills button[aria-pressed="true"], .discoveryFilterCategoryPills button[aria-pressed="true"] {
+  border-color: #ff811e;
+  background: var(--search-active-bg);
+  color: var(--search-active-ink);
+  box-shadow: inset 0 0 0 1px rgb(255 153 72 / .22);
 }
-.discoveryFilterDialog .discoverySearchAdvanced { grid-template-columns: minmax(0, 1fr); }
-.discoveryFilterCategories { grid-column: 1 / -1; }
-.discoverySearchDateRange, .discoverySearchRangeRow { display: grid; align-items: center; gap: 10px; margin-top: 8px; }
-.discoverySearchDateRange { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.discoverySearchDateRange label, .discoverySearchNumber { min-width: 0; color: var(--ink-secondary); font-size: .83rem; }
-.discoverySearchDateRange input, .discoverySearchNumber input {
-  min-width: 0;
-  width: 100%;
-  min-height: 44px;
-  padding: 0 7px;
-  border: 1px solid var(--search-surface-border);
-  border-radius: 8px;
-  background: var(--search-surface);
-  color: var(--ink);
-  font-size: .92rem;
-}
-.discoverySearchDateRange input::-webkit-date-and-time-value { min-width: 0; text-align: start; }
-.discoverySearchSegments {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  padding: 2px;
-  border: 1px solid var(--search-surface-border);
-  border-radius: 12px;
-  background: var(--search-surface);
-}
-.discoverySearchSegments button {
-  flex: 1 0 auto;
-  min-height: 44px;
-  padding: 0 7px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--ink-secondary);
-  font-size: .82rem;
-  font-weight: 650;
-}
-.discoverySearchSegments button:hover:not(:disabled) { color: var(--ink); }
-.discoverySearchSegments button[aria-pressed="true"] { background: var(--search-active-bg); color: var(--search-active-ink); }
-.discoverySearchRangeRow { grid-template-columns: minmax(0, 1fr) auto; }
-.discoverySearchNumber { display: inline-flex; align-items: center; gap: 5px; }
-.discoverySearchNumber input { width: 50px; text-align: center; }
-.discoverySearchNumber:has(input:disabled) { opacity: .5; }
-.discoverySearchSlider { appearance: none; display: block; width: 100%; min-width: 0; height: 44px; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; }
-.discoverySearchSlider::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--search-accent) var(--discovery-range-progress), var(--search-surface-border) var(--discovery-range-progress));
-}
-.discoverySearchSlider::-moz-range-track {
-  height: 4px;
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--search-accent) var(--discovery-range-progress), var(--search-surface-border) var(--discovery-range-progress));
-}
-.discoverySearchSlider::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin-top: -7px; border: 2px solid var(--search-panel); border-radius: 50%; background: var(--search-accent); box-shadow: 0 0 0 1px var(--search-accent); }
-.discoverySearchSlider::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid var(--search-panel); border-radius: 50%; background: var(--search-accent); box-shadow: 0 0 0 1px var(--search-accent); }
-.discoverySearchSlider:disabled { opacity: .35; cursor: default; }
-.discoverySearchHelp { margin: 5px 0 0; color: var(--ink-secondary); font-size: .8rem; line-height: 1.45; }
+html:root .discoveryFilterPills button:not([aria-pressed="true"]),
+html:root .discoveryFilterCategoryPills button:not([aria-pressed="true"]) { background: #0b1520; border-color: #34465a; }
+html:root :is(.discoveryFilterPills, .discoveryFilterCategoryPills) button[aria-pressed="true"] { background: var(--search-active-bg); color: #fff; }
+.discoveryFilterSection .discoverySearchDateRange { margin-top: 2px; }
 
 @media (min-width: 1100px) {
   .discoverySearch { padding-inline: clamp(14px, 1.9vw, 28px); }
+}
+@media (min-width: 761px) {
+  .discoverySearch .locationBoxDropdownBtn { flex-basis: 36px; width: 36px; }
 }
 @media (max-width: 900px) {
   .discoverySearchControls {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     grid-template-areas: "keyword keyword keyword" "location date submit";
   }
+  .discoverySearchDateRangeInline { grid-column: 2 / -1; }
 }
 @media (max-width: 760px) {
   .discoverySearch, .discoveryFilterPanel { --search-control-height: 40px; --search-control-radius: 12px; }
@@ -485,18 +594,19 @@ html:root .discoverySearchCategoryOptions button svg {
   /* iOS zooms into controls under 16 px; typed text keeps that size there. */
   @supports (-webkit-touch-callout: none) {
     html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input,
-    .discoverySearchKeywordInput input { font-size: 1rem !important; }
+    .discoverySearchKeywordInput input,
+    .discoverySearchDateRange input { font-size: 1rem !important; }
   }
   .discoverySearchControls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas: "keyword keyword" "location date";
     gap: 15px 14px;
   }
-  .discoverySearchKeywordInput { min-height: 41px !important; }
+  .discoverySearchDateRangeInline { grid-column: 1 / -1; margin-top: -5px; }
+  .discoverySearchKeywordInput { min-height: 41px !important; gap: 11px; padding: 0 12px 0 14px; }
   .discoverySearchKeywordInput input { min-height: 37px; }
   html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input { min-height: 36px !important; }
   .discoverySearch :is(.locationBoxDropdownBtn, .locationBoxGpsBtn) { height: 38px; min-height: 38px; }
-  .discoverySearch .discoverySearchKeywordInput .discoverySearchToggle { display: none; }
   .discoverySearchDatePicker { --date-icon-left: 13px; --date-chevron-right: 11px; --date-label-left: 41px; --date-label-right: 30px; }
   .discoverySearchDateLabel { font-size: .8125rem; }
   .discoverySearchDatePicker select { min-height: 38px; }
@@ -517,54 +627,48 @@ html:root .discoverySearchCategoryOptions button svg {
     min-height: 44px;
     clip-path: none;
   }
-  .discoverySearchCategories { order: -1; }
+  /* Phone: category tiles above the fields, swiped sideways; the tile cut at the edge hints more. */
+  .discoverySearchCategoryBar { order: -1; gap: 6px; }
   .discoverySearchCategories .discoverySearchCategoryOptions {
-    flex-wrap: nowrap;
     gap: 6px;
-    margin: -6px -7px -5px;
-    padding: 9px 7px 11px;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scroll-padding-inline: 7px;
-    scrollbar-width: none;
+    margin: -6px 0 -5px -16px;
+    padding: 9px 2px 11px 16px;
+    scroll-padding-inline: 16px;
   }
-  .discoverySearchCategories .discoverySearchCategoryOptions::-webkit-scrollbar { display: none; }
-  .discoverySearchCategories .discoverySearchCategoryOptions button {
+  /* The rail runs to the left screen edge; only its right end (next to "Więcej") fades. */
+  .discoverySearchCategories:is(.canScrollStart, .canScrollEnd) .discoverySearchCategoryOptions { mask-image: none; }
+  .discoverySearchCategories.canScrollEnd .discoverySearchCategoryOptions { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+  .discoverySearchCategories .discoverySearchCategoryOptions button,
+  .discoverySearchMore {
     position: relative;
-    flex: 1 0 max(52px, calc((100% - 30px) / 6));
+    flex: 0 0 auto;
     flex-direction: column;
     gap: 7px;
+    min-width: 68px;
     min-height: 64px;
-    padding: 7px 4px 6px;
+    padding: 7px 8px 6px;
     border-radius: 14px;
     font-size: clamp(.67rem, 2.8vw, .78rem);
     font-weight: 600;
-    scroll-snap-align: start;
   }
-  .discoverySearchCategories .discoverySearchCategoryOptions button svg { width: 24px; height: 24px; stroke-width: 1.85; }
+  :is(.discoverySearchCategories .discoverySearchCategoryOptions button, .discoverySearchMore) svg { width: 24px; height: 24px; stroke-width: 1.85; }
+  .discoverySearchMore .discoverySearchFilterCount { inset: 4px 4px auto auto; }
   /* Phone reference colours: flat dark tiles with a faint edge, brighter field edges. */
   html:root :is(.discoverySearch, .discoveryFilterPanel) {
     --search-control-glass: linear-gradient(165deg, rgb(19 33 50 / .95), rgb(14 26 41 / .95) 70%, rgb(16 29 45 / .96));
     --search-tile-glass: linear-gradient(180deg, #0f1826, #101c29);
     --search-surface-border: #4c5868;
   }
-
   html:root .discoverySearchCategories button[aria-pressed="true"] { color: #fff; }
-  .discoverySearchCategories .discoverySearchMore .discoverySearchFilterCount { inset: 5px 5px auto auto; }
-  .discoverySearchKeywordInput { gap: 11px; padding: 0 12px 0 14px; }
-  .discoverySearchCategories .discoverySearchCategoryOptions .discoverySearchDesktopShortcut { display: none; }
-  .discoverySearchCategories .discoverySearchMore { display: inline-flex; }
   html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer { gap: 9px; padding-left: 13px !important; }
-
 }
 @media (prefers-reduced-motion: reduce) {
   .discoveryFilterDialog[open], :is(.discoverySearch, .discoveryFilterPanel) .autocompleteDropdown { animation: none; }
 }
 
-/* Dark filter panel fields and selected tiles keep their gradient edges. */
+/* Dark fields and selected tiles keep their gradient edges. */
 html:root :is(.discoverySearch, .discoveryFilterPanel) {
   --search-control-edge: linear-gradient(180deg, #56627a, #414d60 55%, #354152);
-  --search-tile-edge: linear-gradient(180deg, #3a4657, #2b3543 55%, #242d39);
   --search-tile-active-edge: linear-gradient(180deg, #ffa449, #ff7a14 50%, #e05e0a);
 }
 html:root .homePage .discoverySearchControls :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker) {
@@ -581,6 +685,7 @@ html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) :is(.autocomple
   border-color: var(--search-accent) !important;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--search-accent) 24%, transparent), 0 8px 20px rgb(0 0 0 / .3);
 }
+html:root .homePage .discoverySearchControls .discoverySearchDateRange input { border-color: #34465a; box-shadow: 0 8px 20px rgb(0 0 0 / .3); }
 .discoverySearchCategories .discoverySearchCategoryOptions button:not([aria-pressed="true"]) {
   border-color: transparent;
   box-shadow: 0 3px 10px rgb(0 0 0 / .12);
@@ -588,12 +693,7 @@ html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) :is(.autocomple
 html:root .discoverySearchCategories .discoverySearchCategoryOptions button:not([aria-pressed="true"]) {
   box-shadow: 0 8px 18px rgb(0 0 0 / .32);
 }
-html:root .discoveryFilterCategories .discoverySearchCategoryOptions button:not([aria-pressed="true"]):not(:hover) {
-  border-color: transparent;
-  background: var(--search-tile-glass) padding-box, var(--search-tile-edge) border-box;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .04), 0 8px 18px rgb(0 0 0 / .32);
-}
-html:root .discoverySearchCategoryOptions button[aria-pressed="true"] {
+html:root .discoverySearchCategories .discoverySearchCategoryOptions button[aria-pressed="true"] {
   border-color: transparent;
   background: var(--search-tile-active) padding-box, var(--search-tile-active-edge) border-box;
   box-shadow: inset 0 0 14px rgb(255 113 20 / .16), 0 0 14px rgb(255 101 10 / .48), 0 8px 18px rgb(0 0 0 / .3);
@@ -602,126 +702,12 @@ html:root .discoverySearchSubmit { box-shadow: inset 0 1px 0 rgb(255 210 165 / .
 
 @media (min-width: 1100px) {
   html:root .homePage .discoverySearch { padding-inline: 0; }
-  .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions { flex-wrap: nowrap; justify-content: space-between; overflow-x: auto; scrollbar-width: none; gap: 8px; padding: 2px 1px 4px; }
-  .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions button { flex: 0 0 auto; gap: 8px; min-height: 38px; border-radius: 13px; padding: 0 clamp(8px, .78vw, 14px); font-size: clamp(.72rem, .82vw, .8125rem); font-weight: 500; }
+  .discoverySearch { --search-chip-height: 38px; }
+  .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions { gap: 8px; padding: 2px 1px 4px; }
+  .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions button { gap: 8px; border-radius: 13px; padding: 0 clamp(10px, .85vw, 14px); font-size: .8125rem; font-weight: 500; }
   .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions button svg { width: 20px; height: 20px; stroke-width: 2; }
-}
-@media (min-width: 761px) {
-  .discoverySearch .locationBoxDropdownBtn { flex-basis: 36px; width: 36px; }
-}
-/* "Więcej" needs the room of one tile: below 1440 px the "Dla dzieci" shortcut steps back
-   (the category stays in the filter panel). */
-@media (min-width: 1100px) and (max-width: 1439px) {
-  .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions [data-shortcut="rodzinne"] { display: none; }
-}
-@media (min-width: 1100px) and (max-width: 1299px) {
-  .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions { gap: 6px; }
-  .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions button { gap: 6px; padding: 0 8px; font-size: .72rem; }
-  .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions button svg { width: 17px; height: 17px; }
-}
-@media (min-width: 1100px) and (max-width: 1199px) {
-  .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions { gap: 5px; }
-  .discoverySearch .discoverySearchCategories .discoverySearchCategoryOptions button { gap: 5px; padding: 0 6px; }
-}
-
-/* Filter panel ("Więcej" / "Filtry"): location, date, price and category groups. */
-.discoverySearchAdvanced { align-items: start; gap: 12px; padding: 14px 16px 16px; }
-.discoverySearchAdvanced .discoveryFilterSection {
-  display: grid;
-  gap: 10px;
-  min-width: 0;
-  margin: 0;
-  padding: 13px 14px 14px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--bg-soft) 55%, transparent);
-}
-html:root .discoverySearchAdvanced .discoveryFilterSection {
-  background: linear-gradient(165deg, #122233, #0d1926 78%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .04), 0 8px 20px rgb(0 0 0 / .22);
-}
-.discoverySearchAdvanced .discoveryFilterSectionTitle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  float: left;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  color: var(--ink);
-  font-size: .95rem;
-  font-weight: 760;
-  letter-spacing: -.01em;
-}
-.discoveryFilterSectionTitle svg { flex-shrink: 0; color: var(--search-accent); stroke-width: 2.1; }
-.discoveryFilterSection > :not(legend) { min-width: 0; margin: 0; }
-.discoveryFilterSection .discoverySearchHelp { margin: -2px 0 0; font-size: .76rem; }
-.discoveryFilterSection .discoverySearchStatus { margin-top: 6px; }
-
-/* Segments and date choices are separate pills with an orange active edge. */
-.discoveryFilterSection .discoverySearchSegments,
-.discoveryFilterPills { display: flex; flex-wrap: wrap; gap: 7px; padding: 0; border: 0; background: none; }
-.discoveryFilterSection .discoverySearchSegments button,
-.discoveryFilterPills button {
-  flex: 1 0 auto;
-  min-height: 40px;
-  padding: 0 13px;
-  border: 1px solid var(--search-surface-border);
-  border-radius: 12px;
-  background: var(--search-surface);
-  color: var(--ink);
-  font-size: .82rem;
-  font-weight: 620;
-  white-space: nowrap;
-}
-.discoveryFilterPills button { flex: 0 1 auto; }
-.discoveryFilterSection .discoverySearchSegments button:hover:not(:disabled),
-.discoveryFilterPills button:hover { border-color: var(--search-accent); color: var(--ink); }
-.discoveryFilterSection .discoverySearchSegments button[aria-pressed="true"],
-.discoveryFilterPills button[aria-pressed="true"] {
-  border-color: #ff811e;
-  background: var(--search-active-bg);
-  color: var(--search-active-ink);
-  box-shadow: inset 0 0 0 1px rgb(255 153 72 / .28), 0 0 12px rgb(255 101 10 / .28);
-}
-html:root .discoveryFilterSection .discoverySearchSegments button:not([aria-pressed="true"]),
-html:root .discoveryFilterPills button:not([aria-pressed="true"]) { background: #0b1520; border-color: #34465a; }
-html:root .discoveryFilterSection .discoverySearchSegments button[aria-pressed="true"],
-html:root .discoveryFilterPills button[aria-pressed="true"] { color: #fff; }
-
-/* Category grid: equal tiles with the icon above the label, like the quick tiles. */
-.discoveryFilterCategories .discoverySearchCategoryOptions {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 7px;
-}
-.discoveryFilterCategories .discoverySearchCategoryOptions button {
-  flex-direction: column;
-  gap: 5px;
-  min-height: 62px;
-  padding: 7px 4px;
-  border-radius: 13px;
-  font-size: .74rem;
-  font-weight: 600;
-  line-height: 1.15;
-  white-space: normal;
-  text-align: center;
-}
-.discoveryFilterCategories .discoverySearchCategoryOptions button span { overflow-wrap: anywhere; }
-.discoveryFilterCategories .discoverySearchCategoryOptions button svg { width: 22px; height: 22px; }
-
-/* Active filter chips read as removable orange pills. */
-.discoveryFilterChips { padding: 12px 16px 0; }
-.discoveryFilterChips button { min-height: 34px; padding: 3px 10px; border-color: #ff811e80; border-radius: 999px; background: var(--search-active-bg); color: var(--search-active-ink); font-weight: 620; }
-html:root .discoveryFilterChips button { color: #ffd2ad; }
-
-/* Desktop disclosure: where / when / price side by side, categories below. */
-@media (min-width: 761px) {
-  .discoveryFilterInline .discoverySearchAdvanced { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .discoveryFilterInline .discoveryFilterCategories { grid-column: 1 / -1; }
-  .discoveryFilterInline .discoveryFilterCategories .discoverySearchCategoryOptions { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
-}
-@media (min-width: 761px) and (max-width: 1000px) {
-  .discoveryFilterInline .discoverySearchAdvanced { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .discoverySearchMore { gap: 8px; border-radius: 13px; padding: 0 14px; font-size: .8125rem; font-weight: 500; }
+  .discoverySearchMore svg { width: 20px; height: 20px; }
 }
 
 /* The city field is scrolled to the top when the phone keyboard opens; keep it clear of
