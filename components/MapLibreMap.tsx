@@ -12,6 +12,7 @@ import { formatOccurrenceList } from "@/lib/event-presentation";
 import { formatMoreOccurrences } from "@/lib/event-occurrences";
 import { getEventCoverPhoto } from "@/lib/event-cover-media";
 import { getMapSpiderLayout } from "@/lib/map-spider-layout";
+import { mapPinColor } from "@/lib/map-category-palette";
 import * as LucideIcons from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { createRoot } from "react-dom/client";
@@ -32,8 +33,12 @@ type MapLibreMapProps = {
   bottomInset?: number;
   /** "dot" draws compact round markers without count badges (sidebar preview). */
   markerVariant?: MarkerVariant;
-  /** Called after every pan or zoom with the visible area, so a list can follow the map. */
+  /** Called 300 ms after a pan or zoom ends with the visible area, so a list can follow the map. */
   onViewportChange?: (viewport: MapViewport) => void;
+  /** A cluster that cannot be split any further (beyond zoom 14, or one place): its events, earliest first. */
+  onOpenClusterList?: (eventIds: string[]) => void;
+  /** A click on the map outside any pin or cluster. */
+  onBackgroundClick?: () => void;
 };
 
 export type MapViewport = {
@@ -64,6 +69,10 @@ type EventFeatureProperties = {
   moreCount?: number;
   /** Their first dates, already formatted ("pt 5 gru · 19:00, …"). */
   moreDates?: string;
+  /** Draw order: earlier events above later ones. */
+  sortKey?: number;
+  /** Image of the same pin when selected. */
+  selectedPin?: string;
 };
 
 type MapEvent = EventMapMarker | EventItem;
@@ -91,11 +100,21 @@ const POLAND_SOURCE_ID = "eventmap-poland";
 const VOIVODESHIP_SOURCE_ID = "eventmap-voivodeships";
 const LOCATION_MARKER_CLASS = "locationMarker";
 const NO_SELECTED_EVENT_ID = "__none__";
-const EVENT_CLUSTER_MAX_ZOOM = 11;
+// Map rules ("Mapa — zasady"): clusters up to zoom 14, none from 15. The values are a starting
+// point for tuning and live only here.
+const EVENT_CLUSTER_MAX_ZOOM = 14;
 // One clustered source for every category: nearby events merge into a single count bubble
 // instead of one pin per category per town. Individual pins keep their category icons.
-const EVENT_CLUSTER_RADIUS = 58;
-const DOT_CLUSTER_RADIUS = 44;
+// A fixed radius per device class: no scaling with the map width.
+const EVENT_CLUSTER_RADIUS = 56;
+const PHONE_CLUSTER_RADIUS = 48;
+const PHONE_QUERY = "(max-width: 760px)";
+// Selecting from the list zooms in only when the pin is off screen or the whole country is shown.
+const FOCUS_MIN_ZOOM = 8;
+const FOCUS_ZOOM = 12;
+const VIEWPORT_REPORT_DELAY = 300;
+const SELECTED_SOURCE_ID = "eventmap-selected";
+const SELECTED_LAYER_ID = "eventmap-selected-pin";
 const EVENT_LAYERS: EventLayers = {
   source: EVENT_SOURCE_ID,
   clusterHalo: `${EVENT_SOURCE_ID}-cluster-halo`,
@@ -104,9 +123,18 @@ const EVENT_LAYERS: EventLayers = {
   pin: `${EVENT_SOURCE_ID}-pin`,
   icon: `${EVENT_SOURCE_ID}-pin-icon`
 };
-// Bubble size and warmth grow with the number of grouped events (amber → orange → red).
-const CLUSTER_COLOR: ExpressionSpecification = ["step", ["get", "point_count"], "#f59e0b", 10, "#f97316", 50, "#ef3f18", 200, "#dc2626"];
-const CLUSTER_RADIUS_PX: ExpressionSpecification = ["step", ["get", "point_count"], 14, 10, 17, 50, 21, 200, 25];
+// Brand-orange bubbles with dark text; diameter 40 / 48 / 56 / 64 px for 2–9 / 10–49 / 50–199 / 200+.
+const CLUSTER_COLOR = "#fa5907";
+const CLUSTER_TEXT_COLOR = "#1a0a02";
+const CLUSTER_RADIUS_PX: ExpressionSpecification = ["step", ["get", "point_count"], 20, 10, 24, 50, 28, 200, 32];
+// "1,2 tys." from 1000 on.
+const CLUSTER_COUNT_TEXT: ExpressionSpecification = [
+  "case",
+  [">=", ["get", "point_count"], 1000],
+  ["concat", ["number-format", ["/", ["get", "point_count"], 1000], { locale: "pl-PL", "max-fraction-digits": 1 }], " tys."],
+  ["to-string", ["get", "point_count"]]
+];
+const CLUSTER_HOVER: ExpressionSpecification = ["boolean", ["feature-state", "hover"], false];
 const SPIDER_MIN_ZOOM = EVENT_CLUSTER_MAX_ZOOM + 1;
 const SPIDER_REFRESH_INTERVAL = 80;
 const SPIDER_LAYERS: PinLayers = {
@@ -115,18 +143,18 @@ const SPIDER_LAYERS: PinLayers = {
 const SPIDER_LINES = "eventmap-spider-lines";
 const EMPTY_SPIDER_DATA: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 const EMPTY_EVENT_FEATURES: EventFeatureCollection = { type: "FeatureCollection", features: [] };
-const EVENT_CATEGORY_COLOR: ExpressionSpecification = ["to-color", ["get", "color"], "#ef3f18"];
-const DEFAULT_PIN_COLOR = "#ef3f18";
-// Pin artwork (see buildPinSvg): 44x54 units, tip 12.5 units above the bottom edge.
-const PIN_TIP_OFFSET: [number, number] = [0, 12.5];
+// Round pins (see buildPinSvg): 34 px in the category colour, a dark 3 px ring, no tail.
+// Earlier events are drawn above later ones.
 const EVENT_PIN_LAYOUT = {
   "icon-image": ["get", "pin"] as ExpressionSpecification,
-  "icon-anchor": "bottom" as const,
-  "icon-offset": PIN_TIP_OFFSET,
-  "icon-size": ["interpolate", ["linear"], ["zoom"], 4, .84, 6.5, .94, 12, 1.06] as ExpressionSpecification,
+  "icon-anchor": "center" as const,
+  "icon-size": 1,
   "icon-allow-overlap": true,
-  "icon-ignore-placement": true
+  "icon-ignore-placement": true,
+  "symbol-sort-key": ["get", "sortKey"] as ExpressionSpecification
 };
+// Invisible 44 px hit area under each pin.
+const PIN_HIT_RADIUS = 22;
 const CLUSTER_SORT_KEY: ExpressionSpecification = ["-", 0, ["get", "point_count"]];
 const POLAND_CENTER: [number, number] = [19.1451, 51.9194];
 const POLAND_BOUNDS: [[number, number], [number, number]] = [
@@ -135,8 +163,8 @@ const POLAND_BOUNDS: [[number, number], [number, number]] = [
 ];
 
 const MAP_LOCALE = {
-  "NavigationControl.ZoomIn": "Powiększ",
-  "NavigationControl.ZoomOut": "Pomniejsz",
+  "NavigationControl.ZoomIn": "Przybliż",
+  "NavigationControl.ZoomOut": "Oddal",
   "NavigationControl.ResetBearing": "Resetuj obrót",
   "AttributionControl.ToggleAttribution": "Pokaż atrybucję",
   "FullscreenControl.Enter": "Powiększ mapę",
@@ -145,31 +173,32 @@ const MAP_LOCALE = {
 
 function discoveryMapPaint(layer: maplibregl.LayerSpecification): Record<string, unknown> {
   const name = `${layer.id} ${"source-layer" in layer ? layer["source-layer"] : ""}`.toLowerCase();
-  // Poland glows teal with a neon border against a darker surrounding map.
-  if (layer.id === "eventmap-voivodeship-fill") return { "fill-color": "#004356", "fill-opacity": .46 };
-  if (layer.id === "eventmap-voivodeship-boundaries") return { "line-color": "#28cad5", "line-opacity": .4, "line-width": .8 };
-  if (layer.id === "eventmap-county-boundaries") return { "line-color": "#1b5d66", "line-opacity": .35 };
-  if (layer.id === "eventmap-outside-poland") return { "fill-color": "#031a26", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.93, 7, 0.8, 11, 0.40, 15, 0.18] };
+  // Neutral graphite base ("Mapa — zasady" mockups): orange clusters and light category pins
+  // stay the brightest things on the map. Poland reads as slate regions with dark borders.
+  if (layer.id === "eventmap-voivodeship-fill") return { "fill-color": "#16202b", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.92, 7, 0.75, 9, 0.3, 11, 0] };
+  if (layer.id === "eventmap-voivodeship-boundaries") return { "line-color": "#0b1017", "line-opacity": .9, "line-width": ["interpolate", ["linear"], ["zoom"], 5, 1.5, 9, 2.5] };
+  if (layer.id === "eventmap-county-boundaries") return { "line-color": "#1c2633", "line-opacity": .5 };
+  if (layer.id === "eventmap-outside-poland") return { "fill-color": "#0b1017", "fill-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.9, 7, 0.75, 11, 0.35, 15, 0.15] };
   if (layer.id === "eventmap-poland-label") return { "text-opacity": ["interpolate", ["linear"], ["zoom"], 4.5, 1, 6.35, 0.0] };
-  if (layer.id === "eventmap-country-halo") return { "line-opacity": .3 };
-  if (layer.id === "eventmap-country-glow") return { "line-opacity": .74 };
-  if (layer.id === "eventmap-country-line") return { "line-opacity": .95 };
+  if (layer.id === "eventmap-country-halo") return { "line-opacity": 0 };
+  if (layer.id === "eventmap-country-glow") return { "line-opacity": 0 };
+  if (layer.id === "eventmap-country-line") return { "line-opacity": .9 };
   // Category pins, their glow and clustering retain their own colors.
   if (layer.id.startsWith("eventmap-") && layer.id !== "eventmap-house-numbers" && layer.id !== "eventmap-major-city-labels") return {};
-  if (layer.type === "background") return { "background-color": "#06141c" };
+  if (layer.type === "background") return { "background-color": "#0e141c" };
   if (layer.type === "fill") return {
-    "fill-color": /water/.test(name) ? "#040d14" : /wood|forest|park|grass|landcover/.test(name) ? "#0a2229" : /building/.test(name) ? "#16323c" : "#091c24"
+    "fill-color": /water/.test(name) ? "#0c1a27" : /wood|forest|park|grass|landcover/.test(name) ? "#111e19" : /building/.test(name) ? "#161f29" : "#10161e"
   };
   if (layer.type === "raster") return { "raster-opacity": 0 };
   if (layer.type === "hillshade") return { "hillshade-exaggeration": 0 };
-  if (layer.type === "fill-extrusion") return { "fill-extrusion-color": "#173540" };
+  if (layer.type === "fill-extrusion") return { "fill-extrusion-color": "#18212b" };
   if (layer.type === "line") return {
-    "line-color": /boundary/.test(name) ? "#246c78" : /water/.test(name) ? "#145267" : /motorway|trunk|primary/.test(name) ? "#3b5a64" : "#203f4b"
+    "line-color": /boundary/.test(name) ? "#222d3a" : /water/.test(name) ? "#0c1a27" : /motorway|trunk/.test(name) ? "#2b394a" : /primary|secondary/.test(name) ? "#222d3a" : "#18212b"
   };
   // The country overview stays label-free; Polish place names appear once zoomed in.
   if (layer.type === "symbol" && layer.layout?.["text-field"]) return {
-    "text-color": /city|town|country|state/.test(name) ? "#b6d7de" : "#8baab8",
-    "text-halo-color": "#08202b",
+    "text-color": /city|town|country|state/.test(name) ? "#b3becb" : "#8a97a8",
+    "text-halo-color": "#0b1017",
     "text-opacity": /country/.test(name) ? 0 : ["interpolate", ["linear"], ["zoom"], 5.6, 0, 6.3, 1]
   };
   return {};
@@ -191,7 +220,7 @@ function addPolandDiscoveryLayers(map: maplibregl.Map) {
     type: "fill",
     source: POLAND_SOURCE_ID,
     filter: ["==", ["get", "kind"], "outside"],
-    paint: { "fill-color": "#04121c", "fill-opacity": 0 }
+    paint: { "fill-color": "#0b1017", "fill-opacity": 0 }
   });
   map.addLayer({
     id: "eventmap-country-halo", type: "line", source: POLAND_SOURCE_ID, filter: country,
@@ -206,13 +235,13 @@ function addPolandDiscoveryLayers(map: maplibregl.Map) {
   map.addLayer({
     id: "eventmap-country-line", type: "line", source: POLAND_SOURCE_ID, filter: country,
     layout: { "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": "#7effff", "line-opacity": 0, "line-width": 1.6 }
+    paint: { "line-color": "#2b394a", "line-opacity": 0, "line-width": 1.6 }
   });
   map.addLayer({
     id: "eventmap-poland-label", type: "symbol", source: POLAND_SOURCE_ID,
     filter: ["==", ["get", "kind"], "label"],
     layout: { "text-field": "Polska", "text-font": ["Noto Sans Bold"], "text-size": 21 },
-    paint: { "text-color": "#b5d6df", "text-opacity": 0, "text-halo-color": "#062231", "text-halo-width": 1 }
+    paint: { "text-color": "#8a97a8", "text-opacity": 0, "text-halo-color": "#0b1017", "text-halo-width": 1 }
   });
 }
 
@@ -230,7 +259,9 @@ export default function MapLibreMap({
   bottomInset = 0,
   isVisible = true,
   markerVariant = "pin",
-  onViewportChange
+  onViewportChange,
+  onOpenClusterList,
+  onBackgroundClick
 }: MapLibreMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -239,6 +270,10 @@ export default function MapLibreMap({
   const clusterRadiusRef = useRef<number | undefined>(undefined);
   const onSelectEventRef = useRef(onSelectEvent);
   const onViewportChangeRef = useRef(onViewportChange);
+  const onOpenClusterListRef = useRef(onOpenClusterList);
+  const onBackgroundClickRef = useRef(onBackgroundClick);
+  // The camera frames a place once; new filters recount the clusters but keep the view.
+  const framedLocationRef = useRef<string | null>(null);
   const showEventPopupRef = useRef(showEventPopup);
   const selectedEventIdRef = useRef(selectedEventId);
   // Without a location the map opens on the whole country, already above any bottom sheet.
@@ -268,7 +303,9 @@ export default function MapLibreMap({
 
   useEffect(() => {
     onViewportChangeRef.current = onViewportChange;
-  }, [onViewportChange]);
+    onOpenClusterListRef.current = onOpenClusterList;
+    onBackgroundClickRef.current = onBackgroundClick;
+  }, [onBackgroundClick, onOpenClusterList, onViewportChange]);
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
@@ -313,9 +350,15 @@ export default function MapLibreMap({
         center: { longitude: center.lng, latitude: center.lat }
       });
     };
+    // The list follows the map 300 ms after it stops, not on every frame of a pan.
+    let viewportTimer: number | undefined;
+    const scheduleViewportReport = () => {
+      window.clearTimeout(viewportTimer);
+      viewportTimer = window.setTimeout(reportViewport, VIEWPORT_REPORT_DELAY);
+    };
     map.on("load", reportViewport);
-    map.on("moveend", reportViewport);
-    map.on("resize", reportViewport);
+    map.on("moveend", scheduleViewportReport);
+    map.on("resize", scheduleViewportReport);
 
     let styleReady = false;
     const fallbackTimer = discoveryTheme ? window.setTimeout(() => {
@@ -324,7 +367,7 @@ export default function MapLibreMap({
         version: 8,
         glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
         sources: {},
-        layers: [{ id: "background", type: "background", paint: { "background-color": "#13202c" } }]
+        layers: [{ id: "background", type: "background", paint: { "background-color": "#0e141c" } }]
       });
     }, 6500) : undefined;
 
@@ -339,9 +382,13 @@ export default function MapLibreMap({
         addPolandDiscoveryLayers(map);
         applyDiscoveryMapPaint(map);
       }
-      spiderRef.current = bindEventLayerInteractions(
-        map, onSelectEventRef, showEventPopupRef, selectedEventIdRef, setSpiderPage
-      );
+      spiderRef.current = bindEventLayerInteractions(map, {
+        onSelectEvent: onSelectEventRef,
+        onOpenClusterList: onOpenClusterListRef,
+        onBackgroundClick: onBackgroundClickRef,
+        showEventPopup: showEventPopupRef,
+        selectedEventId: selectedEventIdRef
+      }, setSpiderPage);
       map.once("idle", () => {
         const attribution = containerRef.current?.querySelector(".maplibregl-ctrl-attrib");
         attribution?.classList.remove("maplibregl-compact-show");
@@ -352,6 +399,7 @@ export default function MapLibreMap({
 
     return () => {
       window.clearTimeout(fallbackTimer);
+      window.clearTimeout(viewportTimer);
       locationMarkerRef.current?.remove();
       locationMarkerRef.current = null;
       spiderRef.current?.dispose();
@@ -366,7 +414,7 @@ export default function MapLibreMap({
     const map = mapRef.current;
     if (!map || !mapReady) return;
 
-    // The small sidebar preview and its fullscreen view share one map, so grouping follows its size.
+    // Phones and the small sidebar preview group with the phone radius; it switches only with the device class.
     const updateClusterRadius = () => {
       const source = map.getSource<maplibregl.GeoJSONSource>(EVENT_LAYERS.source);
       const radius = clusterRadiusFor(map, markerVariant);
@@ -377,11 +425,12 @@ export default function MapLibreMap({
     };
     const controller = new AbortController();
     spiderRef.current?.setEvents(EMPTY_EVENT_FEATURES);
-    void addCategoryImages(map, eventFeatures, controller.signal, markerVariant).then(() => {
+    void addCategoryImages(map, eventFeatures, controller.signal).then(() => {
       if (controller.signal.aborted) return;
       const radius = clusterRadiusFor(map, markerVariant);
       if (!map.getSource(EVENT_LAYERS.source)) clusterRadiusRef.current = radius;
-      syncEventSource(map, eventFeatures, selectedEventIdRef.current, radius, markerVariant);
+      syncEventSource(map, eventFeatures, radius, markerVariant);
+      updateSelectedPin(map, eventFeatures, selectedEventIdRef.current);
       updateClusterRadius();
       spiderRef.current?.setEvents(eventFeatures);
     });
@@ -410,15 +459,23 @@ export default function MapLibreMap({
     updateLocationMarker(map, location, locationMarkerRef);
     if (detailMode && hasLocationCoordinates(location)) {
       map.jumpTo({ center: [location.longitude, location.latitude], zoom: 14 });
-    } else fitMapToPoints(map, location, events);
+      return;
+    }
+    // A new place (or the country) is framed once its events are known. Changing the date,
+    // price, category or phrase only recounts the clusters and leaves the view where it is.
+    const key = locationFrameKey(location);
+    if (framedLocationRef.current === key) return;
+    const hasPoints = events.some(hasCoordinates);
+    fitMapToPoints(map, location, events);
+    if (!location || hasPoints) framedLocationRef.current = key;
   }, [detailMode, events, location, mapReady]);
 
   useEffect(() => {
     selectedEventIdRef.current = selectedEventId;
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    updateSelectedPaint(map, selectedEventId);
-  }, [mapReady, selectedEventId]);
+    updateSelectedPin(map, eventFeatures, selectedEventId);
+  }, [eventFeatures, mapReady, selectedEventId]);
 
   // A new bottom sheet resets the padding (and stops the camera), so the focus is replayed above it.
   // A map that was hidden (e.g. the mobile tab opened from an event) is centred once it is shown.
@@ -478,23 +535,19 @@ export default function MapLibreMap({
 }
 
 function clusterRadiusFor(map: maplibregl.Map, variant: MarkerVariant) {
-  const base = variant === "dot" ? DOT_CLUSTER_RADIUS : EVENT_CLUSTER_RADIUS;
-  // Narrow maps (sidebar preview, phones) would otherwise collapse the country into a few bubbles.
-  const scale = Math.min(1, Math.max(0.5, map.getContainer().clientWidth / 520));
-  return Math.round(base * scale);
+  const narrow = variant === "dot" || window.matchMedia(PHONE_QUERY).matches || map.getContainer().clientWidth <= 760;
+  return narrow ? PHONE_CLUSTER_RADIUS : EVENT_CLUSTER_RADIUS;
 }
 
 function syncEventSource(
   map: maplibregl.Map,
   data: EventFeatureCollection,
-  selectedEventId: string | undefined,
   clusterRadius: number,
   variant: MarkerVariant
 ) {
   const source = map.getSource<maplibregl.GeoJSONSource>(EVENT_LAYERS.source);
   if (source) source.setData(data);
   else addEventLayers(map, data, clusterRadius, variant);
-  updateSelectedPaint(map, selectedEventId);
 }
 
 function addEventLayers(map: maplibregl.Map, data: EventFeatureCollection, clusterRadius: number, variant: MarkerVariant) {
@@ -509,7 +562,7 @@ function addEventLayers(map: maplibregl.Map, data: EventFeatureCollection, clust
     clusterRadius
   });
 
-  // A cluster is a count bubble with a soft halo; larger groups are bigger and warmer.
+  // A cluster is an orange count bubble with a soft ring; hovering it strengthens the ring.
   map.addLayer({
     id: layers.clusterHalo,
     ...visibleZoom,
@@ -519,9 +572,9 @@ function addEventLayers(map: maplibregl.Map, data: EventFeatureCollection, clust
     layout: { "circle-sort-key": CLUSTER_SORT_KEY },
     paint: {
       "circle-color": CLUSTER_COLOR,
-      "circle-radius": ["+", CLUSTER_RADIUS_PX, compact ? 4 : 7],
-      "circle-opacity": 0.28,
-      "circle-blur": 0.35
+      "circle-radius": ["+", compact ? ["*", CLUSTER_RADIUS_PX, 0.75] : CLUSTER_RADIUS_PX, ["case", CLUSTER_HOVER, 10, 6]],
+      "circle-opacity": ["case", CLUSTER_HOVER, 0.42, 0.22],
+      "circle-blur": 0.25
     }
   });
 
@@ -534,10 +587,7 @@ function addEventLayers(map: maplibregl.Map, data: EventFeatureCollection, clust
     layout: { "circle-sort-key": CLUSTER_SORT_KEY },
     paint: {
       "circle-color": CLUSTER_COLOR,
-      "circle-radius": compact ? ["*", CLUSTER_RADIUS_PX, 0.82] : CLUSTER_RADIUS_PX,
-      "circle-stroke-color": "#ffffff",
-      "circle-stroke-width": compact ? 1.5 : 2,
-      "circle-stroke-opacity": 0.92
+      "circle-radius": compact ? ["*", CLUSTER_RADIUS_PX, 0.75] : CLUSTER_RADIUS_PX
     }
   });
 
@@ -548,24 +598,34 @@ function addEventLayers(map: maplibregl.Map, data: EventFeatureCollection, clust
     source: layers.source,
     filter: ["has", "point_count"],
     layout: {
-      "text-field": ["get", "point_count_abbreviated"],
+      "text-field": CLUSTER_COUNT_TEXT,
       "text-font": ["Noto Sans Bold"],
-      "text-size": ["step", ["get", "point_count"], compact ? 10 : 12, 50, compact ? 11 : 13, 200, compact ? 12 : 14],
+      "text-size": ["step", ["get", "point_count"], compact ? 11 : 14, 200, compact ? 12 : 16],
       "text-allow-overlap": true,
       "text-ignore-placement": true
     },
-    paint: {
-      "text-color": "#ffffff",
-      "text-halo-color": "rgba(0, 0, 0, 0.18)",
-      "text-halo-width": 0.6
-    }
+    paint: { "text-color": CLUSTER_TEXT_COLOR }
   });
 
   addEventPinLayers(map, layers, ["!", ["has", "point_count"]], visibleZoom, layers.clusterHalo);
-  if (compact) {
-    map.setLayoutProperty(layers.icon, "icon-anchor", "center");
-    map.setLayoutProperty(layers.icon, "icon-offset", [0, 0]);
-  }
+  if (compact) map.setLayoutProperty(layers.icon, "icon-size", 0.76);
+
+  // The selected pin has its own source so it stays on top, even over a cluster.
+  map.addSource(SELECTED_SOURCE_ID, { type: "geojson", data: EMPTY_SPIDER_DATA });
+  map.addLayer({
+    id: SELECTED_LAYER_ID,
+    maxzoom: SPIDER_MIN_ZOOM,
+    type: "symbol",
+    source: SELECTED_SOURCE_ID,
+    layout: {
+      "icon-image": ["get", "selectedPin"] as ExpressionSpecification,
+      // The artwork puts the tip of the tail at the image centre.
+      "icon-anchor": "center",
+      "icon-size": compact ? 0.76 : 1,
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true
+    }
+  });
 }
 
 function addEventPinLayers(
@@ -575,16 +635,17 @@ function addEventPinLayers(
   visibleZoom: { minzoom?: number; maxzoom?: number } = {},
   beforePin?: string
 ) {
+  // An invisible 44 px hit area under the 34 px pin; the pin itself is the symbol layer.
   map.addLayer({
     id: layers.pin,
     ...visibleZoom,
     type: "circle",
     source: layers.source,
     filter,
-    // Glow under the pin tip; the teardrop itself is the symbol layer.
     paint: {
-      "circle-color": EVENT_CATEGORY_COLOR,
-      "circle-blur": 1
+      "circle-radius": PIN_HIT_RADIUS,
+      "circle-color": "#000000",
+      "circle-opacity": 0
     }
   }, beforePin);
 
@@ -598,15 +659,22 @@ function addEventPinLayers(
   });
 }
 
+type MapInteractionRefs = {
+  onSelectEvent: MutableRefObject<(eventId: string) => void>;
+  onOpenClusterList: MutableRefObject<((eventIds: string[]) => void) | undefined>;
+  onBackgroundClick: MutableRefObject<(() => void) | undefined>;
+  showEventPopup: MutableRefObject<boolean>;
+  selectedEventId: MutableRefObject<string | undefined>;
+};
+
 function bindEventLayerInteractions(
   map: maplibregl.Map,
-  onSelectEventRef: MutableRefObject<(eventId: string) => void>,
-  showEventPopupRef: MutableRefObject<boolean>,
-  selectedEventIdRef: MutableRefObject<string | undefined>,
+  refs: MapInteractionRefs,
   setSpiderPage: (page: SpiderPage | null) => void
 ): MapSpider {
+  const { onSelectEvent: onSelectEventRef, showEventPopup: showEventPopupRef } = refs;
   const spiderSource = addSpiderLayers(map);
-  updatePinSelectedPaint(map, SPIDER_LAYERS, selectedEventIdRef.current);
+  let hoveredClusterId: number | undefined;
   let events = EMPTY_EVENT_FEATURES;
   let layoutVisible = false;
   let layoutFrame: number | undefined;
@@ -692,25 +760,59 @@ function bindEventLayerInteractions(
   }
 
   const getEventFeature = (point: maplibregl.Point) => {
-    const layers = map.getZoom() >= SPIDER_MIN_ZOOM
-      ? [SPIDER_LAYERS.icon, SPIDER_LAYERS.pin]
-      : [EVENT_LAYERS.cluster, EVENT_LAYERS.icon].filter(layer => map.getLayer(layer));
+    const layers = (map.getZoom() >= SPIDER_MIN_ZOOM
+      ? [SELECTED_LAYER_ID, SPIDER_LAYERS.icon, SPIDER_LAYERS.pin]
+      : [SELECTED_LAYER_ID, EVENT_LAYERS.cluster, EVENT_LAYERS.icon, EVENT_LAYERS.pin]).filter(layer => map.getLayer(layer));
     return layers.length ? map.queryRenderedFeatures(point, { layers })[0] : undefined;
   };
+
+  function setHoveredCluster(clusterId: number | undefined) {
+    if (clusterId === hoveredClusterId) return;
+    if (hoveredClusterId !== undefined && map.getSource(EVENT_LAYERS.source)) {
+      map.setFeatureState({ source: EVENT_LAYERS.source, id: hoveredClusterId }, { hover: false });
+    }
+    hoveredClusterId = clusterId;
+    if (clusterId !== undefined) map.setFeatureState({ source: EVENT_LAYERS.source, id: clusterId }, { hover: true });
+  }
+
+  /** Beyond zoom 14, or when every event shares one spot, zooming in cannot split a cluster: list it. */
+  async function expandCluster(source: maplibregl.GeoJSONSource, clusterId: number, coordinates: [number, number], version: number) {
+    const zoom = await source.getClusterExpansionZoom(clusterId);
+    if (version !== clickVersion) return;
+    const openList = refs.onOpenClusterList.current;
+    if (openList) {
+      const leaves = zoom > EVENT_CLUSTER_MAX_ZOOM || map.getZoom() >= EVENT_CLUSTER_MAX_ZOOM
+        ? await source.getClusterLeaves(clusterId, Infinity, 0)
+        : null;
+      if (version !== clickVersion) return;
+      const points = leaves?.filter((leaf): leaf is GeoJSON.Feature<GeoJSON.Point, EventFeatureProperties> => leaf.geometry.type === "Point") ?? [];
+      const onePlace = points.length > 1 && points.every(({ geometry }) =>
+        geometry.coordinates[0] === points[0].geometry.coordinates[0] && geometry.coordinates[1] === points[0].geometry.coordinates[1]);
+      if (points.length && (zoom > EVENT_CLUSTER_MAX_ZOOM || onePlace)) {
+        openList(points
+          .map(({ properties }) => properties)
+          .sort((first, second) => Date.parse(first.startDate ?? "") - Date.parse(second.startDate ?? ""))
+          .map(({ id }) => id));
+        return;
+      }
+    }
+    map.easeTo({ center: coordinates, zoom, duration: 500 });
+  }
 
   map.on("click", (event) => {
     const version = ++clickVersion;
     const feature = getEventFeature(event.point);
     const geometry = feature?.geometry;
-    if (!feature?.properties || !geometry || geometry.type !== "Point") return;
+    if (!feature?.properties || !geometry || geometry.type !== "Point") {
+      refs.onBackgroundClick.current?.();
+      return;
+    }
 
     const coordinates = geometry.coordinates as [number, number];
     const clusterId = feature.properties.cluster_id;
     if (typeof clusterId === "number") {
       const source = map.getSource<maplibregl.GeoJSONSource>(feature.source);
-      void source?.getClusterExpansionZoom(clusterId).then((zoom) => {
-        if (version === clickVersion) map.easeTo({ center: coordinates, zoom, duration: 500 });
-      }).catch((error) => {
+      if (source) void expandCluster(source, clusterId, coordinates, version).catch((error) => {
         if (version === clickVersion) console.error("[map] Failed to expand event cluster", error);
       });
       return;
@@ -757,10 +859,14 @@ function bindEventLayerInteractions(
   map.on("moveend", refreshLayout);
   map.on("resize", refreshLayout);
   map.on("mousemove", (event) => {
-    map.getCanvas().style.cursor = getEventFeature(event.point) ? "pointer" : "";
+    const feature = getEventFeature(event.point);
+    map.getCanvas().style.cursor = feature ? "pointer" : "";
+    const clusterId = feature?.properties?.cluster_id;
+    setHoveredCluster(typeof clusterId === "number" ? clusterId : undefined);
   });
   map.on("mouseout", () => {
     map.getCanvas().style.cursor = "";
+    setHoveredCluster(undefined);
   });
   return {
     setEvents(data) {
@@ -799,7 +905,7 @@ function addSpiderLayers(map: maplibregl.Map) {
     paint: {
       "line-color": "#334155",
       "line-width": 2,
-      "line-opacity": ["interpolate", ["linear"], ["zoom"], SPIDER_MIN_ZOOM, 0.55, 15, 0.78]
+      "line-opacity": ["interpolate", ["linear"], ["zoom"], SPIDER_MIN_ZOOM, 0.55, SPIDER_MIN_ZOOM + 3, 0.78]
     }
   });
   addEventPinLayers(map, SPIDER_LAYERS, ["==", ["geometry-type"], "Point"], { minzoom: SPIDER_MIN_ZOOM });
@@ -821,9 +927,11 @@ function buildEventFeatureCollection(events: MapEvent[]): EventFeatureCollection
         address: event.address,
         category: event.category,
         categorySlug: event.categorySlug,
-        color: event.categoryColor,
+        color: mapPinColor(event.categorySlug, event.categoryColor),
         icon: getMapEventIcon(event),
-        pin: pinImageId(event.categoryColor, getMapEventIcon(event)),
+        pin: pinImageId(mapPinColor(event.categorySlug, event.categoryColor), getMapEventIcon(event)),
+        selectedPin: selectedPinImageId(getMapEventIcon(event)),
+        sortKey: pinSortKey(event.startDate),
         description: "short_description" in event ? event.short_description ?? event.description ?? "" : undefined,
         imageUrl: "imageUrl" in event ? event.imageUrl : undefined,
         startDate: event.startDate,
@@ -897,39 +1005,42 @@ function polandOverviewPadding(bottomInset: number, sheet: number) {
   return { top: vertical, right: edge, bottom: vertical + sheet, left: edge };
 }
 
+/** The selected pin moves the map only when it is off screen or the whole country is shown. */
 function focusMapOnEvent(map: maplibregl.Map, data: EventFeatureCollection, eventId: string) {
   const feature = data.features.find((item) => item.properties.id === eventId);
   if (!feature) return;
+  const coordinates = feature.geometry.coordinates as [number, number];
+  if (map.getZoom() >= FOCUS_MIN_ZOOM && map.getBounds().contains(coordinates)) return;
 
   map.easeTo({
-    center: feature.geometry.coordinates as [number, number],
-    zoom: Math.max(map.getZoom(), 13),
-    offset: [0, 18],
+    center: coordinates,
+    zoom: Math.max(map.getZoom(), FOCUS_ZOOM),
     duration: 550
   });
 }
 
-function updateSelectedPaint(
-  map: maplibregl.Map,
-  selectedEventId?: string
-) {
-  updatePinSelectedPaint(map, EVENT_LAYERS, selectedEventId);
-  updatePinSelectedPaint(map, SPIDER_LAYERS, selectedEventId);
+/** One selected pin at a time: orange, larger, with a tail, drawn above everything else. */
+function updateSelectedPin(map: maplibregl.Map, data: EventFeatureCollection, selectedEventId?: string) {
+  const selectedId = selectedEventId ?? NO_SELECTED_EVENT_ID;
+  const feature = selectedEventId ? data.features.find((item) => item.properties.id === selectedEventId) : undefined;
+  map.getSource<maplibregl.GeoJSONSource>(SELECTED_SOURCE_ID)?.setData({
+    type: "FeatureCollection",
+    features: feature ? [feature] : []
+  });
+  const isSelected: ExpressionSpecification = ["==", ["get", "id"], selectedId];
+  if (map.getLayer(EVENT_LAYERS.icon)) {
+    map.setFilter(EVENT_LAYERS.icon, ["all", ["!", ["has", "point_count"]], ["!", isSelected]]);
+  }
+  // Fanned-out pins (zoom 15+) swap their own image, so the selection follows the fanned position.
+  if (map.getLayer(SPIDER_LAYERS.icon)) {
+    map.setLayoutProperty(SPIDER_LAYERS.icon, "icon-image", ["case", isSelected, ["get", "selectedPin"], ["get", "pin"]]);
+    map.setLayoutProperty(SPIDER_LAYERS.icon, "symbol-sort-key", ["case", isSelected, 1e12, ["get", "sortKey"]]);
+  }
 }
 
-function updatePinSelectedPaint(map: maplibregl.Map, { pin, icon }: PinLayers, selectedEventId?: string) {
-  if (!map.getLayer(pin)) return;
-  const selectedId = selectedEventId ?? NO_SELECTED_EVENT_ID;
-  const isSelected: ExpressionSpecification = ["==", ["get", "id"], selectedId];
-  map.setPaintProperty(pin, "circle-radius", ["case", isSelected, 16, 9]);
-  map.setPaintProperty(pin, "circle-opacity", ["case", isSelected, 0.85, 0.55]);
-  map.setLayoutProperty(icon, "icon-size", [
-    "interpolate", ["linear"], ["zoom"],
-    4, ["case", isSelected, 1.04, .84],
-    6.5, ["case", isSelected, 1.14, .94],
-    12, ["case", isSelected, 1.26, 1.06]
-  ]);
-  map.setLayoutProperty(icon, "symbol-sort-key", ["case", isSelected, 1, 0]);
+function locationFrameKey(location: KnownLocation | undefined) {
+  if (!location) return "polska";
+  return location.slug ?? (hasLocationCoordinates(location) ? `${location.latitude},${location.longitude}` : location.label);
 }
 
 function addAdministrativeBoundaryLayers(map: maplibregl.Map) {
@@ -1168,7 +1279,7 @@ const POLISH_VOIVODESHIP_NAME = ["match", ["get", "name"],
   "Greater Poland Voivodeship", "wielkopolskie", "West Pomeranian Voivodeship", "zachodniopomorskie",
   ["get", "name"]] as unknown as ExpressionSpecification;
 
-async function addCategoryImages(map: maplibregl.Map, data: EventFeatureCollection, signal: AbortSignal, variant: MarkerVariant) {
+async function addCategoryImages(map: maplibregl.Map, data: EventFeatureCollection, signal: AbortSignal) {
   // Lucide icons are rendered synchronously into a separate React root.
   await Promise.resolve();
   if (signal.aborted) return;
@@ -1192,70 +1303,84 @@ async function addCategoryImages(map: maplibregl.Map, data: EventFeatureCollecti
     })
   );
 
-  await Promise.all(
-    Array.from(pins, async ([pinId, { color, icon }]) => {
+  const selectedPins = new Map(data.features.map(({ properties }) => [properties.selectedPin ?? selectedPinImageId(properties.icon), properties.icon]));
+
+  await Promise.all([
+    ...Array.from(pins, async ([pinId, { color, icon }]) => {
       if (map.hasImage(pinId)) return;
       try {
-        const image = await loadSvgImage(buildPinSvg(color, getLucideIconSvgString(icon), variant), 88, 108);
+        const image = await loadSvgImage(buildPinSvg(color, getLucideIconSvgString(icon, PIN_ICON_COLOR)), PIN_CANVAS * 2, PIN_CANVAS * 2);
         if (!signal.aborted && !map.hasImage(pinId)) map.addImage(pinId, image, { pixelRatio: 2 });
       } catch (err) {
         console.error(`Failed to load map pin ${pinId}:`, err);
       }
+    }),
+    ...Array.from(selectedPins, async ([pinId, icon]) => {
+      if (map.hasImage(pinId)) return;
+      try {
+        const image = await loadSvgImage(buildSelectedPinSvg(getLucideIconSvgString(icon, SELECTED_ICON_COLOR)), SELECTED_CANVAS_W * 2, SELECTED_CANVAS_H * 2);
+        if (!signal.aborted && !map.hasImage(pinId)) map.addImage(pinId, image, { pixelRatio: 2 });
+      } catch (err) {
+        console.error(`Failed to load selected map pin ${pinId}:`, err);
+      }
     })
-  );
+  ]);
 }
+
+const DEFAULT_PIN_COLOR = "#b3becb";
+// The icon takes the page background colour; on the orange selected pin, the dark brand text.
+const PIN_ICON_COLOR = "#0b1017";
+const SELECTED_ICON_COLOR = "#1a0a02";
+const PIN_CANVAS = 48;
+const SELECTED_CANVAS_W = 64;
+const SELECTED_CANVAS_H = 128;
 
 function pinImageId(color: string | null | undefined, icon: string) {
   return `eventmap-pin|${normalizePinColor(color)}|${icon}`;
+}
+
+function selectedPinImageId(icon: string) {
+  return `eventmap-pin-selected|${icon}`;
+}
+
+/** Earlier events draw above later ones (a larger key is drawn later, on top). */
+function pinSortKey(startDate: string | undefined) {
+  const time = startDate ? Date.parse(startDate) : NaN;
+  return Number.isFinite(time) ? -Math.round(time / 60000) : -Number.MAX_SAFE_INTEGER;
 }
 
 function normalizePinColor(color: string | null | undefined) {
   return color && /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(color.trim()) ? color.trim().toLowerCase() : DEFAULT_PIN_COLOR;
 }
 
-function mixHex(color: string, target: string, amount: number) {
-  const parse = (value: string) => {
-    const hex = value.slice(1);
-    const full = hex.length === 3 ? hex.split("").map((char) => char + char).join("") : hex;
-    return [0, 2, 4].map((index) => parseInt(full.slice(index, index + 2), 16));
-  };
-  const from = parse(color);
-  const to = parse(target);
-  return `#${from.map((value, index) => Math.round(value + (to[index] - value) * amount).toString(16).padStart(2, "0")).join("")}`;
-}
-
-/** Glossy category marker with a white icon. "pin": round head with a short tail whose tip
- *  is the anchor; "dot": round badge centred on the anchor. Both use a 44x54 canvas. */
-function buildPinSvg(rawColor: string | null | undefined, iconSvg: string, variant: MarkerVariant = "pin") {
-  const color = normalizePinColor(rawColor);
-  const light = mixHex(color, "#ffffff", 0.3);
-  const dark = mixHex(color, "#000000", 0.16);
-  const rim = mixHex(color, "#ffffff", 0.58);
-  const placeIcon = (x: number, y: number, size: number) => iconSvg
+function placeIconSvg(iconSvg: string, x: number, y: number, size: number) {
+  return iconSvg
     .replace(/\s(width|height)="[^"]*"/g, "")
     .replace("<svg", `<svg x="${x}" y="${y}" width="${size}" height="${size}"`);
-  const defs = `<defs>
-<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${light}"/><stop offset="1" stop-color="${dark}"/></linearGradient>
-<filter id="f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.1"/></filter>
-<radialGradient id="s" cx=".36" cy=".18" r=".72"><stop offset="0" stop-color="#ffffff" stop-opacity=".34"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient>
-</defs>`;
-  if (variant === "dot") {
-    // Drawn around the canvas centre; the sidebar layers anchor these images at "center".
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="88" height="108" viewBox="0 0 44 54">
-${defs}
-<circle cx="22" cy="27" r="17.4" fill="${color}" opacity=".45" filter="url(#f)"/>
-<circle cx="22" cy="27" r="16.6" fill="url(#g)" stroke="${rim}" stroke-opacity=".95" stroke-width="2"/>
-<circle cx="22" cy="27" r="15.2" fill="url(#s)"/>
-${placeIcon(12.2, 17.2, 19.6)}
+}
+
+/** Round category pin: 34 px disc in the category colour, a dark icon at half its size,
+ *  a dark 3 px ring and a soft shadow, no tail. Centred on a 48-unit canvas. */
+function buildPinSvg(rawColor: string | null | undefined, iconSvg: string) {
+  const color = normalizePinColor(rawColor);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${PIN_CANVAS * 2}" height="${PIN_CANVAS * 2}" viewBox="0 0 ${PIN_CANVAS} ${PIN_CANVAS}">
+<defs><filter id="f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4"/></filter></defs>
+<circle cx="24" cy="26.5" r="19" fill="#000000" opacity=".45" filter="url(#f)"/>
+<circle cx="24" cy="24" r="20" fill="#0b1017" opacity=".88"/>
+<circle cx="24" cy="24" r="17" fill="${color}"/>
+${placeIconSvg(iconSvg, 15.5, 15.5, 17)}
 </svg>`;
-  }
-  const head = "M22 41.5L16.9 34.1A15 15 0 1 1 27.1 34.1Z";
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="88" height="108" viewBox="0 0 44 54">
-${defs}
-<path d="${head}" fill="${color}" opacity=".6" filter="url(#f)"/>
-<path d="${head}" fill="url(#g)" stroke="${rim}" stroke-opacity=".6" stroke-width="1"/>
-<circle cx="22" cy="20" r="13.6" fill="url(#s)"/>
-${placeIcon(13.5, 11.5, 17)}
+}
+
+/** Selected pin: 48 px brand-orange disc with a glow and a short tail whose tip is the image centre. */
+function buildSelectedPinSvg(iconSvg: string) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${SELECTED_CANVAS_W * 2}" height="${SELECTED_CANVAS_H * 2}" viewBox="0 0 ${SELECTED_CANVAS_W} ${SELECTED_CANVAS_H}">
+<defs><filter id="f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter></defs>
+<circle cx="32" cy="34" r="25" fill="#000000" opacity=".5" filter="url(#f)"/>
+<circle cx="32" cy="30" r="30" fill="#fa5907" opacity=".28"/>
+<rect x="30.5" y="50" width="3" height="14" rx="1.5" fill="#fa5907"/>
+<circle cx="32" cy="30" r="24" fill="#fa5907"/>
+${placeIconSvg(iconSvg, 21, 19, 22)}
 </svg>`;
 }
 
@@ -1265,7 +1390,7 @@ Object.keys(LucideIcons).forEach((key) => {
   LOWERCASE_TO_PASCAL_MAP.set(key.toLowerCase(), key);
 });
 
-function getLucideIconSvgString(iconName: string): string {
+function getLucideIconSvgString(iconName: string, color = "#ffffff"): string {
   let resolvedKey: string | undefined;
   if (iconName) {
     if (iconName in LucideIcons) {
@@ -1285,7 +1410,7 @@ function getLucideIconSvgString(iconName: string): string {
   flushSync(() => {
     root.render(
       <IconComponent 
-        color="#ffffff" 
+        color={color} 
         size={32} 
         strokeWidth={2.3}
       />
@@ -1293,9 +1418,9 @@ function getLucideIconSvgString(iconName: string): string {
   });
   
   const svgHtml = (tempDiv.querySelector("svg")?.outerHTML || "")
-    .replace(/currentColor/g, "#ffffff")
-    .replace(/stroke="[^"]*"/g, 'stroke="#ffffff"')
-    .replace(/color="[^"]*"/g, 'color="#ffffff"');
+    .replace(/currentColor/g, color)
+    .replace(/stroke="[^"]*"/g, `stroke="${color}"`)
+    .replace(/color="[^"]*"/g, `color="${color}"`);
   root.unmount();
   return svgHtml;
 }
@@ -1498,9 +1623,9 @@ function eventToFeatureProperties(event: EventItem): EventFeatureProperties {
     address: event.address,
     category: event.category,
     categorySlug: event.categorySlug,
-    color: event.categoryColor,
+    color: mapPinColor(event.categorySlug, event.categoryColor),
     icon: event.categoryRelation?.icon || "CircleHelp",
-    pin: pinImageId(event.categoryColor, event.categoryRelation?.icon || "CircleHelp"),
+    pin: pinImageId(mapPinColor(event.categorySlug, event.categoryColor), event.categoryRelation?.icon || "CircleHelp"),
     description: event.short_description ?? event.description ?? "",
     imageUrl: event.imageUrl,
     startDate: event.startDate,

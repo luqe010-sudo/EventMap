@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowDownUp, CalendarDays, ChevronDown, ChevronRight, List, LocateFixed, Map, MapPin, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowDownUp, ArrowLeft, CalendarDays, ChevronDown, ChevronRight, List, LocateFixed, Map, MapPin, Search, SlidersHorizontal } from "lucide-react";
 import type { CategoryOption, EventCategory, EventItem, EventMapMarker, KnownLocation } from "@/lib/events";
 import type { DateFilter, PriceFilterMode } from "@/lib/filters";
 import type { MapViewport } from "./MapLibreMap";
@@ -106,6 +106,8 @@ export default function MobileMapView({
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const [areaSort, setAreaSort] = useState<AreaSort>("date");
   const [visibleCount, setVisibleCount] = useState(LIST_PAGE_SIZE);
+  // A cluster that cannot be split further lists its events here instead of the area.
+  const [clusterEventIds, setClusterEventIds] = useState<string[] | null>(null);
   const viewRef = useRef<HTMLElement>(null);
   const previewRef = useRef<HTMLElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
@@ -119,7 +121,10 @@ export default function MobileMapView({
 
   const areaEvents = useMemo(() => {
     const placed = events.filter((event) => event.latitude != null && event.longitude != null);
-    const inArea = viewport ? placed.filter((event) => isInViewport(event, viewport)) : placed;
+    const clusterIds = clusterEventIds ? new Set(clusterEventIds) : null;
+    const inArea = clusterIds
+      ? placed.filter((event) => clusterIds.has(event.id))
+      : viewport ? placed.filter((event) => isInViewport(event, viewport)) : placed;
     const origin = viewport?.center;
     const withDistance = inArea.map((event) => ({
       event,
@@ -129,13 +134,39 @@ export default function MobileMapView({
       ? first.distanceKm - second.distanceKm
       : Date.parse(first.event.startDate) - Date.parse(second.event.startDate));
     return withDistance;
-  }, [areaSort, events, viewport]);
+  }, [areaSort, clusterEventIds, events, viewport]);
 
   // A new area or new filters start the list from the top.
   useEffect(() => {
     setVisibleCount(LIST_PAGE_SIZE);
     listRef.current?.scrollTo({ top: 0, left: 0 });
-  }, [viewport, events, areaSort]);
+  }, [viewport, events, areaSort, clusterEventIds]);
+
+  // New filters bring new clusters; a list of an old one no longer applies.
+  useEffect(() => setClusterEventIds(null), [events]);
+
+  const openClusterList = useCallback((eventIds: string[]) => {
+    setClusterEventIds(eventIds);
+    setSheetExpanded(true);
+  }, []);
+
+  // Esc closes the preview first, then a cluster list; only then does it leave the map
+  // (the workspace handler). Capture phase, so this runs before that handler.
+  useEffect(() => {
+    if (!active || (!selectedEventId && !clusterEventIds)) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      if (selectedEventId) onClearSelection();
+      else setClusterEventIds(null);
+    }
+    window.addEventListener("keydown", closeOnEscape, true);
+    return () => window.removeEventListener("keydown", closeOnEscape, true);
+  }, [active, clusterEventIds, onClearSelection, selectedEventId]);
+
+  const closePreviewFromMap = useCallback(() => {
+    if (selectedEventId) onClearSelection();
+  }, [onClearSelection, selectedEventId]);
 
   // Keep the map framed above the collapsed sheet or the event preview, including safe areas.
   useEffect(() => {
@@ -343,9 +374,11 @@ export default function MobileMapView({
           controlsOnRight
           bottomInset={sheetInset}
           onViewportChange={setViewport}
+          onOpenClusterList={openClusterList}
+          onBackgroundClick={closePreviewFromMap}
         />
         {onUseGPS ? (
-          <button type="button" className="mobileMapLocate" aria-label="Użyj mojej lokalizacji" onClick={() => {
+          <button type="button" className="mobileMapLocate" aria-label="Moja lokalizacja" title="Moja lokalizacja" onClick={() => {
             setGPSRequested(true);
             onUseGPS();
           }}><LocateFixed size={22} aria-hidden="true" /></button>
@@ -424,7 +457,18 @@ export default function MobileMapView({
           <div className="mapWsSheetHeader">
             <div className="mapWsSheetTitle" aria-live="polite">
               <h2 id="map-area-title">
-                {markersLoading ? "Odświeżam wydarzenia…" : markersError ? "Punkty niedostępne" : `${formatEventCount(areaEvents.length)} w tym obszarze`}
+                {clusterEventIds ? (
+                  <button type="button" className="mapWsBack" onClick={() => setClusterEventIds(null)} aria-label="Wróć do wydarzeń w obszarze mapy">
+                    <ArrowLeft size={18} aria-hidden="true" />
+                  </button>
+                ) : null}
+                {markersError && !events.length
+                  ? "Punkty niedostępne"
+                  : markersLoading && !events.length
+                    ? "Wczytuję wydarzenia…"
+                    : `${formatEventCount(areaEvents.length)} ${clusterEventIds ? "w tym miejscu" : "w tym obszarze"}`}
+                {/* Old pins stay while new ones load; a small spinner marks the refresh. */}
+                {markersLoading && events.length ? <span className="mapWsSpinner" role="status" aria-label="Odświeżam wydarzenia" /> : null}
               </h2>
               <span>{summary}</span>
             </div>

@@ -712,7 +712,6 @@ export default function HomePage({
     markersAbortRef.current = controller;
     setMarkersLoading(true);
     setMarkersError(null);
-    setMapEvents(null);
 
     try {
       const response = await fetch(`/api/events/markers?${markerSearchKey}`, { signal: controller.signal });
