@@ -4,7 +4,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, MapPin, MapPinned, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { EventItem, EventMapMarker, KnownLocation } from "@/lib/events";
 import { formatPolishDate } from "@/lib/date-format";
 import { eventPath } from "@/lib/slugs";
@@ -18,6 +18,8 @@ const MapLibreMap = dynamic(() => import("@/components/MapLibreMap"), {
 type SidebarProps = {
   mapEvents: EventMapMarker[];
   onRequestMap: () => void;
+  /** Opens the map page: the full map with the list of events in view. */
+  onOpenMap: () => void;
   selectedEventId?: string;
   focusedEventId?: string;
   selectedEvent: EventItem | null;
@@ -32,11 +34,14 @@ type SidebarProps = {
   upcomingEvents: EventItem[];
   onShowResults: () => void;
   onOpenEvent: (eventId: string) => void;
+  /** Cards shown only in the wide desktop layout (≥1024 px), under the map and the upcoming events. */
+  wideExtras?: ReactNode;
 };
 
 export default function Sidebar({
   mapEvents,
   onRequestMap,
+  onOpenMap,
   selectedEventId,
   focusedEventId,
   selectedEvent,
@@ -50,14 +55,11 @@ export default function Sidebar({
   onRetryMarkers,
   upcomingEvents,
   onShowResults,
-  onOpenEvent
+  onOpenEvent,
+  wideExtras
 }: SidebarProps) {
   const [isMapLoaded, setMapLoaded] = useState(false);
-  const [isExpanded, setExpanded] = useState(false);
-  const [isNativeExpanded, setNativeExpanded] = useState(false);
-  const mapCloseRef = useRef<HTMLButtonElement | null>(null);
   const mapWrapRef = useRef<HTMLDivElement | null>(null);
-  const mapOpenRef = useRef<HTMLButtonElement | null>(null);
 
   const loadMapNow = useCallback(() => {
     onRequestMap();
@@ -88,43 +90,6 @@ export default function Sidebar({
     return () => observer.disconnect();
   }, [loadMapNow]);
 
-  const closeExpandedMap = useCallback(() => {
-    if (document.fullscreenElement === mapWrapRef.current) void document.exitFullscreen();
-    setExpanded(false);
-    mapOpenRef.current?.focus({ preventScroll: true });
-  }, []);
-
-  useEffect(() => {
-    function syncFullscreen() {
-      setNativeExpanded(document.fullscreenElement === mapWrapRef.current);
-    }
-    document.addEventListener("fullscreenchange", syncFullscreen);
-    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
-  }, []);
-
-  useEffect(() => {
-    if (isExpanded || isNativeExpanded) mapCloseRef.current?.focus({ preventScroll: true });
-  }, [isExpanded, isNativeExpanded]);
-
-  useEffect(() => {
-    if (!isExpanded) return;
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeExpandedMap();
-    };
-    window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
-  }, [closeExpandedMap, isExpanded]);
-
-  function openMap() {
-    loadMapNow();
-    const target = mapWrapRef.current;
-    if (!target?.requestFullscreen) {
-      setExpanded(true);
-      return;
-    }
-    void target.requestFullscreen().catch(() => setExpanded(true));
-  }
-
   const previewEvent = selectedEventId && selectedEventId === selectedEvent?.id ? selectedEvent : null;
 
   return (
@@ -132,10 +97,9 @@ export default function Sidebar({
       <section className="sidebarSection sidebarMapSection" aria-labelledby="sidebar-map-title">
         <div className="sidebarSectionHeader">
           <h3 id="sidebar-map-title">Wydarzenia na mapie</h3>
-          <button ref={mapOpenRef} type="button" onClick={openMap}>Otwórz mapę <ArrowRight size={16} aria-hidden="true" /></button>
+          <button type="button" onClick={onOpenMap}>Otwórz mapę <ArrowRight size={16} aria-hidden="true" /></button>
         </div>
-        <div id="desktop-map" className={isExpanded ? "sidebarMapWrap sidebarMapExpanded" : "sidebarMapWrap"} ref={mapWrapRef}>
-          {isExpanded || isNativeExpanded ? <button ref={mapCloseRef} type="button" className="resultsAction sidebarMapExpandedClose" onClick={closeExpandedMap}>Zamknij mapę <X size={16} aria-hidden="true" /></button> : null}
+        <div id="desktop-map" className="sidebarMapWrap" ref={mapWrapRef}>
           {isMapLoaded ? (
             <MapLibreMap
               events={mapEvents}
@@ -195,6 +159,7 @@ export default function Sidebar({
           </div>
         </section>
       ) : null}
+      {wideExtras ? <div className="sidebarWideExtras">{wideExtras}</div> : null}
     </aside>
   );
 }

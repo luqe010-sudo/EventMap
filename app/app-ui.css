@@ -1,0 +1,1562 @@
+/* ==========================================================================
+   App UI layer (2026-12): calmer, app-like surfaces.
+   Elements are separated by tonal surfaces instead of outlines; outlines stay
+   only where they carry meaning (focus rings, form fields in dialogs/panels,
+   the active state). Glows on active elements and CTAs are kept on purpose.
+   Loaded last, so it wins over earlier layers at equal specificity.
+   ========================================================================== */
+
+/* The :has() variants match the specificity of the earlier page-specific token
+   blocks. Admin and organizer panels (.managementShell) keep their own tokens. */
+html:root .siteWrapper,
+html:root .siteWrapper:has(.homePage),
+html:root .siteWrapper:has(:is(.legalPage, .eventDetailPage, .seasonalPage)) {
+  --subpage-surface: var(--ui-s1);
+  --subpage-control: var(--ui-s2);
+  --dark-block: var(--ui-s1);
+  --dark-search-control: var(--ui-s2);
+  --ui-bg: #0b1017;
+  --ui-s1: #121922;
+  --ui-s2: #19222d;
+  --ui-s3: #232e3c;
+  --ui-ink: #f3f6fa;
+  --ui-ink-2: #b3becb;
+  --ui-ink-3: #8a97a8;
+  --ui-brand: #fa5907;
+  --ui-brand-text: #ff8a4c;
+  --ui-on-brand: #1a0a02;
+  --ui-brand-tint: rgb(250 89 7 / .16);
+  --ui-green: #6ee7a0;
+  --ui-glow: 0 0 18px rgb(250 89 7 / .38);
+  --ui-float-shadow: 0 12px 32px rgb(0 0 0 / .5);
+  --ui-frost: rgb(25 34 45 / .94);
+
+  --bg: var(--ui-bg);
+  --bg-soft: var(--ui-s1);
+  --bg-card: var(--ui-s1);
+  --bg-card-hover: var(--ui-s2);
+  --ink: var(--ui-ink);
+  --ink-secondary: var(--ui-ink-2);
+  --ink-muted: var(--ui-ink-3);
+  --brand: var(--ui-brand);
+  --brand-dark: var(--ui-brand-text);
+  --brand-light: var(--ui-brand-tint);
+  --brand-gradient: linear-gradient(180deg, #ff6a1a, #fa5907);
+  --border: rgb(255 255 255 / .08);
+  --border-strong: rgb(255 255 255 / .14);
+  --discovery-shadow: none;
+}
+
+/* Orange buttons carry dark text: white on #FA5907 is only about 3:1. */
+html:root .siteWrapper :is(.discoverySearchSubmit, .discoveryFilterDone, .resultsActionPrimary, .heroCtaPrimary, .uiPrimaryButton) {
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  border-color: transparent;
+}
+html:root .siteWrapper :is(.discoverySearchSubmit, .discoveryFilterDone, .resultsActionPrimary) svg { color: currentColor; }
+
+/* --------------------------------------------------------------------------
+   Header
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper > .navbar,
+html:root .siteWrapper:has(.homePage) > .navbar {
+  border-bottom: 0;
+  background: rgb(11 16 23 / .86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: none;
+}
+@media (min-width: 761px) {
+  html:root .siteWrapper > .navbar { height: 72px; }
+  html:root .siteWrapper > .navbar .navbarInner { height: 72px; }
+  html:root .siteWrapper .navLinks { gap: 4px; }
+  html:root .siteWrapper .navLink,
+  html:root .siteWrapper:has(.homePage) .navLink {
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 999px;
+    color: var(--ui-ink-2);
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    transition: background-color var(--transition), color var(--transition);
+  }
+  html:root .siteWrapper .navLink:hover { background: var(--ui-s1); color: var(--ui-ink); }
+  html:root .siteWrapper .navLink.navLinkActive,
+  html:root .siteWrapper:has(.homePage) .navLink.navLinkActive { background: var(--ui-s2); color: var(--ui-ink); }
+  html:root .siteWrapper .navLink.navLinkActive::after,
+  html:root .siteWrapper:has(.homePage) .navLinkActive::after { display: none; }
+  html:root .siteWrapper .navOrganizerCta,
+  html:root .siteWrapper:has(.homePage) .navOrganizerCta {
+    border: 0;
+    background: var(--ui-brand-tint);
+    color: var(--ui-brand-text);
+    box-shadow: 0 0 16px rgb(250 89 7 / .22);
+  }
+  html:root .siteWrapper :is(.navLoginBtn, .navProfileTrigger) {
+    border: 0;
+    background: var(--ui-s2);
+    box-shadow: none;
+  }
+  html:root .siteWrapper :is(.navLoginBtn, .navProfileTrigger):hover { background: var(--ui-s3); }
+}
+html:root .siteWrapper .navProfileDropdown,
+html:root .siteWrapper .navPlanPanel,
+html:root .siteWrapper .navMobileMenu {
+  border: 0;
+  background: var(--ui-s2);
+  box-shadow: var(--ui-float-shadow);
+}
+html:root .siteWrapper :is(.navDropdownDivider, .navMobileDivider) { background: rgb(255 255 255 / .07); }
+
+/* --------------------------------------------------------------------------
+   Phone tab bar: floating, frosted, rounded; the active tab is a soft pill.
+   -------------------------------------------------------------------------- */
+@media (max-width: 760px) {
+  html:root .siteWrapper .mobileViewSwitcher {
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    max-width: 546px;
+    margin-inline: auto;
+    height: 68px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--ui-frost);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: var(--ui-float-shadow);
+    gap: 0;
+  }
+  html:root .siteWrapper .mobileViewSwitcher :is(button, a) {
+    gap: 3px;
+    min-height: 60px;
+    border: 0;
+    border-radius: 18px;
+    background: transparent;
+    color: var(--ui-ink-3);
+    font-size: .6875rem;
+    font-weight: 600;
+    box-shadow: none;
+  }
+  html:root .siteWrapper .mobileViewSwitcher :is(button, a) > svg {
+    box-sizing: content-box;
+    width: 22px;
+    height: 22px;
+    padding: 4px 17px;
+    border-radius: 999px;
+    transition: background-color var(--transition), box-shadow var(--transition);
+  }
+  html:root .siteWrapper .mobileViewSwitcher :is(button[aria-pressed="true"], a[aria-current="page"]) {
+    border: 0;
+    background: transparent;
+    color: var(--ui-brand-text);
+    font-weight: 700;
+    box-shadow: none;
+  }
+  html:root .siteWrapper .mobileViewSwitcher :is(button[aria-pressed="true"], a[aria-current="page"]) > svg {
+    background: var(--ui-brand-tint);
+    box-shadow: 0 0 16px rgb(250 89 7 / .28);
+  }
+  html:root .siteWrapper .mobileViewSwitcherIndicator { display: none; }
+  /* Room for the floating bar at the end of the page. */
+  html:root .siteWrapper:has(.mobileViewSwitcher) > .siteFooter { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* --------------------------------------------------------------------------
+   Search: one calm surface per field, no outlines. Focus keeps a ring.
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper :is(.discoverySearch, .discoveryFilterPanel) {
+  --search-control-glass: var(--ui-s1);
+  --search-tile-glass: var(--ui-s1);
+  --search-surface-border: transparent;
+  --search-control-edge: transparent;
+  --search-accent: var(--ui-brand);
+}
+html:root .siteWrapper .homePage .discoverySearchControls :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker),
+html:root .siteWrapper .discoverySearchControls :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker) {
+  border-color: transparent !important;
+  background: var(--ui-s1) !important;
+  box-shadow: none;
+}
+html:root .siteWrapper .discoverySearchControls :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker):hover {
+  background: var(--ui-s2) !important;
+}
+html:root .siteWrapper :is(.homePage .discoverySearch, .discoverySearch, .discoveryFilterPanel) :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker):focus-within {
+  border-color: transparent !important;
+  box-shadow: 0 0 0 2px rgb(250 89 7 / .55), 0 0 18px rgb(250 89 7 / .18);
+}
+html:root .siteWrapper .discoverySearch :is(.locationBoxDropdownBtn, .locationBoxGpsBtn) { border: 0; background: transparent; }
+html:root .siteWrapper .discoverySearchSubmit {
+  border: 0;
+  font-weight: 700;
+  box-shadow: 0 6px 22px rgb(250 89 7 / .38);
+}
+html:root .siteWrapper .discoverySearchSubmit:hover { background: #ff6a1a; box-shadow: 0 6px 26px rgb(250 89 7 / .5); }
+
+/* Category rail: soft chips, the active one orange with a glow. */
+html:root .siteWrapper .discoverySearchCategories .discoverySearchCategoryOptions button:not([aria-pressed="true"]),
+html:root .siteWrapper .discoverySearchMore {
+  border-color: transparent;
+  background: var(--ui-s1);
+  color: var(--ui-ink-2);
+  box-shadow: none;
+}
+html:root .siteWrapper .discoverySearchCategories .discoverySearchCategoryOptions button:not([aria-pressed="true"]):hover,
+html:root .siteWrapper .discoverySearchMore:hover { background: var(--ui-s2); color: var(--ui-ink); }
+html:root .siteWrapper .discoverySearchCategories .discoverySearchCategoryOptions button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  box-shadow: 0 0 18px rgb(250 89 7 / .42);
+}
+html:root .siteWrapper .discoverySearchCategories .discoverySearchCategoryOptions button[aria-pressed="true"] svg { color: var(--ui-on-brand); }
+html:root .siteWrapper .discoverySearchRailArrow { border: 0; background: var(--ui-s2); box-shadow: none; }
+
+/* Desktop: the three fields and the button sit on one surface, like segments. */
+@media (min-width: 901px) {
+  html:root .siteWrapper .discoverySearchControls {
+    gap: 0;
+    padding: 6px;
+    border-radius: 22px;
+    background: var(--ui-s1);
+  }
+  html:root .siteWrapper .discoverySearchControls :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker),
+  html:root .siteWrapper .homePage .discoverySearchControls :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker) {
+    background: transparent !important;
+    border-radius: 16px;
+  }
+  html:root .siteWrapper .discoverySearchControls .discoverySearchField + .discoverySearchField { position: relative; }
+  html:root .siteWrapper .discoverySearchControls .discoverySearchField + .discoverySearchField::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 12px;
+    bottom: 12px;
+    width: 1px;
+    background: rgb(255 255 255 / .08);
+    pointer-events: none;
+  }
+  html:root .siteWrapper .discoverySearchSubmit { border-radius: 16px; margin-left: 6px; }
+}
+
+/* --------------------------------------------------------------------------
+   Cards: the photo is rounded, text sits on the page beneath it.
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper .eventCarouselCard,
+html:root .siteWrapper .eventCarousel--discover .eventCarouselCard {
+  border: 0;
+  box-shadow: none;
+  outline: 0;
+}
+html:root .siteWrapper .eventCarouselCard::before,
+html:root .siteWrapper .eventCarouselCard::after,
+html:root .siteWrapper .eventCarouselImageWrap::after { border: 0; box-shadow: none; }
+html:root .siteWrapper .eventCarouselCard:hover,
+html:root .siteWrapper .eventCarousel--discover .eventCarouselCard:hover { box-shadow: none; }
+
+/* Pills on photos are frosted, without an edge. */
+html:root .siteWrapper :is(.eventCarouselCoverCategory, .eventCardHCoverCategory) {
+  border: 0;
+  background: rgb(11 16 23 / .62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: none;
+  color: var(--ui-ink);
+}
+html:root .siteWrapper :is(.eventCarouselCoverCategory, .eventCardHCoverCategory) > span:first-child { color: var(--card-category-color, var(--rail-category, var(--ui-brand-text))); }
+html:root .siteWrapper :is(.eventCarouselSave, .eventCardHFav) {
+  border: 0;
+  background: rgb(11 16 23 / .6);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: none;
+  color: var(--ui-ink);
+}
+html:root .siteWrapper :is(.eventCarouselSave, .eventCardHFav):hover { background: rgb(11 16 23 / .78); color: var(--ui-brand-text); }
+html:root .siteWrapper .eventCarouselTicketPrice {
+  border: 0;
+  background: var(--ui-s2);
+  box-shadow: none;
+}
+html:root .siteWrapper .eventCarouselTicketPrice.eventCarouselPriceFree,
+html:root .siteWrapper .eventCardHPrice.eventCardHPriceFree { background: rgb(110 231 160 / .14); color: var(--ui-green); }
+html:root .siteWrapper .promotedBadge {
+  border: 0;
+  background: var(--ui-brand-tint);
+  color: var(--ui-brand-text);
+  box-shadow: 0 0 14px rgb(250 89 7 / .22);
+}
+
+/* Compact shelves (weekend, free, nearby): photo card + text below, no box. */
+html:root .siteWrapper .eventCarousel--compact .eventCarouselCard {
+  background: transparent;
+  border-radius: 0;
+  overflow: visible;
+}
+html:root .siteWrapper .eventCarousel--compact .eventCarouselCardLink { background: transparent; }
+html:root .siteWrapper .eventCarousel--compact .eventCarouselImageWrap {
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--ui-s2);
+}
+html:root .siteWrapper .eventCarousel--compact .eventCarouselBody {
+  padding: 12px 2px 0;
+  background: transparent;
+}
+html:root .siteWrapper .eventCarousel--compact .eventCarouselBody h3 { color: var(--ui-ink); letter-spacing: -.01em; }
+html:root .siteWrapper .eventCarousel--compact .eventCarouselDate { color: var(--ui-ink-2); }
+html:root .siteWrapper .eventCarousel--compact .eventCarouselSave { top: 10px; right: 10px; }
+
+/* Featured: photo card with text over a bottom gradient; size unchanged. */
+html:root .siteWrapper .eventCarousel--featured .eventCarouselCard { border-radius: 22px; background: var(--ui-s2); }
+html:root .siteWrapper .eventCarousel--featured .eventCarouselCard:hover { box-shadow: 0 14px 34px rgb(0 0 0 / .45); }
+html:root .siteWrapper .eventCarousel--featured .eventCarouselCard--promoted { box-shadow: 0 0 0 0 transparent, 0 0 26px rgb(250 89 7 / .16); }
+html:root .siteWrapper .eventCarouselDots button[aria-current="true"]::before,
+html:root .siteWrapper .eventCarouselDots button[aria-current="true"] span { background: var(--ui-brand); box-shadow: 0 0 10px rgb(250 89 7 / .5); }
+
+/* Shelf headers: plain title, orange text link. */
+html:root .siteWrapper .eventCarouselHeader h2 { letter-spacing: -.015em; }
+html:root .siteWrapper :is(.eventCarouselSeeAll, .eventCarouselActions > a) {
+  border: 0;
+  background: transparent;
+  color: var(--ui-brand-text);
+  box-shadow: none;
+}
+html:root .siteWrapper .eventCarouselNav button { border: 0; background: var(--ui-s1); box-shadow: none; color: var(--ui-ink); }
+html:root .siteWrapper .eventCarouselNav button:hover:not(:disabled) { background: var(--ui-s2); }
+
+/* List rows: rounded thumbnail and text, no frame around the row. */
+html:root .siteWrapper .eventCardH,
+html:root .siteWrapper .homePage .eventCardH {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 20px;
+  transition: background-color var(--transition);
+}
+html:root .siteWrapper .eventCardH:hover { background: var(--ui-s1); box-shadow: none; transform: none; }
+html:root .siteWrapper .eventCardH .eventCardHLink { background: transparent; }
+html:root .siteWrapper .eventCardHImageWrap { border-radius: 16px; overflow: hidden; }
+html:root .siteWrapper .eventCardHDetails {
+  border: 0;
+  background: var(--ui-brand-tint);
+  color: var(--ui-brand-text);
+  box-shadow: none;
+}
+html:root .siteWrapper .eventCardHMapButton { border: 0; background: rgb(11 16 23 / .6); box-shadow: none; color: var(--ui-ink); }
+html:root .siteWrapper .eventsList { gap: 6px; }
+
+/* Buttons that were outlined become soft surfaces. */
+html:root .siteWrapper :is(.showMoreBtn, .resultsAction:not(.resultsActionPrimary), .mainEventsSortSelect, .homeIdeasWizard) {
+  border-color: transparent;
+  background-color: var(--ui-s1);
+  box-shadow: none;
+}
+html:root .siteWrapper :is(.showMoreBtn, .resultsAction:not(.resultsActionPrimary), .mainEventsSortSelect):hover { background-color: var(--ui-s2); }
+html:root .siteWrapper .homeIdeasWizard { color: var(--ui-brand-text); }
+
+/* --------------------------------------------------------------------------
+   Side panels, info cards and footer: tonal surfaces only.
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper .sidebarSection,
+html:root .siteWrapper:has(.homePage) .sidebarSection {
+  border: 0;
+  border-radius: 24px;
+  background: var(--ui-s1);
+  box-shadow: none;
+}
+html:root .siteWrapper .sidebarSectionHeader { border-bottom: 0; }
+html:root .siteWrapper .sidebarUpcomingItem {
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+}
+html:root .siteWrapper .sidebarUpcomingItem:hover { background: var(--ui-s2); }
+html:root .siteWrapper .sidebarMapWrap { border: 0; border-radius: 18px; overflow: hidden; }
+
+html:root .siteWrapper :is(.valueCard, .seoTextCard, .internalLinkCard, .cityTileCard, .cityTimeBtn) {
+  border: 0;
+  background: var(--ui-s1);
+  box-shadow: none;
+}
+html:root .siteWrapper :is(.valueCard, .seoTextCard) { border-radius: 24px; }
+html:root .siteWrapper :is(.internalLinkCard, .cityTileCard, .cityTimeBtn):hover { background: var(--ui-s2); }
+html:root .siteWrapper .valueCard.valueCardCta { background: linear-gradient(160deg, rgb(250 89 7 / .2), var(--ui-s1) 70%); }
+
+html:root .siteWrapper > .siteFooter {
+  border-top: 0;
+  background: #0e141c;
+  box-shadow: none;
+}
+html:root .siteWrapper .footerBottom { border-top: 1px solid rgb(255 255 255 / .06); }
+html:root .siteWrapper .cookieSettingsButton { border: 0; background: var(--ui-s2); }
+html:root .siteWrapper .cookieBanner { border: 0; background: var(--ui-s2); box-shadow: var(--ui-float-shadow); }
+
+/* --------------------------------------------------------------------------
+   Tab bar items share the width evenly, whatever their number (3–5).
+   -------------------------------------------------------------------------- */
+@media (max-width: 760px) {
+  html:root .siteWrapper .mobileViewSwitcher { display: flex; }
+  html:root .siteWrapper .mobileViewSwitcher > :is(button, a) { flex: 1 1 0; min-width: 0; padding: 0 2px; }
+
+  /* Round header buttons over the hero. */
+  html:root .siteWrapper .navHamburger,
+  html:root .siteWrapper:has(.homePage) .navSavedShortcut,
+  html:root .siteWrapper .navSavedShortcut {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(18 25 34 / .72);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  html:root .siteWrapper:has(.homePage) .navSavedShortcut:hover { border-color: transparent; background: var(--ui-s2); }
+  html:root .siteWrapper .navSavedShortcut svg { width: 21px; height: 21px; }
+  html:root .siteWrapper .navHamburger span { width: 18px; }
+}
+
+/* --------------------------------------------------------------------------
+   Phone home: search first, then place + date, then round category icons.
+   -------------------------------------------------------------------------- */
+@media (max-width: 760px) {
+  html:root .siteWrapper .homePage .discoverySearch { gap: 12px; }
+  html:root .siteWrapper .homePage .discoverySearchCategoryBar { order: 0; margin-top: 6px; }
+  html:root .siteWrapper .homePage .discoverySearchControls { gap: 10px; }
+  html:root .siteWrapper .homePage .discoverySearchKeywordInput { min-height: 54px !important; padding: 0 16px; border-radius: 18px; }
+  html:root .siteWrapper .homePage .discoverySearchKeywordInput input { min-height: 50px; }
+  html:root .siteWrapper .homePage .discoverySearchControls :is(.autocompleteContainer, .discoverySearchDatePicker) { min-height: 48px; border-radius: 16px; }
+  html:root .siteWrapper .homePage .discoverySearchControls .autocompleteContainer input { min-height: 44px !important; }
+  html:root .siteWrapper .homePage .discoverySearchDatePicker .discoverySearchDateTrigger { min-height: 46px; }
+
+  /* Round icon + label underneath, like an app launcher row. */
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions { gap: 2px; padding-top: 4px; padding-bottom: 6px; }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button,
+  html:root .siteWrapper .homePage .discoverySearchMore {
+    min-width: 72px;
+    min-height: 84px;
+    padding: 0 4px;
+    gap: 8px;
+    justify-content: flex-start;
+    border-radius: 18px;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--ui-ink-2);
+    font-size: .75rem;
+    font-weight: 600;
+  }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button svg,
+  html:root .siteWrapper .homePage .discoverySearchMore svg {
+    box-sizing: content-box;
+    width: 24px;
+    height: 24px;
+    padding: 16px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--search-category-color, var(--ui-brand)) 16%, transparent);
+    color: var(--search-category-color, var(--ui-brand-text));
+    transition: box-shadow var(--transition), background-color var(--transition);
+  }
+  html:root .siteWrapper .homePage .discoverySearchMore svg { background: var(--ui-s2); color: var(--ui-ink); }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button[aria-pressed="true"] { color: var(--ui-ink); font-weight: 700; }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button[aria-pressed="true"] svg {
+    background: var(--ui-brand);
+    color: var(--ui-on-brand);
+    box-shadow: 0 0 20px rgb(250 89 7 / .5);
+  }
+}
+
+/* "Co dziś robimy?": a card with an icon tile instead of a bare link. */
+html:root .siteWrapper .homeIdeas { gap: 10px; }
+html:root .siteWrapper .homeIdeas .homeIdeasWizard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--ui-s1);
+  color: var(--ui-ink);
+  text-align: left;
+  transition: background-color var(--transition);
+}
+html:root .siteWrapper .homeIdeas .homeIdeasWizard:hover { background: var(--ui-s2); color: var(--ui-ink); }
+html:root .siteWrapper .homeIdeasWizardIcon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 16px;
+  background: var(--ui-brand-tint);
+  color: var(--ui-brand-text);
+  box-shadow: 0 0 18px rgb(250 89 7 / .18);
+}
+html:root .siteWrapper .homeIdeasWizardText { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+html:root .siteWrapper .homeIdeasWizardText strong { font-size: 1rem; font-weight: 700; }
+html:root .siteWrapper .homeIdeasWizardText span { color: var(--ui-ink-2); font-size: .8125rem; font-weight: 500; line-height: 1.4; }
+html:root .siteWrapper .homeIdeasWizardArrow { flex: none; color: var(--ui-ink-3); }
+html:root .siteWrapper .homeIdeas a:not(.homeIdeasWizard) {
+  border: 0;
+  background: var(--ui-s1);
+  color: var(--ui-ink);
+}
+html:root .siteWrapper .homeIdeas a:not(.homeIdeasWizard):hover { background: var(--ui-s2); color: var(--ui-ink); }
+
+/* --------------------------------------------------------------------------
+   Event page: sections are tonal surfaces; facts use icon tiles.
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper :is(.edInfoBar, .edDescSection, .edMapSection, .edOrgSection, .edSourcesSection, .edRelatedSection, .edMoreLinksSection) {
+  border: 0;
+  border-radius: 24px;
+  background: var(--ui-s1);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html:root .siteWrapper .edInfoBarHeader { border-bottom: 0; }
+html:root .siteWrapper .edInfoItem { border: 0; box-shadow: none; }
+html:root .siteWrapper .edInfoItem + .edInfoItem { border-top: 0; }
+html:root .siteWrapper .edInfoIcon {
+  border: 0;
+  border-radius: 14px;
+  background: var(--ui-s2);
+  color: var(--ui-brand-text);
+  box-shadow: none;
+}
+html:root .siteWrapper .edInfoLabel { color: var(--ui-ink-3); }
+html:root .siteWrapper .edHeroImageWrap { border: 0; border-radius: 24px; box-shadow: none; }
+html:root .siteWrapper .edHeroImageWrap::after { border: 0; box-shadow: none; }
+html:root .siteWrapper .edCategoryBadge {
+  border: 0;
+  background: rgb(11 16 23 / .62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: none;
+  color: var(--ui-ink);
+}
+html:root .siteWrapper .edCategoryBadge > span { color: var(--ed-category-color, var(--ui-brand-text)); }
+html:root .siteWrapper .edMetaChip {
+  border: 0;
+  background: var(--ui-s1);
+  color: var(--ui-ink-2);
+  box-shadow: none;
+}
+html:root .siteWrapper .edMetaChip svg { color: var(--ui-brand-text); }
+html:root .siteWrapper .edTicketBtn {
+  border: 0;
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  font-weight: 800;
+  box-shadow: 0 8px 26px rgb(250 89 7 / .38);
+}
+html:root .siteWrapper .edTicketBtn:hover { background: #ff6a1a; box-shadow: 0 8px 30px rgb(250 89 7 / .5); }
+html:root .siteWrapper .edTicketBtn svg { color: currentColor; }
+html:root .siteWrapper :is(.edShareBtn, .edGoogleMapsLink, .edOrgLink) {
+  border: 0;
+  background: var(--ui-s2);
+  color: var(--ui-ink);
+  box-shadow: none;
+}
+html:root .siteWrapper :is(.edShareBtn, .edGoogleMapsLink, .edOrgLink):hover { background: var(--ui-s3); }
+html:root .siteWrapper .edShowOnMapLink { color: var(--ui-brand-text); }
+html:root .siteWrapper :is(.edSaveBtn, .edEmbeddedClose) {
+  border: 0;
+  background: rgb(11 16 23 / .6);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: none;
+}
+html:root .siteWrapper .edSaveBtnActive { color: var(--ui-brand-text); box-shadow: 0 0 16px rgb(250 89 7 / .35); }
+html:root .siteWrapper .edMapContainer { border: 0; border-radius: 18px; overflow: hidden; box-shadow: none; }
+html:root .siteWrapper :is(.edSourceItem, .edMoreLinkCard, .edOtherDatesLink) {
+  border: 0;
+  background: var(--ui-s2);
+  box-shadow: none;
+}
+html:root .siteWrapper :is(.edSourceItem, .edMoreLinkCard, .edOtherDatesLink):hover { background: var(--ui-s3); }
+html:root .siteWrapper :is(.edSourceIcon, .edMoreLinkIcon, .edOrgAvatar) {
+  border: 0;
+  background: var(--ui-brand-tint);
+  color: var(--ui-brand-text);
+  box-shadow: none;
+}
+html:root .siteWrapper .edPastEventOverlay { border: 0; }
+@media (max-width: 760px) {
+  /* Phone: the sections flow on the page, separated by space, like the reference. */
+  html:root .siteWrapper :is(.edDescSection, .edMapSection, .edOrgSection, .edSourcesSection, .edMoreLinksSection) { background: transparent; padding-inline: 2px; }
+  html:root .siteWrapper .edInfoBar { background: transparent; padding-inline: 2px; }
+  html:root .siteWrapper .edInfoBarHeader { display: none; }
+  html:root .siteWrapper .edInfoIcon { width: 46px; height: 46px; border-radius: 15px; background: var(--ui-s1); }
+  html:root .siteWrapper .edTicketBtn { min-height: 54px; border-radius: 18px; font-size: 1rem; }
+  html:root .siteWrapper .edShareBtn { min-height: 50px; border-radius: 16px; }
+  html:root .siteWrapper .edRelatedSection { background: transparent; }
+}
+
+/* --------------------------------------------------------------------------
+   "Co dziś robimy?": one question per screen with a progress bar.
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper .recommendationPage { max-width: 760px; }
+html:root .siteWrapper .recommendationForm {
+  padding: clamp(18px, 4vw, 36px);
+  border: 0;
+  border-radius: 28px;
+  background: var(--ui-s1);
+  box-shadow: none;
+}
+html:root .siteWrapper .recommendationProgress { display: flex; flex-direction: column; gap: 10px; }
+html:root .siteWrapper .recommendationStepCount { color: var(--ui-brand-text); font-size: .8125rem; font-weight: 700; }
+html:root .siteWrapper .recommendationProgressBar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+html:root .siteWrapper .recommendationProgressBar span { height: 6px; border-radius: 999px; background: var(--ui-s3); transition: background-color var(--transition), box-shadow var(--transition); }
+html:root .siteWrapper .recommendationProgressBar span.isDone { background: var(--ui-brand); box-shadow: 0 0 10px rgb(250 89 7 / .45); }
+html:root .siteWrapper .recommendationSummary { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+html:root .siteWrapper .recommendationSummaryChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-s2);
+  color: var(--ui-ink-2);
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+html:root .siteWrapper .recommendationSummaryChip svg { color: var(--ui-green); }
+html:root .siteWrapper .recommendationSummaryChip:hover { background: var(--ui-s3); color: var(--ui-ink); }
+html:root .siteWrapper .recommendationStepTitle {
+  margin: 22px 0 18px;
+  color: var(--ui-ink);
+  font-size: clamp(1.5rem, 4.4vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -.025em;
+  line-height: 1.15;
+  outline: 0;
+}
+html:root .siteWrapper .recommendationFields { display: block; }
+html:root .siteWrapper .recommendationChoices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 10px; }
+html:root .siteWrapper .recommendationOption { display: block; }
+html:root .siteWrapper .recommendationOption > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 44px 12px 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--ui-s2);
+  color: var(--ui-ink);
+  font-size: 1rem;
+  font-weight: 650;
+  transition: background-color var(--transition), box-shadow var(--transition);
+}
+html:root .siteWrapper .recommendationOption:hover > span { background: var(--ui-s3); }
+html:root .siteWrapper .recommendationOptionIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 14px;
+  background: var(--ui-s3);
+  color: var(--ui-ink-2);
+}
+html:root .siteWrapper .recommendationOptionCheck { position: absolute; right: 16px; top: 50%; translate: 0 -50%; opacity: 0; color: var(--ui-brand-text); }
+html:root .siteWrapper .recommendationOption input:checked + span {
+  background: var(--ui-brand-tint);
+  color: var(--ui-ink);
+  box-shadow: inset 0 0 0 2px var(--ui-brand), 0 0 22px rgb(250 89 7 / .22);
+}
+html:root .siteWrapper .recommendationOption input:checked + span .recommendationOptionIcon { background: var(--ui-brand); color: var(--ui-on-brand); }
+html:root .siteWrapper .recommendationOption input:checked + span .recommendationOptionCheck { opacity: 1; }
+html:root .siteWrapper .recommendationOption input:focus-visible + span { outline: 2px solid var(--ui-brand-text); outline-offset: 3px; }
+html:root .siteWrapper .recommendationPlaceRow .autocompleteContainer { max-width: none; }
+html:root .siteWrapper .recommendationPage .autocompleteContainer { border-color: transparent; background: var(--ui-s2); }
+html:root .siteWrapper :is(.recommendationRadius select, .recommendationDate input) { border: 0; border-radius: 14px; background: var(--ui-s2); }
+html:root .siteWrapper .recommendationSubmit { margin-top: 28px; gap: 10px; }
+html:root .siteWrapper .recommendationPage .primaryButton {
+  min-height: 52px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgb(250 89 7 / .35);
+}
+html:root .siteWrapper .recommendationPage .primaryButton:hover:not(:disabled) { background: #ff6a1a; }
+html:root .siteWrapper .recommendationPage .secondaryButton {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ui-s2);
+  color: var(--ui-ink);
+  box-shadow: none;
+}
+html:root .siteWrapper .recommendationPage .secondaryButton:hover:not(:disabled) { background: var(--ui-s3); }
+html:root .siteWrapper .recommendationSkip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-brand-text);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+html:root .siteWrapper .recommendationSurprise { border: 0; border-radius: 22px; }
+@media (max-width: 760px) {
+  html:root .siteWrapper .recommendationForm { padding: 20px 16px; border-radius: 24px; }
+  html:root .siteWrapper .recommendationChoices { grid-template-columns: minmax(0, 1fr); }
+  html:root .siteWrapper .recommendationSubmit > button.primaryButton { flex: 1 1 auto; width: auto; }
+  html:root .siteWrapper .recommendationSkip { width: 100%; justify-content: center; margin-left: 0; }
+}
+html:root .siteWrapper .recommendationOptionLabel {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+html:root .siteWrapper .recommendationOptionIcon { min-height: 0; padding: 0; border: 0; }
+
+/* --------------------------------------------------------------------------
+   Seasonal and theme pages
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper .seasonalPage :is(.seasonalCityChip, .seasonalRelated a) {
+  border: 0;
+  background: var(--ui-s1);
+  color: var(--ui-ink);
+  box-shadow: none;
+}
+html:root .siteWrapper .seasonalPage :is(.seasonalCityChip, .seasonalRelated a):is(:hover, :focus-visible) { background: var(--ui-s2); color: var(--ui-ink); }
+html:root .siteWrapper .seasonalCityChip span { background: var(--ui-brand-tint); color: var(--ui-brand-text); }
+html:root .siteWrapper .seasonalPage .seasonalTips { border: 0; border-radius: 24px; background: var(--ui-s1); }
+html:root .siteWrapper .seasonalTips details { border-bottom-color: rgb(255 255 255 / .06); }
+html:root .siteWrapper .seasonalTips details:last-of-type { border-bottom: 0; }
+html:root .siteWrapper .seasonalEmpty { border: 0; border-radius: 22px; background: var(--ui-s1); }
+html:root .siteWrapper .seasonalCityHeader a { color: var(--ui-brand-text); }
+@media (max-width: 760px) {
+  /* Phone: the city list scrolls sideways instead of filling several screens. */
+  html:root .siteWrapper .seasonalCities {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -16px;
+    padding: 4px 16px 22px;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
+  }
+  html:root .siteWrapper .seasonalCities::-webkit-scrollbar { display: none; }
+  html:root .siteWrapper .seasonalCityChip { flex: none; }
+}
+
+/* Venue deck: stacked cards need an opaque face so the ones behind stay hidden. */
+html:root .siteWrapper .eventVenueDeck .eventCardH,
+html:root .siteWrapper .eventVenueDeck .eventCardH:hover { background: var(--ui-s1); }
+html:root .siteWrapper .eventVenueDeck .eventVenueDeckRear .eventCardH { background: var(--ui-s2); }
+html:root .siteWrapper .eventVenueDeckStep { border: 0; background: var(--ui-s1); }
+html:root .siteWrapper .eventVenueDeckStep:hover { background: var(--ui-s2); color: var(--ui-ink); }
+
+/* --------------------------------------------------------------------------
+   Maps keep their current look: restore the previous tokens inside them.
+   -------------------------------------------------------------------------- */
+/* The map page itself (search, filters, list) uses the app tokens; the map and its
+   event preview keep the previous look. */
+html:root .siteWrapper :is(.mobileMapView .mapWsCanvas, .sidebarMapWrap, .edMapContainer, .maplibregl-map) {
+  --bg: #08121e;
+  --bg-soft: #122131;
+  --bg-card: #0e1926;
+  --bg-card-hover: #172738;
+  --ink: #f7f8fc;
+  --ink-secondary: #c6ceda;
+  --ink-muted: #99a7b8;
+  --border: #2c3c4e;
+  --border-strong: #526176;
+  --brand: #ff7900;
+  --brand-dark: #ff871c;
+  --brand-light: #352116;
+  --brand-gradient: linear-gradient(180deg, #ff8900, #ff6300);
+}
+
+/* ==========================================================================
+   Wide screens: one flat page. No decorative background, no framed container
+   around the page and no frame around the header; content keeps its width.
+   The :not(#ui-flat) part outranks the earlier page-specific frame rules.
+   ========================================================================== */
+@media (min-width: 761px) {
+  html:root body,
+  html:root body .siteWrapper:not(#ui-flat) {
+    background: var(--ui-bg);
+    background-attachment: scroll;
+  }
+  html:root body .siteWrapper > :is(.navbar, .mainContent, .siteFooter):not(#ui-flat) {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  html:root body .siteWrapper > .mainContent:not(#ui-flat) { background: transparent; }
+  html:root body .siteWrapper > .navbar:not(#ui-flat) {
+    --ui-nav-h: 68px;
+    height: var(--ui-nav-h);
+    background: rgb(11 16 23 / .86);
+  }
+  html:root body .siteWrapper > .navbar:not(#ui-flat) .navbarInner {
+    height: 68px;
+    max-width: 1312px;
+    margin-inline: auto;
+    padding-inline: 32px;
+  }
+  html:root body .siteWrapper > .siteFooter:not(#ui-flat) { background: transparent; }
+  /* The sidebar map is a map, not a card holding a map. */
+  html:root .siteWrapper .homePage .sidebarMapSection {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  html:root .siteWrapper .homePage .sidebarMapSection .sidebarSectionHeader { padding-inline: 2px; }
+  html:root .siteWrapper .homePage .sidebarMapWrap { border: 0; border-radius: 22px; overflow: hidden; }
+}
+
+/* ==========================================================================
+   Map page. Phones: full-screen map, floating search and quick filters, and a
+   sheet with the events in view (a swipeable row, or a list when expanded).
+   Wide screens: the list on the left, the full map on the right.
+   ========================================================================== */
+html:root .siteWrapper .mapWorkspace { --discovery-map-toolbar-height: 0px; background: var(--ui-bg); }
+html:root .siteWrapper .mapWsTop { display: grid; gap: 10px; min-width: 0; }
+html:root .siteWrapper .mapWsSearch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 52px;
+  padding: 0 6px 0 16px;
+  border-radius: 20px;
+  background: var(--ui-frost);
+  color: var(--ui-ink-3);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 10px 28px rgb(0 0 0 / .45);
+}
+html:root .siteWrapper .mapWsSearch:focus-within { box-shadow: 0 0 0 2px var(--ui-brand), 0 10px 28px rgb(0 0 0 / .45); }
+html:root .siteWrapper .mapWsSearch > svg { flex: none; }
+html:root .siteWrapper .mapWsSearch input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ui-ink);
+  font: inherit;
+  font-size: 15px;
+  text-overflow: ellipsis;
+}
+html:root .siteWrapper .mapWsSearch input::placeholder { color: var(--ui-ink-3); opacity: 1; }
+html:root .siteWrapper .mapWsSearch button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ui-s3);
+  color: var(--ui-ink);
+  cursor: pointer;
+}
+html:root .siteWrapper .mapWsChips { display: flex; gap: 8px; min-width: 0; }
+html:root .siteWrapper .mapWsChips button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-frost);
+  color: var(--ui-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 6px 16px rgb(0 0 0 / .3);
+}
+html:root .siteWrapper .mapWsChips button svg { color: var(--chip-color, currentColor); }
+html:root .siteWrapper .mapWsChips button[aria-pressed="true"] {
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  box-shadow: 0 6px 20px rgb(250 89 7 / .45);
+}
+html:root .siteWrapper .mapWsChips button[aria-pressed="true"] svg { color: currentColor; }
+html:root .siteWrapper .mapWsChips .mapWsChipClear { flex: none; margin: 0 -5px 0 -1px; opacity: .78; }
+html:root .siteWrapper :is(.mapWsSearch button, .mapWsChips button, .mapWsSheet button):focus-visible { outline: 2px solid var(--ui-brand); outline-offset: 2px; }
+
+html:root .siteWrapper .mapWsSheet { display: flex; flex-direction: column; min-height: 0; color: var(--ui-ink); }
+html:root .siteWrapper .mapWsSheetGrip { flex: none; }
+html:root .siteWrapper .mapWsHandle {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 64px;
+  height: 22px;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+html:root .siteWrapper .mapWsHandle::before {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  width: 40px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--ui-s3);
+}
+html:root .siteWrapper .mapWsSheetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 16px 12px 20px;
+}
+html:root .siteWrapper .mapWsSheetTitle { display: grid; gap: 2px; min-width: 0; }
+html:root .siteWrapper .mapWsSheetTitle h2 { margin: 0; color: var(--ui-ink); font-size: 17px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
+html:root .siteWrapper .mapWsSheetTitle span { overflow: hidden; color: var(--ui-ink-3); font-size: 13px; line-height: 1.4; white-space: nowrap; text-overflow: ellipsis; }
+html:root .siteWrapper .mapWsSheetTitle h2:has(.mapWsBack, .mapWsSpinner) { display: flex; align-items: center; gap: 8px; }
+html:root .siteWrapper .mapWsSheetTitle .mapWsBack { display: inline-grid; flex: none; place-items: center; width: 32px; height: 32px; margin: -4px 0 -4px -6px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--ui-ink); cursor: pointer; }
+html:root .siteWrapper .mapWsSheetTitle .mapWsBack:hover, html:root .siteWrapper .mapWsSheetTitle .mapWsBack:focus-visible { background: var(--ui-brand-tint); }
+html:root .siteWrapper .mapWsSheetTitle h2 .mapWsSpinner { flex: none; width: 14px; height: 14px; border: 2px solid var(--ui-brand-tint); border-top-color: var(--ui-brand); border-radius: 999px; animation: mapWsSpin .8s linear infinite; }
+@keyframes mapWsSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { html:root .siteWrapper .mapWsSheetTitle h2 .mapWsSpinner { animation-duration: 2.4s; } }
+html:root .siteWrapper .mapWsSheetActions { display: flex; flex: none; gap: 8px; }
+html:root .siteWrapper .mapWsSheetActions button,
+html:root .siteWrapper .mapWsMore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-s2);
+  color: var(--ui-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+html:root .siteWrapper :is(.mapWsSheetActions button, .mapWsMore):hover { background: var(--ui-s3); }
+html:root .siteWrapper .mapWsList ul { margin: 0; padding: 0; list-style: none; }
+html:root .siteWrapper .mapWsItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--ui-s2);
+  color: var(--ui-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+html:root .siteWrapper .mapWsItem:hover { background: var(--ui-s3); }
+html:root .siteWrapper .mapWsItemSelected { box-shadow: inset 0 0 0 2px var(--ui-brand), 0 0 18px rgb(250 89 7 / .25); }
+html:root .siteWrapper .mapWsItemIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--item-color) 20%, var(--ui-s3));
+  color: var(--item-color);
+}
+html:root .siteWrapper .mapWsItemIcon:has(.mapWsItemVisual) { overflow: hidden; background: var(--ui-s3); }
+html:root .siteWrapper .mapWsItemIcon .eventVisual img.eventVisualImage { object-fit: cover; }
+html:root .siteWrapper .mapWsItemIcon :is(.eventVisualIllustrationNote, .eventVisualCategoryIcon) { display: none; }
+html:root .siteWrapper .mapWsItemText { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+html:root .siteWrapper .mapWsItemMeta { display: flex; gap: 6px; overflow: hidden; color: var(--ui-ink-3); font-size: 12px; font-weight: 700; white-space: nowrap; }
+html:root .siteWrapper .mapWsItemCategory { overflow: hidden; color: color-mix(in srgb, var(--item-color) 70%, #fff); text-overflow: ellipsis; }
+html:root .siteWrapper .mapWsItemMeta time { flex: none; color: var(--ui-brand-text); }
+html:root .siteWrapper .mapWsItemText strong {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ui-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+html:root .siteWrapper .mapWsItemPlace { overflow: hidden; color: var(--ui-ink-2); font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
+html:root .siteWrapper .mapWsAreaEmpty { margin: 0 20px 10px; color: var(--ui-ink-2); font-size: 14px; line-height: 1.5; }
+html:root .siteWrapper .mapWsMore { display: flex; margin: 12px auto 4px; height: 42px; padding: 0 18px; }
+
+@media (max-width: 760px) {
+  html:root .siteWrapper .mapWorkspace .mapWsCanvas { position: absolute; inset: 0; }
+  html:root .siteWrapper .mapWorkspace .mapWsTop {
+    position: absolute;
+    z-index: 5;
+    top: 12px;
+    right: 12px;
+    left: 12px;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsChips {
+    overflow-x: auto;
+    margin-inline: -12px;
+    padding: 0 12px 8px;
+    scrollbar-width: none;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsChips::-webkit-scrollbar { display: none; }
+  /* Map controls start below the floating search and filters. */
+  html:root .siteWrapper .mapWorkspace .maplibregl-ctrl-top-right { top: 118px; }
+  html:root .siteWrapper .mapWorkspace .mapSpiderControls { top: 120px; right: auto; left: 12px; transform: none; }
+  html:root .siteWrapper .mapWorkspace .maplibregl-ctrl-bottom-right {
+    top: 256px;
+    right: 4px;
+    bottom: auto;
+    left: auto;
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapLocate {
+    top: 204px;
+    right: 14px;
+    bottom: auto;
+    left: auto;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-frost);
+    box-shadow: 0 8px 20px rgb(0 0 0 / .4);
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsSheet {
+    position: absolute;
+    z-index: 6;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    max-height: 74%;
+    padding-bottom: calc(var(--mobile-switcher-clearance, 84px) + 10px);
+    border-radius: 28px 28px 0 0;
+    background: var(--ui-s1);
+    box-shadow: 0 -12px 32px rgb(0 0 0 / .4);
+  }
+  html:root .siteWrapper .mapWorkspace:has(.mobileMapPreview) .mapWsSheet { display: none; }
+  /* The handle and header drag the sheet; the page must not scroll or select text meanwhile. */
+  html:root .siteWrapper .mapWorkspace .mapWsSheetGrip { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetDragging .mapWsSheetGrip { cursor: grabbing; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetSettling { transition: height .22s cubic-bezier(.2, .8, .2, 1); }
+  /* A moving sheet clips its content; a minimized one shows only the handle and the header. */
+  html:root .siteWrapper .mapWorkspace :is(.mapWsSheetDragging, .mapWsSheetSettling) { overflow: hidden; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetMinimized:not(.mapWsSheetDragging, .mapWsSheetSettling) :is(.mapWsList, .mapWsAreaEmpty) { display: none; }
+  html:root .siteWrapper .mapWorkspace .mapWsHandle { width: 96px; height: 26px; }
+  html:root .siteWrapper .mapWorkspace .mapWsHandle::before { top: 11px; left: 28px; }
+  html:root .siteWrapper .mapWorkspace .mapWsList {
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsList::-webkit-scrollbar { display: none; }
+  html:root .siteWrapper .mapWorkspace .mapWsList ul { display: flex; gap: 10px; width: max-content; padding: 0 16px; }
+  html:root .siteWrapper .mapWorkspace .mapWsList li { width: min(300px, calc(100vw - 72px)); scroll-snap-align: start; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheet:not(.mapWsSheetExpanded) .mapWsMore { display: none; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded { height: 74%; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsList {
+    flex: 1;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scroll-snap-type: none;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsList ul { flex-direction: column; gap: 4px; width: auto; padding: 0 10px; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsList li { width: auto; min-width: 0; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsItem { background: transparent; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsItem:hover { background: var(--ui-s2); }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsItemSelected { background: var(--ui-s2); }
+}
+
+@media (min-width: 761px) {
+  html:root .siteWrapper .homePage .mobileMapView.mapWorkspace.mobileMapViewActive {
+    position: fixed;
+    z-index: 900;
+    inset: 68px 0 0;
+    display: grid;
+    grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 0 20px;
+    padding: 8px 16px 16px max(16px, calc((100vw - 1312px) / 2 + 32px));
+    visibility: visible;
+    pointer-events: auto;
+    transform: none;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsTop { grid-column: 1; grid-row: 1; gap: 14px; padding-bottom: 18px; }
+  html:root .siteWrapper .mapWorkspace .mapWsSearch { height: 56px; border-radius: 18px; background: var(--ui-s1); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  html:root .siteWrapper .mapWorkspace .mapWsSearch:focus-within { box-shadow: 0 0 0 2px var(--ui-brand); }
+  html:root .siteWrapper .mapWorkspace .mapWsChips { flex-wrap: wrap; }
+  html:root .siteWrapper .mapWorkspace .mapWsChips button:not([aria-pressed="true"]) { background: var(--ui-s2); box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  html:root .siteWrapper .mapWorkspace .mapWsChips button:not([aria-pressed="true"]):hover { background: var(--ui-s3); }
+  html:root .siteWrapper .mapWorkspace .mapWsSheet { grid-column: 1; grid-row: 2; }
+  html:root .siteWrapper .mapWorkspace :is(.mapWsHandle, .mapWsToggle) { display: none; }
+  html:root .siteWrapper .mapWorkspace .mapWsSheetHeader { padding: 0 2px 12px; }
+  html:root .siteWrapper .mapWorkspace .mapWsList {
+    flex: 1;
+    min-height: 0;
+    margin-right: -10px;
+    padding: 2px 10px 16px 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--ui-s3) transparent;
+    scrollbar-width: thin;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsList ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  html:root .siteWrapper .mapWorkspace .mapWsItem { background: transparent; }
+  html:root .siteWrapper .mapWorkspace .mapWsItem:hover,
+  html:root .siteWrapper .mapWorkspace .mapWsItemSelected { background: var(--ui-s1); }
+  html:root .siteWrapper .mapWorkspace .mapWsItemIcon { width: 72px; height: 72px; }
+  html:root .siteWrapper .mapWorkspace .mapWsCanvas {
+    position: relative;
+    grid-column: 2;
+    grid-row: 1 / 3;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: 28px;
+    background: #061722;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsCanvas > :is(.mapLibreCanvas, .mapLoading) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  html:root .siteWrapper .mapWorkspace .maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 16px 16px 0 0; }
+  html:root .siteWrapper .mapWorkspace .maplibregl-ctrl-group { overflow: hidden; border-radius: 12px; box-shadow: 0 8px 20px rgb(0 0 0 / .4); }
+  html:root .siteWrapper .mapWorkspace .mobileMapLocate {
+    position: absolute;
+    z-index: 4;
+    top: 104px;
+    right: 16px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-frost);
+    color: var(--ui-ink);
+    box-shadow: 0 8px 20px rgb(0 0 0 / .4);
+    cursor: pointer;
+  }
+  /* The selected event: a floating card in the corner of the map. */
+  html:root .siteWrapper .mapWorkspace .mobileMapPreview {
+    position: absolute;
+    z-index: 5;
+    bottom: 20px;
+    left: 20px;
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 0 14px;
+    width: min(460px, calc(100% - 40px));
+    padding: 12px;
+    border-radius: 22px;
+    background: var(--ui-s1);
+    color: var(--ui-ink);
+    box-shadow: 0 20px 50px rgb(0 0 0 / .55);
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreview > .eventVisual { position: relative; min-height: 132px; height: 100%; overflow: hidden; border-radius: 16px; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreview :is(.eventVisualImage, .eventVisualBackdrop) { object-fit: cover; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewBody { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-right: 30px; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewBadges { display: flex; flex-wrap: wrap; gap: 6px; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewCategory {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--ui-s3);
+    color: var(--ui-ink);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreview h2 {
+    display: -webkit-box;
+    margin: 0;
+    overflow: hidden;
+    color: var(--ui-ink);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewMeta { display: grid; gap: 4px; color: var(--ui-ink-2); font-size: 13px; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewMeta span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewMeta svg { flex: none; color: var(--ui-ink-3); }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewFooter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewFooter strong { color: var(--ui-ink); font-size: 14px; white-space: nowrap; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewFooter a {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 36px;
+    padding: 0 10px 0 14px;
+    border-radius: 999px;
+    background: var(--ui-brand);
+    color: var(--ui-on-brand);
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px rgb(250 89 7 / .35);
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewClose {
+    position: absolute;
+    z-index: 3;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-s2);
+    cursor: pointer;
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewClose > span { position: relative; width: 14px; height: 14px; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewClose > span::before,
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewClose > span::after {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: 0;
+    width: 14px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--ui-ink-2);
+    transform: rotate(45deg);
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewClose > span::after { transform: rotate(-45deg); }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewSave {
+    position: absolute;
+    z-index: 3;
+    top: 50px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-s2);
+    color: var(--ui-ink);
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewLoading { grid-template-columns: minmax(0, 1fr); }
+  html:root .siteWrapper .mapWorkspace .mobileMapEmpty {
+    position: absolute;
+    z-index: 4;
+    top: 50%;
+    left: 50%;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    width: min(340px, calc(100% - 40px));
+    padding: 24px;
+    border-radius: 22px;
+    background: var(--ui-s1);
+    color: var(--ui-ink);
+    text-align: center;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 20px 50px rgb(0 0 0 / .5);
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapEmpty p { margin: 0; color: var(--ui-ink-2); }
+  html:root .siteWrapper .mapWorkspace .mobileMapEmpty button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-s2);
+    color: var(--ui-ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+}
+
+/* Phones: the map preview opens the event from a link now. */
+@media (max-width: 760px) {
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewFooter a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 9px 0 12px;
+    border: 1.5px solid var(--brand);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--brand-dark);
+    font-size: .78rem;
+    font-weight: 600;
+    box-shadow: inset 0 0 10px #ff76000d, 0 0 10px #ff6b001d;
+  }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreviewFooter a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+}
+
+/* ==========================================================================
+   Event page rhythm: facts are spaced rows (icon tile, label above value),
+   buttons are a normal size and the map buttons share one row.
+   ========================================================================== */
+html:root .siteWrapper .edShell .edHeroMeta { display: flex; flex-wrap: wrap; gap: 8px; }
+html:root .siteWrapper .edShell .edMetaChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+html:root .siteWrapper .edShell .edInfoBar { display: flex; flex-direction: column; gap: 16px; }
+html:root .siteWrapper .edShell .edInfoItem { display: flex; align-items: center; gap: 14px; min-height: 0; padding: 0; }
+html:root .siteWrapper .edShell .edInfoItem.edOtherDates { align-items: flex-start; }
+html:root .siteWrapper .edShell .edInfoIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+}
+html:root .siteWrapper .edShell .edInfoText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: 0;
+  text-align: left;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+}
+html:root .siteWrapper .edShell .edInfoLabel {
+  color: var(--ui-ink-3);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+html:root .siteWrapper .edShell .edInfoText strong { color: var(--ui-ink); font-size: 15px; font-weight: 700; line-height: 1.4; }
+html:root .siteWrapper .edShell .edHeroCta { display: flex; flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 10px; }
+html:root .siteWrapper .edShell .edHeroCta .edTicketBtn {
+  flex: 1 1 220px;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 18px;
+  border-radius: 16px;
+  font-size: 15px;
+}
+html:root .siteWrapper .edShell .edHeroCta .edShareBtn {
+  flex: 0 0 auto;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 18px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 700;
+}
+html:root .siteWrapper .edShell .edHeroCta > :not(.edTicketBtn):not(.edShareBtn) { flex-basis: 100%; }
+html:root .siteWrapper .edShell .edMapActions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+html:root .siteWrapper .edShell .edMapActions .edGoogleMapsLink {
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 16px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+html:root .siteWrapper .edShell .edMapAddress { margin-top: 12px; color: var(--ui-ink-2); font-size: 14px; line-height: 1.5; }
+html:root .siteWrapper .edShell :is(.edDescSection, .edMapSection, .edOrgSection, .edSourcesSection) > h2 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+html:root .siteWrapper .edShell .edOrgRow { align-items: center; gap: 12px; }
+html:root .siteWrapper .edShell .edOrgAvatar { flex: none; width: 46px; height: 46px; border-radius: 15px; }
+html:root .siteWrapper .edShell .edSourceItem { gap: 12px; min-height: 60px; padding: 8px 12px 8px 8px; border-radius: 16px; }
+html:root .siteWrapper .edShell .edSourceIcon { width: 44px; height: 44px; border-radius: 14px; }
+html:root .siteWrapper .edShell .edMoreLinkCard { gap: 12px; min-height: 56px; padding: 8px 14px 8px 8px; border-radius: 16px; font-size: 14px; }
+html:root .siteWrapper .edShell .edMoreLinkIcon { width: 40px; height: 40px; border-radius: 13px; }
+@media (max-width: 760px) {
+  html:root .siteWrapper .edShell .edHero { gap: 16px; }
+  html:root .siteWrapper .edShell .edHeroInfo { gap: 12px; }
+  html:root .siteWrapper .edShell .edContentGrid { gap: 28px; margin-top: 12px; }
+  html:root .siteWrapper .edShell .edInfoBar { gap: 18px; padding-block: 8px; }
+  html:root .siteWrapper .edShell .edHeroCta .edShareBtn { flex: 1 1 100%; min-height: 46px; }
+}
+@media (min-width: 761px) {
+  html:root .siteWrapper .edShell .edInfoBar { gap: 14px; }
+  html:root .siteWrapper .edShell .edInfoIcon { width: 42px; height: 42px; border-radius: 14px; }
+  html:root .siteWrapper .edShell .edInfoText strong { font-size: 14px; }
+  html:root .siteWrapper .edShell .edHeroCta .edTicketBtn { flex: 0 1 auto; min-height: 48px; }
+  html:root .siteWrapper .edShell .edHeroCta .edShareBtn { min-height: 48px; }
+}
+@media (max-width: 760px) {
+  html:root .siteWrapper .mapWorkspace .mapWsSort { width: 38px; padding: 0; }
+  html:root .siteWrapper .mapWorkspace .mapWsSort span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 761px) {
+  html:root .siteWrapper .mapWorkspace .mapSpiderControls { top: 16px; right: auto; left: 16px; }
+}
+
+/* ==========================================================================
+   Filter popover / sheet ("Więcej", "Wszystkie filtry"): tonal surfaces like the rest.
+   ========================================================================== */
+html:root .siteWrapper .discoveryFilterPanel {
+  border: 0;
+  border-radius: 24px;
+  background: var(--ui-s2);
+  box-shadow: var(--ui-float-shadow);
+}
+html:root .siteWrapper .discoveryFilterDialog { border-radius: 24px 24px 0 0; }
+html:root .siteWrapper .discoveryFilterPopover { width: min(100%, 560px); padding: 4px 6px; }
+html:root .siteWrapper :is(.discoveryFilterHeader, .discoveryFilterFooter) { background: var(--ui-s2); }
+html:root .siteWrapper .discoveryFilterHeader { padding: 14px 16px 6px; }
+html:root .siteWrapper .discoveryFilterHeader h2 { font-size: 17px; font-weight: 800; }
+html:root .siteWrapper .discoveryFilterFooter { border-top: 0; padding: 12px 16px; }
+html:root .siteWrapper .discoveryFilterClose { border: 0; background: var(--ui-s3); }
+html:root .siteWrapper .discoveryFilterClose:hover { color: var(--ui-ink); background: color-mix(in srgb, var(--ui-s3) 70%, #fff 8%); }
+html:root .siteWrapper .discoverySearchAdvanced { padding: 0 16px; }
+html:root .siteWrapper .discoveryFilterSection { padding: 12px 0 14px; }
+html:root .siteWrapper .discoveryFilterSection + .discoveryFilterSection { border-top: 0; }
+html:root .siteWrapper .discoveryFilterSectionTitle { color: var(--ui-ink-3); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+html:root .siteWrapper .discoveryFilterSectionTitle svg { display: none; }
+html:root .siteWrapper :is(.discoveryFilterPills, .discoveryFilterCategoryPills) { gap: 8px; }
+html:root .siteWrapper :is(.discoveryFilterPills, .discoveryFilterCategoryPills) button,
+html:root .siteWrapper :is(.discoveryFilterPills, .discoveryFilterCategoryPills) button:not([aria-pressed="true"]) {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-s3);
+  color: var(--ui-ink);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: none;
+}
+html:root .siteWrapper .discoveryFilterCategoryPills button { padding-left: 12px; }
+html:root .siteWrapper .discoveryFilterCategoryPills button svg { width: 17px; height: 17px; color: var(--search-category-color, var(--ui-brand-text)); }
+html:root .siteWrapper :is(.discoveryFilterPills, .discoveryFilterCategoryPills) button:hover:not(:disabled):not([aria-pressed="true"]) { background: color-mix(in srgb, var(--ui-s3) 75%, #fff 7%); }
+html:root .siteWrapper :is(.discoveryFilterPills, .discoveryFilterCategoryPills) button[aria-pressed="true"] {
+  border: 0;
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  box-shadow: var(--ui-glow);
+}
+html:root .siteWrapper .discoveryFilterCategoryPills button[aria-pressed="true"] svg { color: currentColor; }
+html:root .siteWrapper .discoveryFilterChips button { border: 0; background: var(--ui-brand-tint); color: var(--ui-brand-text); }
+html:root .siteWrapper .discoveryFilterDone { min-height: 44px; padding: 0 22px; border-radius: 14px; font-weight: 800; }
+
+/* Date dropdown: the same surface, rows and divider as the location dropdown. */
+html:root .siteWrapper .discoverySearchDateTrigger { display: flex; align-items: center; text-align: left; font: inherit; }
+html:root .siteWrapper .discoveryDateDropdown { left: auto; min-width: 210px; }
+html:root .siteWrapper .discoveryDateDropdown ul:focus { outline: 0; }
+html:root .siteWrapper .discoveryDateOption { cursor: pointer; white-space: nowrap; }
+html:root .siteWrapper .discoveryDateOption.highlighted { background: rgba(250, 89, 7, .14); color: var(--brand-dark); }
+html:root .siteWrapper .discoveryDateOption .autocompleteName { color: inherit; }
+html:root .siteWrapper .discoveryDateOption[aria-selected="true"] { color: var(--ui-brand-text); }
+html:root .siteWrapper .discoveryDateCheck { flex: none; margin-left: auto; color: var(--ui-brand-text); }
+html:root .siteWrapper .discoveryDateDivider { height: 1px; margin: 3px 0; background: var(--border); }
+
+/* Map without WebGL: a quiet note in the middle of the map area. */
+html:root .siteWrapper .mapUnavailable { display: grid; place-items: center; width: 100%; height: 100%; min-height: 160px; padding: 24px; color: var(--ui-ink-3); font-size: 14px; text-align: center; }
+
+/* Public subpages in <WidePage> (sign-in, account, 404…): tonal panels like the event pages.
+   Form fields keep their outlines; the admin and organizer panels are not wrapped and stay as they are. */
+html:root .siteWrapper .widePage .managementPanel {
+  border: 0;
+  border-radius: 28px;
+  background: var(--ui-s1);
+  box-shadow: none;
+}
+html:root .siteWrapper .widePage .managementPanel::before,
+html:root .siteWrapper .widePage .managementPanel::after { display: none; }
+html:root .siteWrapper .widePage :is(.primaryButton, .googleAuthButton) { border-radius: 14px; box-shadow: none; }
+html:root .siteWrapper .widePage .primaryButton { border: 0; background: var(--ui-brand); color: var(--ui-on-brand); }
+html:root .siteWrapper .widePage .primaryButton:hover:not(:disabled) { background: #ff6a1a; transform: none; }
+html:root .siteWrapper .widePage .googleAuthButton { border: 0; background: var(--ui-s2); color: var(--ui-ink); }
+html:root .siteWrapper .widePage .googleAuthButton:hover { background: var(--ui-s3); }
+html:root .siteWrapper .widePage .authDivider::before,
+html:root .siteWrapper .widePage .authDivider::after { background: rgb(255 255 255 / .08); }
+@media (min-width: 1024px) {
+  html:root .siteWrapper .widePage .legalPage h1 { font-size: clamp(36px, 3vw, 48px); line-height: 1.08; }
+}
+
+/* Cookie banner: a floating tonal card; "Akceptuję" is the orange primary, the other a soft surface. */
+html:root .siteWrapper .cookieBanner {
+  border: 0;
+  border-radius: 24px;
+  background: var(--ui-frost);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--ui-float-shadow);
+}
+html:root .siteWrapper .cookieBannerActions :is(.primaryButton, .secondaryButton) { border: 0; border-radius: 14px; box-shadow: none; }
+html:root .siteWrapper .cookieBannerActions .primaryButton { background: var(--ui-brand); color: var(--ui-on-brand); }
+html:root .siteWrapper .cookieBannerActions .secondaryButton { background: var(--ui-s3); color: var(--ui-ink); }

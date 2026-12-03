@@ -62,7 +62,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal("window", {
     location: { origin: "https://mapaimprez.pl", hash: "", reload },
-    addEventListener: addListener, removeEventListener: vi.fn(),
+    addEventListener: addListener, removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
     matchMedia: () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }),
     history: { state: {}, replaceState: vi.fn(), pushState: vi.fn() },
     requestAnimationFrame: (callback: FrameRequestCallback) => { callback(0); return 1; },

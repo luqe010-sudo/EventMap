@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, Compass, Heart, Map as MapIcon, Sparkles, UserRound } from "lucide-react";
+import { Bell, Compass, Heart, Map as MapIcon, Plus, Search, Sparkles, UserRound } from "lucide-react";
+import { PUBLIC_EVENT_QUERY_MAX_LENGTH } from "@/lib/event-search";
 import { WORKSPACE_RETURN_STORAGE_KEY } from "@/lib/public-workspace-history";
 import { useState, useEffect, useRef } from "react";
 
@@ -118,6 +119,7 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
   const [workspaceHref, setWorkspaceHref] = useState("/");
   const [planSeen, setPlanSeen] = useState(true);
   const [scrolled, setScrolled] = useState(false);
+  const [wideQuery, setWideQuery] = useState("");
   const profileRoute =/^\/(account|login|register|forgot-password|auth|organizer|admin)(\/|$)/.test(pathname ?? "");
   const savedHref = resolvedAuth.isLoggedIn && resolvedAuth.role === "organizer" ? "/organizer/saved" : "/account#saved-events";
 
@@ -152,13 +154,24 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
   }, []);
 
   useEffect(() => {
-    const syncMap = () => setMapActive(window.location.hash === "#mapa");
+    try { setWideQuery(new URLSearchParams(window.location.search).get("q") ?? ""); } catch { /* Malformed URLs keep the field empty. */ }
+    // The event workspace reports its active query, e.g. after "Wyczyść filtry".
+    const syncQuery = (event: Event) => setWideQuery((event as CustomEvent<{ query?: string }>).detail?.query ?? "");
+    window.addEventListener("eventmap:query-change", syncQuery);
+    return () => window.removeEventListener("eventmap:query-change", syncQuery);
+  }, [pathname]);
+
+  useEffect(() => {
+    const syncMap = () => setMapActive(/^#mapa(=|$)/.test(window.location.hash));
     syncMap();
     window.addEventListener("hashchange", syncMap);
     window.addEventListener("popstate", syncMap);
+    // The workspace opens and closes the map page without a hash change of its own.
+    window.addEventListener("eventmap:view-change", syncMap);
     return () => {
       window.removeEventListener("hashchange", syncMap);
       window.removeEventListener("popstate", syncMap);
+      window.removeEventListener("eventmap:view-change", syncMap);
     };
   }, [pathname]);
 
@@ -270,6 +283,17 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
     window.dispatchEvent(new Event(href === "/#mapa" ? "eventmap:show-map" : "eventmap:show-discover"));
   }
 
+  /* The wide top bar searches inside the event workspace when it is on the page, otherwise opens the home page results. */
+  function handleWideSearch(event: React.FormEvent<HTMLFormElement>) {
+    if (!document.querySelector("[data-event-workspace]")) return;
+    event.preventDefault();
+    window.dispatchEvent(new CustomEvent("eventmap:search", { detail: { query: wideQuery.trim() } }));
+  }
+
+  const addEventHref = resolvedAuth.isLoggedIn && (resolvedAuth.role === "organizer" || resolvedAuth.role === "admin")
+    ? resolvedAuth.role === "admin" ? "/admin/events/new" : "/organizer/events/new"
+    : "/dla-organizatorow";
+
   const navLinks = [
     { href: "/", label: "Odkryj", icon: <IconDiscover /> },
     { href: "/#mapa", label: "Mapa", icon: <IconMap /> },
@@ -303,6 +327,25 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
             </Link>
           ))}
         </div>
+
+        {/* ── Wide desktop top bar (≥1024 px pages with the side menu) ── */}
+        <form className="navWideSearch" role="search" action="/" method="get" onSubmit={handleWideSearch}>
+          <label className="navWideSearchField">
+            <Search size={20} aria-hidden="true" />
+            <span className="srOnly">Szukaj wydarzeń</span>
+            <input
+              type="search"
+              name="q"
+              value={wideQuery}
+              onChange={(event) => setWideQuery(event.target.value)}
+              placeholder="Szukaj wydarzeń, miejsc i artystów…"
+              maxLength={PUBLIC_EVENT_QUERY_MAX_LENGTH}
+              autoComplete="off"
+            />
+          </label>
+          <button type="submit" className="navWideSearchSubmit">Szukaj</button>
+        </form>
+        <Link href={addEventHref} className="navWideAdd"><Plus size={18} aria-hidden="true" />Dodaj wydarzenie</Link>
 
         {/* ── Right: Auth area (desktop) ── */}
         <div className="navRight">
@@ -476,6 +519,7 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
         <nav className="mobileViewSwitcher mobileGlobalNav" aria-label="Nawigacja mobilna">
           <Link href={workspaceHref + "#odkryj"} scroll={false} aria-current={!profileRoute ? "page" : undefined}><Compass size={21} aria-hidden="true" />Odkryj</Link>
           <Link href={workspaceHref + "#mapa"} scroll={false}><MapIcon size={21} aria-hidden="true" />Mapa</Link>
+          <Link href={savedHref}><Heart size={21} aria-hidden="true" />Zapisane</Link>
           <Link href="/account" aria-current={profileRoute ? "page" : undefined}><UserRound size={21} aria-hidden="true" />Profil</Link>
         </nav>
     </>

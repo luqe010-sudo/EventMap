@@ -1,3 +1,4 @@
+import WidePage from "@/components/WidePage";
 import { safeNextPath } from "@/lib/navigation";
 import type { Metadata } from "next";
 import LoginForm from "@/components/LoginForm";
@@ -15,7 +16,7 @@ type LoginPageProps = {
   searchParams: Promise<{ signup?: string; reset?: string; oauth_error?: string; next?: string }>;
 };
 
-export default async function LoginPage({ searchParams }: LoginPageProps) {
+async function LoginPageContent({ searchParams }: LoginPageProps) {
   const params = await searchParams;
   const isSignupSuccess = params?.signup === "success";
   const oauthError = getOAuthErrorMessage(params?.oauth_error);
@@ -49,4 +50,8 @@ function getOAuthErrorMessage(code: string | undefined) {
   if (code === "callback") return "Nie udało się dokończyć logowania przez Google. Spróbuj ponownie.";
   if (code === "start") return "Nie udało się rozpocząć logowania przez Google. Spróbuj ponownie.";
   return null;
+}
+
+export default function LoginPage(props: Parameters<typeof LoginPageContent>[0]) {
+  return <WidePage><LoginPageContent {...props} /></WidePage>;
 }

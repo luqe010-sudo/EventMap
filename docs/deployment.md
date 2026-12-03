@@ -1,5 +1,40 @@
 # Deployment
 
+## Wydanie 2026-12-03 (noc, z main) — main wyrównane z produkcją, poprawki filtrów i mapy na telefonie
+
+- Gałąź `claude/mapa-klastry-dac58e` (z PR #15 i #16) scalona do `main`; produkcję buduje automatyczne wdrożenie Vercel z `main`, więc od teraz `main` = produkcja. Wydanie do ewentualnego wycofania: `dpl_G9GqduYBwk75pxXH5WvytpSi3ikr` (`vercel promote dpl_G9GqduYBwk75pxXH5WvytpSi3ikr`).
+- Zakres ponad poprzednie wydanie: lista terminu w stylu listy miejscowości, arkusz „Filtry wydarzeń” z tonalnym wyglądem aplikacji, panel mapy zwijany do samego nagłówka, usuwalne pigułki filtrów nad mapą (miejscowość, cena, termin, kategoria), brak przełączania na Odkryj przesunięciem po mapie, zdjęcie nagłówka stron miast bez paska 7 px. Szczegóły: [current-features.md](current-features.md). Bez migracji SQL, zmian w Supabase i nowych zmiennych Vercel.
+- Przed scaleniem: typecheck, eslint bez błędów, 904 testy; zmiany sprawdzone w przeglądarce na lokalnym serwerze (409 px i 1280 px).
+- Event Engine nie był zmieniany ani restartowany.
+
+## Wydanie 2026-12-03 (noc, mapa) — mapa według „Mapa — zasady”
+
+- `mapaimprez.pl` wskazuje `dpl_G9GqduYBwk75pxXH5WvytpSi3ikr`, zbudowane na Vercel z czystego eksportu commita `e123e18` (gałąź `claude/mapa-klastry-dac58e`, oparta na `claude/desktop-wide-layout` / PR #16), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_BeD3ey8XGbPyezwUEC3VD29KL5eB` (`vercel promote dpl_BeD3ey8XGbPyezwUEC3VD29KL5eB`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.
+- Zakres: mapa według specyfikacji „Mapa — zasady”: klastry do zoomu 14 (promień 56/48 px, pomarańczowe, „tys.”), lista z klastra, okrągłe pineski w palecie kategorii, pomarańczowa wybrana pineska, kamera bez ruchu przy zmianie filtrów, stare pineski podczas ładowania, lista obszaru z opóźnieniem 300 ms, Esc i klik w mapę zamykają podgląd, etykiety Przybliż / Oddal / Moja lokalizacja, grafitowa kartografia. Szczegóły i lista rzeczy niezrobionych: [current-features.md](current-features.md). Bez migracji SQL, zmian w Supabase i nowych zmiennych Vercel.
+- Przed przełączeniem: typecheck, eslint bez błędów, 904 testy (testy crawlee Event Engine przechodzą uruchomione osobno), build Vercel (lokalnego `next build` nie uruchamiano). Przez `vercel curl` sprawdzono `/`, `/koncerty`, `/koncerty/warszawa`, `/jarmarki-bozonarodzeniowe`, `/api/events/markers`, stronę wydarzenia, manifest, `sitemap.xml`, `/admin` → 307 i 404 dla `/bot`. Po przełączeniu na domenie: `/`, `/koncerty`, `/api/events/markers`, `/sitemap.xml` → 200, `/bot` → 404, `www` → 307. Wyglądu mapy na produkcji nie sprawdzano w przeglądarce.
+- Event Engine nie był zmieniany ani restartowany.
+
+## Wydanie 2026-12-03 (noc, poprawki) — strona wydarzenia według makiety i poprawki szerokiego układu
+
+- `mapaimprez.pl` wskazuje `dpl_BeD3ey8XGbPyezwUEC3VD29KL5eB`, zbudowane na Vercel z czystego eksportu commita `9743250` (gałąź `claude/desktop-wide-layout`, PR #16), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_FX6yLDLq9oQ2rCxWD2yxX5W13Xoj` (nocna produkcja z 03.12.2026; `vercel promote dpl_FX6yLDLq9oQ2rCxWD2yxX5W13Xoj`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.
+- Zakres: strona wydarzenia według makiety (prawa kolumna Kiedy / Cena, „Do kalendarza”, „Źródło informacji”, „W pobliżu”), kategorie w menu bocznym z ikonami i kolorami panelu wyszukiwania oraz „Więcej”, menu boczne na podstronach (`components/WidePage.tsx`), przewijalne i klikalne menu na mapie, miniatury na liście mapy z nowego `GET /api/events/images`, szkielet ładowania z menu bocznym, mniejsze karty „Polecane”, komunikat zamiast błędu strony bez WebGL. Szczegóły: [current-features.md](current-features.md). Bez migracji SQL, zmian w Supabase i nowych zmiennych Vercel.
+- Przed przełączeniem: typecheck, eslint bez błędów, 904 testy, build Vercel (lokalnego `next build` nie uruchamiano). Przez `vercel curl` sprawdzono stronę główną (menu boczne, „Więcej (9)”), `/koncerty`, `/koncerty/warszawa`, `/warszawa/weekend`, kreator, `/jarmarki-bozonarodzeniowe`, `/regulamin` i `/login` (menu boczne), `/dla-organizatorow`, stronę wydarzenia (karta Kiedy, „Do kalendarza”, „W pobliżu”, „Podobne wydarzenia”), API wyszukiwania, `/api/events/images` (adres zdjęcia, `no-store`), manifest, mapę witryny, `/admin` → 307 i 404 dla `/bot`. Po przełączeniu te adresy i przekierowanie `www` sprawdzono na domenie, a stronę wydarzenia w przeglądarce na 1440 px.
+- Event Engine nie był zmieniany ani restartowany.
+
+## Wydanie 2026-12-03 (noc) — szeroki układ desktop
+
+- Wskazywało `dpl_FX6yLDLq9oQ2rCxWD2yxX5W13Xoj`, zbudowane na Vercel z czystego eksportu commita `e136c76` (gałąź `claude/desktop-wide-layout`, PR #16, na bazie PR #15), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_B8PrZSfj1m5CkFt4E2cbtJH9VtNu` (wieczorna produkcja z 03.12.2026; `vercel promote dpl_B8PrZSfj1m5CkFt4E2cbtJH9VtNu`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.
+- Zakres: od 1024 px szeroki układ (`app/wide-layout.css`, `components/WideRail.tsx`, `components/WideHomeControls.tsx`) — górny pasek z wyszukiwarką i „Dodaj”, lewe menu, trzy kolumny na stronie głównej, listingach, stronie wydarzenia, stronach sezonowych i w kreatorze; poniżej 1024 px i na telefonie bez zmian. Zawiera też przeciągany panel mapy z commita `56bc658`. Szczegóły: [current-features.md](current-features.md). Bez migracji SQL, zmian w Supabase i nowych zmiennych Vercel.
+- Przed przełączeniem: typecheck, eslint bez błędów, 904 testy, lokalny `next build`, build Vercel. Przez `vercel curl` sprawdzono stronę główną (menu boczne i wyszukiwarka w HTML), `/koncerty`, `/koncerty/warszawa`, `/warszawa/weekend`, kreator, `/jarmarki-bozonarodzeniowe`, `/sylwester`, stronę wydarzenia, API wyszukiwania, manifest, mapy witryny, `/admin` → `/login?next=%2Fadmin` i 404 dla `/bot`. Po przełączeniu te same adresy i przekierowanie `www` sprawdzono na domenie, a stronę główną w przeglądarce na 1440 i 375 px.
+- Event Engine nie był zmieniany ani restartowany.
+
+## Wydanie 2026-12-03 (wieczór) — aplikacyjny wygląd i strona mapy z listą
+
+- `mapaimprez.pl` wskazuje `dpl_B8PrZSfj1m5CkFt4E2cbtJH9VtNu`, zbudowane na Vercel z czystego eksportu commita `7a897b2` (gałąź `claude/clever-rhodes-ad1832`, PR #15), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_EdmzSRNyAjthJN9izMxTpFMKjBey` (produkcja z 03.12.2026, 14:07; `vercel promote dpl_EdmzSRNyAjthJN9izMxTpFMKjBey`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.
+- Zakres: warstwa stylów `app/app-ui.css` (tonalne powierzchnie zamiast obrysów, płaski desktop bez tła i ramki), pływający dolny pasek z „Zapisane”, kreator krok po kroku, strona mapy z listą „N wydarzeń w tym obszarze” (telefon: panel pod mapą, desktop: lista obok pełnej mapy, `#mapa`), uporządkowana strona wydarzenia. Szczegóły: [current-features.md](current-features.md). Bez migracji SQL, zmian w Supabase i nowych zmiennych Vercel.
+- Przed przełączeniem: typecheck, eslint bez błędów, 904 testy, lokalny `next build`, build Vercel. Przez `vercel curl` sprawdzono stronę główną, `/koncerty`, `/koncerty/warszawa`, `/warszawa/weekend`, kreator, stronę wydarzenia, API wyszukiwania, manifest, mapy witryny, `/admin` → `/login?next=%2Fadmin`, 404 dla `/bot` i obecność nowych stylów w CSS. Po przełączeniu te same adresy i przekierowanie `www` sprawdzono na domenie, a stronę mapy (`/#mapa`) w przeglądarce na 375 px.
+- Event Engine nie był zmieniany ani restartowany.
+
 ## Wydanie 2026-12-03 — prostsza wyszukiwarka i poziomy publikacji Event Engine
 
 - `mapaimprez.pl` wskazuje `dpl_B2MKmc55cUnCMGoP8ZFJer6BYZ9d`, zbudowane na Vercel z czystego eksportu commita `e349bc4` (gałąź `release/2026-12-03`, PR #14), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_BCciy4jyz3HeoNxya8RFKuN2XSsE` (produkcja z 01.12.2026; `vercel promote dpl_BCciy4jyz3HeoNxya8RFKuN2XSsE`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.

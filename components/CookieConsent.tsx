@@ -31,7 +31,14 @@ export default function CookieConsent() {
     };
     updateConsent();
     setReady(true);
-    return subscribeAnalyticsConsent(updateConsent);
+    // The wide desktop layout hides the footer and links to the settings from its side menu.
+    const openSettings = () => setSettingsOpen(true);
+    window.addEventListener("eventmap:cookie-settings", openSettings);
+    const unsubscribe = subscribeAnalyticsConsent(updateConsent);
+    return () => {
+      window.removeEventListener("eventmap:cookie-settings", openSettings);
+      unsubscribe();
+    };
   }, []);
 
   function saveConsent(value: AnalyticsConsentValue) {

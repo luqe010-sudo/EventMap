@@ -15,7 +15,7 @@ type Options = {
 type OriginalAttributes = { inert: boolean; ariaHidden: string | null };
 
 // The workspace owns its URL/history. This hook owns accessibility of its direct
-// list children, #mobile-map-view and #mobile-event-view; the view switcher and
+// list children, #mobile-map-view (phones and wide screens) and #mobile-event-view (phones); the view switcher and
 // live announcements remain available. Navbar and Footer are outside this scope.
 export function useMobileWorkspaceAccessibility({ workspaceRef, view, event, onCloseEvent, onShowList }: Options) {
   const originalAttributes = useRef(new Map<HTMLElement, OriginalAttributes>());
@@ -39,7 +39,8 @@ export function useMobileWorkspaceAccessibility({ workspaceRef, view, event, onC
 
     function updateWorkspace() {
       if (!workspace) return;
-      const visibleView: WorkspaceView = mobile.matches ? view : "list";
+      // Wide screens have the map page but no in-place event view.
+      const visibleView: WorkspaceView = mobile.matches ? view : view === "map" ? "map" : "list";
       const visibleEventId = visibleView === "event" ? eventId : null;
       const previous = previousState.current;
       const changedView = previous != null && previous.view !== visibleView;
@@ -55,9 +56,10 @@ export function useMobileWorkspaceAccessibility({ workspaceRef, view, event, onC
       }
 
       const children = Array.from(workspace.children).filter((child): child is HTMLElement => child instanceof HTMLElement);
-      const panels = children.filter((child) => !child.matches(".mobileViewSwitcher, .srOnly"));
+      // The wide-desktop side menu stays usable next to the map page (it is display:none below 1024 px).
+      const panels = children.filter((child) => !child.matches(".mobileViewSwitcher, .srOnly, .wideRail"));
       const isHidden = (child: HTMLElement) => child.id === "mobile-map-view"
-        ? !mobile.matches || visibleView !== "map"
+        ? visibleView !== "map"
         : child.id === "mobile-event-view"
           ? !mobile.matches || visibleView !== "event"
           : visibleView !== "list";
@@ -111,8 +113,8 @@ export function useMobileWorkspaceAccessibility({ workspaceRef, view, event, onC
     }
 
     function handleKeyDown(keyEvent: KeyboardEvent) {
-      if (keyEvent.key !== "Escape" || keyEvent.defaultPrevented || !mobile.matches) return;
-      if (view !== "map" && view !== "event") return;
+      if (keyEvent.key !== "Escape" || keyEvent.defaultPrevented) return;
+      if (view !== "map" && (view !== "event" || !mobile.matches)) return;
       keyEvent.preventDefault();
       if (view === "event") handlers.current.onCloseEvent();
       else handlers.current.onShowList();

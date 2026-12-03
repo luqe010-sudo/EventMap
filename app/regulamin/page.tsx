@@ -1,3 +1,4 @@
+import WidePage from "@/components/WidePage";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PROMOTION_MAX_DAYS, PROMOTION_PRICE_LABEL, PROMOTION_SELLER } from "@/lib/promotion";
@@ -324,7 +325,7 @@ function renderSections(sections: Section[]) {
   ));
 }
 
-export default function TermsPage() {
+function TermsPageContent() {
   return (
     <main className="legalPage">
       <header className="legalHero">
@@ -387,4 +388,8 @@ export default function TermsPage() {
       </article>
     </main>
   );
+}
+
+export default function TermsPage() {
+  return <WidePage><TermsPageContent /></WidePage>;
 }

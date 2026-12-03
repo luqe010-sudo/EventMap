@@ -14,6 +14,8 @@ import "./discovery-carousel.css";
 import "./discovery-map.css";
 import "./subpages.css";
 import "./site-chrome.css";
+import "./app-ui.css";
+import "./wide-layout.css";
 
 const SITE_DESCRIPTION =
   "Znajdź koncerty, festyny, targi, wydarzenia sportowe, rodzinne i kulturalne w Polsce. Filtruj wydarzenia po dacie, mieście, kategorii, cenie i promieniu.";
