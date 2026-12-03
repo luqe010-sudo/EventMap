@@ -1,3 +1,4 @@
+import WidePage from "@/components/WidePage";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
   title: "Nowe hasło | MapaImprez", robots: { index: false, follow: false }, referrer: "no-referrer"
 };
 
-export default async function ResetPasswordPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+async function ResetPasswordPageContent({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const next = safeNextPath((await searchParams).next);
   let canReset = false;
   try {
@@ -37,4 +38,8 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
       </section>
     </main>
   );
+}
+
+export default function ResetPasswordPage(props: Parameters<typeof ResetPasswordPageContent>[0]) {
+  return <WidePage><ResetPasswordPageContent {...props} /></WidePage>;
 }

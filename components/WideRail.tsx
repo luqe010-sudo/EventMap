@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { CalendarDays, Compass, Heart, Map as MapIcon, Sparkles } from "lucide-react";
-import CategoryIcon from "@/components/CategoryIcon";
+import { CalendarDays, ChevronDown, Compass, Heart, Map as MapIcon, Sparkles } from "lucide-react";
+import { categoryLookColor, CategoryLookIcon, categoryLookLabel, categoryOptionSlug } from "@/components/CategoryLook";
 import type { CategoryOption, EventCategory } from "@/lib/events";
 import { listSeasons, resolveSeasonEdition } from "@/lib/seasons";
 
@@ -14,7 +14,10 @@ type WideRailProps = {
   /** In the event workspace categories filter the results instead of opening the category page. */
   activeCategory?: EventCategory | "Wszystkie";
   onCategorySelect?: (category: EventCategory | "Wszystkie") => void;
+  /** Categories shown before "Więcej"; the rest unfold under it. */
   categoryLimit?: number;
+  /** Placeholder rows while the page loads its categories. */
+  categoriesLoading?: boolean;
   /** Page-specific sections, shown between the categories and the seasons. */
   children?: ReactNode;
   showSeasons?: boolean;
@@ -34,13 +37,15 @@ export default function WideRail({
   categories = [],
   activeCategory,
   onCategorySelect,
-  categoryLimit = 8,
+  categoryLimit = 6,
+  categoriesLoading = false,
   children,
   showSeasons = true
 }: WideRailProps) {
   const pathname = usePathname() ?? "/";
   const [mapActive, setMapActive] = useState(false);
   const [seasonSlug, setSeasonSlug] = useState(SEASONS[0].slug);
+  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
 
   useEffect(() => {
     setSeasonSlug(currentSeasonSlug());
@@ -74,7 +79,14 @@ export default function WideRail({
     window.dispatchEvent(new Event(key === "map" ? "eventmap:show-map" : "eventmap:show-discover"));
   }
 
-  const shownCategories = categories.slice(0, categoryLimit);
+  const hasMoreCategories = categories.length > categoryLimit + 1;
+  const activeIndex = activeCategory ? categories.findIndex((option) => option.name === activeCategory) : -1;
+  // The active category stays visible when the list is folded.
+  const shownCategories = !hasMoreCategories || categoriesExpanded
+    ? categories
+    : activeIndex >= categoryLimit
+      ? [...categories.slice(0, categoryLimit), categories[activeIndex]]
+      : categories.slice(0, categoryLimit);
 
   return (
     <aside className="wideRail" aria-label="Menu boczne">
@@ -95,16 +107,25 @@ export default function WideRail({
         ))}
       </nav>
 
-      {shownCategories.length ? (
+      {categoriesLoading ? (
+        <section className="wrSection" aria-hidden="true">
+          <h2 className="wrHead">Kategorie</h2>
+          <ul className="wrList">
+            {Array.from({ length: categoryLimit }, (_, index) => (
+              <li key={index} className="wrItem wrItemLoading"><span className="wrDot" /><span className="wrItemText" /></li>
+            ))}
+          </ul>
+        </section>
+      ) : categories.length ? (
         <section className="wrSection" aria-labelledby="wide-rail-categories">
           <h2 className="wrHead" id="wide-rail-categories">Kategorie</h2>
-          <ul className="wrList">
+          <ul className="wrList" id="wide-rail-category-list">
             {shownCategories.map((option) => {
-              const style = { "--wr-color": option.color || "var(--brand)" } as CSSProperties;
+              const style = { "--wr-color": categoryLookColor(option) } as CSSProperties;
               const content = (
                 <>
-                  <span className="wrDot"><CategoryIcon iconName={option.icon} size={17} /></span>
-                  <span className="wrItemText">{option.name}</span>
+                  <span className="wrDot"><CategoryLookIcon option={option} size={17} /></span>
+                  <span className="wrItemText">{categoryLookLabel(option)}</span>
                 </>
               );
               if (onCategorySelect) {
@@ -119,11 +140,23 @@ export default function WideRail({
               }
               return (
                 <li key={option.id}>
-                  <Link href={`/${option.slug}`} className="wrItem" style={style} prefetch={false}>{content}</Link>
+                  <Link href={`/${categoryOptionSlug(option)}`} className="wrItem" style={style} prefetch={false}>{content}</Link>
                 </li>
               );
             })}
           </ul>
+          {hasMoreCategories ? (
+            <button
+              type="button"
+              className="wrItem wrMore"
+              aria-expanded={categoriesExpanded}
+              aria-controls="wide-rail-category-list"
+              onClick={() => setCategoriesExpanded((expanded) => !expanded)}
+            >
+              <span className="wrDot wrDotMore"><ChevronDown size={17} aria-hidden="true" /></span>
+              <span className="wrItemText">{categoriesExpanded ? "Mniej" : `Więcej (${categories.length - categoryLimit})`}</span>
+            </button>
+          ) : null}
         </section>
       ) : null}
 

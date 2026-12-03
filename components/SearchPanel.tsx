@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Layers, MapPin, Music, Search, Smile, Tent, Ticket, Trash2, Wheat, X } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Layers, MapPin, Search, Ticket, Trash2, X } from "lucide-react";
 import type { CategoryOption, EventCategory, KnownLocation } from "@/lib/events";
 import { PUBLIC_EVENT_QUERY_MAX_LENGTH } from "@/lib/event-search";
 import { MAX_RADIUS_FILTER_LIMIT, type DateFilter, type PriceFilterMode } from "@/lib/filters";
-import { toPluralCategoryName, toPluralCategorySlug, toSlug } from "@/lib/slugs";
+import { toPluralCategoryName } from "@/lib/slugs";
 import CityAutocomplete, { type LocationRadiusControl } from "@/components/CityAutocomplete";
-import CategoryIcon from "@/components/CategoryIcon";
+import { categoryLookColor, CategoryLookIcon, categoryLookLabel } from "@/components/CategoryLook";
 
 type SearchPanelProps = {
   query: string;
@@ -61,15 +61,6 @@ const DATE_OPTIONS: Array<{ label: string; value: DateFilter }> = [
 const PRICE_PRESETS = [20, 50, 100, 200];
 const SHEET_QUERY = "(max-width: 760px)";
 
-/** Hand-drawn icons, colours and short labels for some categories; the order comes from the server. */
-const CATEGORY_LOOK = [
-  { slug: "koncerty", icon: Music, color: "#f25ea8" },
-  { slug: "festyny", icon: Tent, color: "#ffc52e" },
-  { slug: "dozynki", icon: Wheat, color: "#ffb619" },
-  { slug: "sport", icon: RunningIcon, color: "#00a5ff" },
-  { slug: "kultura", icon: TheaterMaskIcon, color: "#dc59f7" },
-  { slug: "rodzinne", icon: Smile, color: "#ffd34a", label: "Dla dzieci" }
-];
 
 export default function SearchPanel({
   query,
@@ -337,21 +328,18 @@ export default function SearchPanel({
   }
 
   function renderCategory(option?: CategoryOption) {
-    const look = option ? CATEGORY_LOOK.find(({ slug }) => slug === categorySlug(option)) : null;
-    const Icon = option ? look?.icon : Layers;
     const name = option?.name ?? "Wszystkie";
     const selected = category === name;
-    const label = option ? look?.label || toPluralCategoryName(name) : "Wszystkie";
     return (
       <button
         type="button"
         key={option?.id ?? "all"}
         aria-pressed={selected}
         onClick={() => onCategoryChange(selected ? "Wszystkie" : name)}
-        style={categoryColor(look?.color ?? option?.color ?? "var(--search-accent)")}
+        style={categoryColor(option ? categoryLookColor(option, "var(--search-accent)") : "var(--search-accent)")}
       >
-        {Icon ? <Icon size={21} aria-hidden="true" /> : <CategoryIcon iconName={option?.icon} size={21} />}
-        <span>{label}</span>
+        {option ? <CategoryLookIcon option={option} size={21} /> : <Layers size={21} aria-hidden="true" />}
+        <span>{option ? categoryLookLabel(option) : "Wszystkie"}</span>
       </button>
     );
   }
@@ -512,10 +500,6 @@ export default function SearchPanel({
   );
 }
 
-function categorySlug(option: CategoryOption) {
-  return toPluralCategorySlug(option.slug || toSlug(option.name));
-}
-
 /** Presets plus the current value when a URL brought one that is not a preset. */
 function withCurrent(presets: number[], current: number | null) {
   return current == null || presets.includes(current) ? presets : [...presets, current].sort((a, b) => a - b);
@@ -523,14 +507,6 @@ function withCurrent(presets: number[], current: number | null) {
 
 function MoreCategoriesIcon({ size = 21 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="6.5" cy="6.5" r="3.4" /><circle cx="17.5" cy="6.5" r="3.4" /><circle cx="6.5" cy="17.5" r="3.4" /><circle cx="17.5" cy="17.5" r="3.4" /></svg>;
-}
-
-function TheaterMaskIcon({ size = 21 }: { size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 4.8c5-1.9 10-1.9 15 0v6.9c0 4.7-3.2 8-7.5 9.3-4.3-1.3-7.5-4.6-7.5-9.3V4.8Z" /><path d="M7.7 9.9c.9-.8 2.2-.9 3.1-.1M13.2 9.8c.9-.8 2.2-.7 3.1.1M8.9 15.7c1.8-1.5 4.4-1.5 6.2 0" /></svg>;
-}
-
-function RunningIcon({ size = 21 }: { size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="16.5" cy="3.5" r="2" /><path d="m8 9 4-3 4 5 4-1M12 6l-2 7 4 3-2 5M10 13l-4 4H2M5 7h3M3 11h3" /></svg>;
 }
 
 function categoryColor(color: string) {

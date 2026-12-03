@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { CalendarDays, MapPin } from "lucide-react";
 import EventCard from "@/components/EventCard";
 import WideRail, { WideRailSection } from "@/components/WideRail";
+import { listRailCategories } from "@/lib/category-popularity";
 import { serializeJsonLd } from "@/lib/json-ld";
 import { getSeasonalEvents } from "@/lib/seasonal-events";
 import { getSeason, groupEventsByCity, isSeasonIndexable, listSeasons, type SeasonSlug } from "@/lib/seasons";
@@ -42,7 +43,7 @@ function cityAnchor(citySlug: string) {
 export default async function SeasonalPage({ slug }: { slug: SeasonSlug }) {
   const season = getSeason(slug);
   if (!season) notFound();
-  const { year, events } = await getSeasonalEvents(slug);
+  const [{ year, events }, railCategories] = await Promise.all([getSeasonalEvents(slug), listRailCategories()]);
   const groups = groupEventsByCity(events);
   const name = season.name(year);
   const otherSeasons = listSeasons().filter((item) => item.slug !== slug);
@@ -87,7 +88,7 @@ export default async function SeasonalPage({ slug }: { slug: SeasonSlug }) {
   return (
     <main className="homePage seasonalPage">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
-      <WideRail>
+      <WideRail categories={railCategories}>
         {groups.length > 0 ? (
           <WideRailSection title="Miasta" id="wide-rail-cities">
             <ul className="wrList">

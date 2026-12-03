@@ -1,3 +1,4 @@
+import WidePage from "@/components/WidePage";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
   }
 };
 
-export default async function GoogleOnboardingPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+async function GoogleOnboardingPageContent({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const next = safeNextPath((await searchParams).next);
   const supabase = await createSupabaseUserClient();
   const { data, error: userError } = await supabase.auth.getUser();
@@ -37,4 +38,8 @@ export default async function GoogleOnboardingPage({ searchParams }: { searchPar
       </section>
     </main>
   );
+}
+
+export default function GoogleOnboardingPage(props: Parameters<typeof GoogleOnboardingPageContent>[0]) {
+  return <WidePage><GoogleOnboardingPageContent {...props} /></WidePage>;
 }

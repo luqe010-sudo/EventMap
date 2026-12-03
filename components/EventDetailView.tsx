@@ -6,8 +6,9 @@ import type { CSSProperties } from "react";
 import EventCarousel from "./EventCarousel";
 import EventVisual from "./EventVisual";
 import CategoryIcon from "./CategoryIcon";
-import { CalendarDays, ChevronRight, DollarSign, HeartHandshake, MapPin, Tag, X } from "lucide-react";
-import EventHeroCta, { EventSaveButton } from "@/components/EventDetailActions";
+import { CalendarDays, ChevronRight, DollarSign, ExternalLink, HeartHandshake, MapPin, Navigation, Tag, Ticket, X } from "lucide-react";
+import EventHeroCta, { EventCalendarButton, EventSaveButton, EventShareButton } from "@/components/EventDetailActions";
+import { categoryLookColor, CategoryLookIcon } from "@/components/CategoryLook";
 import EventAnalyticsTracker, { TrackedEventLink } from "@/components/EventAnalyticsTracker";
 import EventDetailMap from "@/components/EventDetailMap";
 import WideRail from "@/components/WideRail";
@@ -75,6 +76,14 @@ export default function EventDetailView({
     : categoryPath(event.category);
   const googleMapsUrl = getEventDirectionsUrl(event);
   const otherOccurrences = event.otherOccurrences ?? [];
+  const categoryOption = { name: event.category, slug: categorySlug, icon: event.categoryRelation?.icon ?? null, color: event.categoryColor };
+  const categoryColor = categoryLookColor(categoryOption, event.categoryColor || "var(--brand)");
+  const priceLabel = formatEventCardPrice(event);
+  const shortDate = formatShortDateRange(event.start_at, event.end_at);
+  const startNote = formatStartNote(event.start_at, event.end_at, event.is_all_day);
+  const venueName = event.location?.name || event.city || "Lokalizacja nieznana";
+  const venueAddress = [event.location?.address, event.city].filter((part) => part && part !== venueName).join(", ");
+  const nearbyEvents = relatedEvents.slice(0, 3);
   const hiddenOccurrenceCount = Math.max(0, (event.otherOccurrenceCount ?? otherOccurrences.length) - otherOccurrences.length);
 
   return (
@@ -88,7 +97,8 @@ export default function EventDetailView({
           className="breadcrumbs edBreadcrumbs"
           aria-label="Ścieżka powrotu"
         >
-          <Link href="/" aria-label="Strona główna">
+          <Link href="/" aria-label="Odkryj – strona główna">
+            <span className="edCrumbHomeLabel" aria-hidden="true">Odkryj</span>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
           </Link>
           <span className="separator">›</span>
@@ -241,6 +251,7 @@ export default function EventDetailView({
                 </div>
               ) : null}
               <div className="edImageActions">
+                {!embedded ? <EventShareButton eventId={event.id} title={event.title} url={eventUrl} iconOnly className="edSaveBtn edImageShare" /> : null}
                 <EventSaveButton
                   eventId={event.id}
                   initialSaved={saveState?.isSaved}
@@ -262,6 +273,13 @@ export default function EventDetailView({
           </div>
 
           <div className="edHeroInfo">
+            <div className="edHeroChips">
+              <span className="edHeroChip" style={{ "--ed-chip-color": categoryColor } as CSSProperties}>
+                {categorySlug === "charytatywne" ? <HeartHandshake size={15} aria-hidden="true" /> : <CategoryLookIcon option={categoryOption} size={15} />}
+                {event.category}
+              </span>
+              {isFree ? <span className="edHeroChip edHeroChipFree">Bezpłatne</span> : null}
+            </div>
             <h1 id="event-detail-title" tabIndex={embedded ? -1 : undefined}>{event.title}</h1>
 
             <div className="edHeroMeta">
@@ -303,7 +321,9 @@ export default function EventDetailView({
               </div>
               <div className="edInfoText">
                 <span className="edInfoLabel">Kiedy</span>
-                <strong>{fullDate}</strong>
+                <strong className="edInfoFull">{fullDate}</strong>
+                <strong className="edInfoShort">{shortDate}</strong>
+                <small className="edInfoShort">{startNote}</small>
               </div>
             </div>
 
@@ -336,21 +356,25 @@ export default function EventDetailView({
               </div>
               <div className="edInfoText">
                 <span className="edInfoLabel">Gdzie</span>
-                <strong>{event.address || "Lokalizacja nieznana"}</strong>
+                <strong className="edInfoFull">{event.address || "Lokalizacja nieznana"}</strong>
+                <strong className="edInfoShort">{venueName}</strong>
+                {venueAddress ? <small className="edInfoShort">{venueAddress}</small> : null}
               </div>
             </div>
 
-            <div className="edInfoItem">
+            <div className="edInfoItem edInfoPrice">
               <div className="edInfoIcon">
-                <DollarSign size={18} strokeWidth={2.2} aria-hidden="true" />
+                <DollarSign className="edInfoFull" size={18} strokeWidth={2.2} aria-hidden="true" />
+                <Ticket className="edInfoShort" size={18} strokeWidth={2.2} aria-hidden="true" />
               </div>
               <div className="edInfoText">
                 <span className="edInfoLabel">Cena</span>
-                <strong>{formatEventCardPrice(event)}</strong>
+                <strong className="edInfoFull">{priceLabel}</strong>
+                <strong className="edInfoShort">{isFree ? "Wstęp bezpłatny" : priceLabel}</strong>
               </div>
             </div>
 
-            <div className="edInfoItem">
+            <div className="edInfoItem edInfoCategory">
               <div className="edInfoIcon">
                 <Tag size={18} strokeWidth={2.2} aria-hidden="true" />
               </div>
@@ -365,53 +389,77 @@ export default function EventDetailView({
         {/* ====== CONTENT GRID: Description | Map | Organizer and Sources ====== */}
         <div className="edContentGrid" id="opis">
           <section className="edDescSection">
-            <h2>Opis wydarzenia</h2>
+            <h2><span className="edInfoFull">Opis wydarzenia</span><span className="edInfoShort">O wydarzeniu</span></h2>
             <ExpandableDescription text={event.description ?? event.short_description} />
           </section>
 
           <section className="edMapSection" id={mapTargetId}>
             <h2>Lokalizacja</h2>
-            {!embedded && eventLocation ? (
-              <div className="edMapContainer">
-                <EventDetailMap event={event} location={eventLocation} />
-              </div>
-            ) : null}
-            <p className="edMapAddress">{event.address || "Lokalizacja nieznana"}</p>
-            {!eventLocation ? <p className="edMapAddress">Punkt na mapie nie jest dostępny. Sprawdź adres i źródło wydarzenia.</p> : null}
-            {eventLocation || googleMapsUrl ? (
-              <div className="edMapActions">
-                {eventLocation ? (
-                  onShowOnMap ? (
-                    <button type="button" className="edGoogleMapsLink edShowOnMapLink" onClick={() => onShowOnMap(event.id)}>
-                      <MapPin size={15} aria-hidden="true" />
-                      Pokaż na naszej mapie
-                    </button>
-                  ) : (
-                    <Link href={`/#mapa=${encodeURIComponent(event.id)}`} className="edGoogleMapsLink edShowOnMapLink">
-                      <MapPin size={15} aria-hidden="true" />
-                      Pokaż na naszej mapie
-                    </Link>
-                  )
-                ) : null}
-                {googleMapsUrl ? (
-                  <TrackedEventLink
-                    eventId={event.id}
-                    eventType="map_click"
-                    href={googleMapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="edGoogleMapsLink"
-                  >
-                    {eventLocation || event.location?.google_maps_url?.trim() ? "Otwórz w Google Maps" : "Wyszukaj miejsce w Google Maps"}
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-                  </TrackedEventLink>
-                ) : null}
-              </div>
-            ) : null}
+            <div className="edMapFrame">
+              {!embedded && eventLocation ? (
+                <div className="edMapContainer">
+                  <EventDetailMap event={event} location={eventLocation} />
+                </div>
+              ) : null}
+              <p className="edMapAddress"><MapPin size={15} aria-hidden="true" /><span>{event.address || "Lokalizacja nieznana"}</span></p>
+              {!eventLocation ? <p className="edMapAddress edMapNote">Punkt na mapie nie jest dostępny. Sprawdź adres i źródło wydarzenia.</p> : null}
+              {eventLocation || googleMapsUrl ? (
+                <div className="edMapActions">
+                  {googleMapsUrl ? (
+                    <TrackedEventLink
+                      eventId={event.id}
+                      eventType="map_click"
+                      href={googleMapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="edGoogleMapsLink"
+                    >
+                      <Navigation size={15} aria-hidden="true" />
+                      {eventLocation || event.location?.google_maps_url?.trim() ? "Wyznacz trasę" : "Wyszukaj miejsce w Google Maps"}
+                    </TrackedEventLink>
+                  ) : null}
+                  {eventLocation ? (
+                    onShowOnMap ? (
+                      <button type="button" className="edGoogleMapsLink edShowOnMapLink" onClick={() => onShowOnMap(event.id)}>
+                        <MapPin size={15} aria-hidden="true" />
+                        Pokaż na naszej mapie
+                      </button>
+                    ) : (
+                      <Link href={`/#mapa=${encodeURIComponent(event.id)}`} className="edGoogleMapsLink edShowOnMapLink">
+                        <MapPin size={15} aria-hidden="true" />
+                        Pokaż na naszej mapie
+                      </Link>
+                    )
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           </section>
+        </div>
+
+        <aside className="edAside" aria-label="Termin, cena i źródło">
+          {!embedded ? (
+            <section className="edAsideCard edWhenCard" aria-label="Termin i cena">
+              <span className="edAsideLabel">Kiedy</span>
+              <strong className="edWhenValue">{shortDate}</strong>
+              <span className="edWhenNote">{startNote}</span>
+              <span className="edAsideLabel">Cena</span>
+              <strong className={isFree ? "edPriceValue edPriceFree" : "edPriceValue"}>{priceLabel}</strong>
+              {event.ticketUrl && !isPast ? (
+                <TrackedEventLink eventId={event.id} eventType="ticket_click" href={event.ticketUrl} target="_blank" rel="noopener noreferrer" className="edAsideTicket">
+                  Strona wydarzenia <ExternalLink size={17} aria-hidden="true" />
+                </TrackedEventLink>
+              ) : null}
+              <div className="edAsideRow">
+                <EventSaveButton eventId={event.id} initialSaved={saveState?.isSaved} isLoggedIn={saveState?.isLoggedIn} returnTo={eventPath(event)} variant="label" />
+                <EventCalendarButton className="edAsideButton" event={{ id: event.id, title: event.title, start_at: event.start_at, end_at: event.end_at, is_all_day: event.is_all_day, address: event.address, url: eventUrl, short_description: event.short_description }} />
+              </div>
+              <EventShareButton eventId={event.id} title={event.title} url={eventUrl} className="edAsideShare" />
+            </section>
+          ) : null}
           <div className="edOrganizerColumn">
             {/* Organizer */}
-            <section className="edOrgSection" id="organizator">
+            <section className={event.organizerRelation ? "edOrgSection" : "edOrgSection edOrgUnknown"} id="organizator">
               <h2>Organizator</h2>
               <div className="edOrgRow">
                 <div className="edOrgAvatar" aria-hidden="true">
@@ -458,7 +506,7 @@ export default function EventDetailView({
             {/* Sources */}
             {event.sources.length ? (
               <section className="edSourcesSection" id="zrodla">
-                <h2>Źródła wydarzenia</h2>
+                <h2><span className="edInfoFull">Źródła wydarzenia</span><span className="edInfoShort">Źródło informacji</span></h2>
                 <div className="edSourceList">
                   {event.sources.map((source) =>
                     source.source_url ? (
@@ -498,21 +546,46 @@ export default function EventDetailView({
                     )
                   )}
                 </div>
+                {!event.organizerRelation?.is_verified ? <p className="edSourceNote">Organizator nie zweryfikował jeszcze tego wydarzenia. Szczegóły potwierdź u źródła.</p> : null}
               </section>
             ) : null}
           </div>
-        </div>
+
+          {!embedded && nearbyEvents.length ? (
+            <section className="edAsideCard edNearby" aria-labelledby="ed-nearby-title">
+              <div className="edNearbyHeader">
+                <h2 id="ed-nearby-title">W pobliżu</h2>
+                <Link href={`/${citySlug}`} prefetch={false}>Więcej <ChevronRight size={15} aria-hidden="true" /></Link>
+              </div>
+              <ul>
+                {nearbyEvents.map((item) => (
+                  <li key={item.id}>
+                    <Link href={eventPath(item)} prefetch={false} className="edNearbyItem">
+                      <time dateTime={item.start_at} className="edNearbyDate">
+                        <span>{formatPolishDate(item.start_at, { day: "numeric", month: "short" }).replace(/\.$/, "")}</span>
+                        <strong>{item.is_all_day ? "—" : formatPolishDate(item.start_at, { hour: "2-digit", minute: "2-digit" })}</strong>
+                      </time>
+                      <span className="edNearbyText">
+                        <strong>{item.title}</strong>
+                        <span>{item.location?.name || item.city}</span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </aside>
 
         {/* ====== BOTTOM GRID: Related Events | More Links ====== */}
         <div className="edBottomGrid">
           {relatedEvents.length ? (
             <section className="edRelatedSection" id="podobne-wydarzenia">
               <EventCarousel
-                title="Polecane wydarzenia w okolicy"
+                title="Podobne wydarzenia"
                 events={relatedEvents.map((event) => ({ event, distanceKm: Number.POSITIVE_INFINITY }))}
                 onOpenEvent={onOpenEvent}
-                seeAllHref={categoryPath(event.category)}
-                photoCards
+                seeAllHref={`/${categorySlug}/${citySlug}`}
               />
             </section>
           ) : null}
@@ -570,6 +643,42 @@ function formatDateRange(start: string, end: string | null, isAllDay: boolean | 
   return isAllDay
     ? `${startLabel} \u2013 ${endLabel}, ${startTime}`
     : `${startLabel}, ${startTime} \u2013 ${endLabel}, ${endTime}`;
+}
+
+/** "14 lis – 20 gru 2026", "14–16 lis 2026" or "14 lis 2026". */
+function formatShortDateRange(start: string, end: string | null) {
+  const startKey = getDateKeyInAppTimeZone(start);
+  const endKey = end ? getDateKeyInAppTimeZone(end) : startKey;
+  const dayMonth = (value: string) => formatPolishDate(value, { day: "numeric", month: "short" }).replace(/\./g, "");
+  const year = (value: string) => formatPolishDate(value, { year: "numeric" });
+  if (!end || startKey === endKey) return `${dayMonth(start)} ${year(start)}`;
+  const sameYear = year(start) === year(end);
+  const sameMonth = sameYear && startKey.slice(0, 7) === endKey.slice(0, 7);
+  if (sameMonth) return `${formatPolishDate(start, { day: "numeric" })}–${dayMonth(end)} ${year(end)}`;
+  return `${dayMonth(start)}${sameYear ? "" : ` ${year(start)}`} – ${dayMonth(end)} ${year(end)}`;
+}
+
+/** "Start w sobotę 14 listopada o 11:00", "Sobota, 11:00 – 21:00", "Cały dzień". */
+function formatStartNote(start: string, end: string | null, isAllDay: boolean | null) {
+  const weekday = formatPolishDate(start, { weekday: "long" });
+  const time = (value: string) => formatPolishDate(value, { hour: "2-digit", minute: "2-digit" });
+  const multiDay = Boolean(end) && getDateKeyInAppTimeZone(start) !== getDateKeyInAppTimeZone(end!);
+  if (multiDay) {
+    const date = formatPolishDate(start, { day: "numeric", month: "long" });
+    return isAllDay ? `Od ${weekday} ${date}` : `Start ${polishOnWeekday(weekday)} ${date} o ${time(start)}`;
+  }
+  const label = weekday.charAt(0).toUpperCase() + weekday.slice(1);
+  if (isAllDay) return `${label}, cały dzień`;
+  return end ? `${label}, ${time(start)} – ${time(end)}` : `${label}, ${time(start)}`;
+}
+
+/** "w sobotę", "we wtorek"… — accusative weekday after "w". */
+function polishOnWeekday(weekday: string) {
+  const forms: Record<string, string> = {
+    poniedziałek: "w poniedziałek", wtorek: "we wtorek", środa: "w środę", czwartek: "w czwartek",
+    piątek: "w piątek", sobota: "w sobotę", niedziela: "w niedzielę"
+  };
+  return forms[weekday.toLowerCase()] ?? weekday;
 }
 
 function isPastEvent(event: Pick<EventItem, "start_at" | "end_at">) {

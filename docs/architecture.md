@@ -198,6 +198,7 @@ Route'y w `app/` są server components tam, gdzie pobierają dane z Supabase:
 - `app/organizer/saved/page.tsx` renderuje zapisane wydarzenia wewnatrz panelu organizatora.
 - `app/api/account/saved-events/route.ts` zwraca klientowi stan zapisow aktualnej sesji, potrzebny do ikon serca na listach.
 - `app/api/events/[id]/analytics/route.ts` zapisuje publiczne zdarzenia analityczne wydarzenia.
+- `app/api/events/images/route.ts` (`GET ?ids=a,b`) zwraca `{ images: { id: main_image_url } }` dla maks. 60 identyfikatorów UUID przez `listPublicEventImages` (filtry published / public / nieanulowane, `no-store`). Lista obok mapy na desktopie pobiera nim miniatury, bo punkty mapy nie niosą zdjęć.
 - `app/lokalizacja/page.tsx` renderuje stronę geolokalizacji z `lat`, `lng`, `radius` w query params; ma `noindex, nofollow`.
 - `app/[category]/[city]/page.tsx` rozpoznaje `city === "lokalizacja"` jako specjalny przypadek geolokalizacji z kategorią.
 - `app/[category]/[city]/page.tsx` renderuje kategorię w istniejącym mieście, także z pustym wynikiem filtrów; kanoniczne przekierowania zachowują dozwolone filtry. Obsługuje też miasto z terminem `dzis`, `weekend` lub `ten-tydzien`.

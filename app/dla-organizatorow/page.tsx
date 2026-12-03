@@ -1,3 +1,4 @@
+import WidePage from "@/components/WidePage";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { PROMOTION_DURATION_LABEL, PROMOTION_PAGE_PATH, PROMOTION_PRICE_LABEL } from "@/lib/promotion";
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/dla-organizatorow" },
 };
 
-export default function OrganizerIntroduction() {
+function OrganizerIntroductionContent() {
   return <main className="appShell legalPage">
     <section className="legalHero">
       <p className="legalEyebrow">Dla organizatorów</p>
@@ -29,4 +30,8 @@ export default function OrganizerIntroduction() {
       <p><Link href="/login?next=%2Forganizer">Mam już konto — przejdź do panelu</Link></p>
     </section>
   </main>;
+}
+
+export default function OrganizerIntroduction() {
+  return <WidePage><OrganizerIntroductionContent /></WidePage>;
 }

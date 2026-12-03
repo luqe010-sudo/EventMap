@@ -1,3 +1,4 @@
+import WidePage from "@/components/WidePage";
 import Link from "next/link";
 import { SearchX } from "lucide-react";
 
@@ -9,7 +10,7 @@ export const metadata = {
   }
 };
 
-export default function NotFound() {
+function NotFoundContent() {
   return (
     <main className="appShell managementShell statusPage">
       <div className="managementPanel statusPanel emptyState">
@@ -22,4 +23,8 @@ export default function NotFound() {
       </div>
     </main>
   );
+}
+
+export default function NotFound() {
+  return <WidePage><NotFoundContent /></WidePage>;
 }

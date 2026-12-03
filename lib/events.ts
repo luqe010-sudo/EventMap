@@ -612,6 +612,25 @@ export async function listPublicEventsByIds(eventIds: string[]): Promise<EventIt
   return records.map(mapEventRecord);
 }
 
+/** Main images of public events, for lists built from map markers (which carry no images). Missing or hidden ids are left out. */
+export async function listPublicEventImages(eventIds: string[]): Promise<Record<string, string | null>> {
+  const ids = [...new Set(eventIds)].slice(0, PUBLIC_EVENT_IMAGE_BATCH_LIMIT);
+  if (!ids.length) return {};
+  const supabase = createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("events")
+    .select("id, main_image_url")
+    .in("id", ids)
+    .eq("status", "published")
+    .eq("visibility", "public")
+    .or("is_cancelled.is.null,is_cancelled.eq.false")
+    .returns<Array<Pick<EventRow, "id" | "main_image_url">>>();
+  if (error) throw new Error(`Nie udalo sie pobrac grafik wydarzen: ${error.message}`);
+  return Object.fromEntries((data ?? []).map((row) => [row.id, row.main_image_url?.trim() || null]));
+}
+
+export const PUBLIC_EVENT_IMAGE_BATCH_LIMIT = 60;
+
 export async function listPublicEventSitemapEntries(limit = 10000): Promise<PublicEventSitemapEntry[]> {
   const supabase = createSupabaseServerClient();
   const { data, error } = await supabase

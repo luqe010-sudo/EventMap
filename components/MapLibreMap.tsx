@@ -254,6 +254,8 @@ export default function MapLibreMap({
   const bottomInsetRef = useRef(bottomInset);
   const [mapReady, setMapReady] = useState(false);
   const [spiderPage, setSpiderPage] = useState<SpiderPage | null>(null);
+  // Without WebGL MapLibre throws in its constructor; the page must stay usable without the map.
+  const [mapFailed, setMapFailed] = useState(false);
   const eventFeatures = useMemo(() => buildEventFeatureCollection(events), [events]);
 
   useEffect(() => {
@@ -271,16 +273,23 @@ export default function MapLibreMap({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
-    const map = new maplibregl.Map({
-      container: containerRef.current,
-      style: STYLE_URL,
-      ...initialMapViewRef.current,
-      attributionControl: false,
-      // Cluster bubbles are circle layers that switch instantly on zoom, while their counts are
-      // symbols that would fade for 300 ms: without this, stale counts linger without bubbles.
-      fadeDuration: 0,
-      locale: MAP_LOCALE
-    });
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: containerRef.current,
+        style: STYLE_URL,
+        ...initialMapViewRef.current,
+        attributionControl: false,
+        // Cluster bubbles are circle layers that switch instantly on zoom, while their counts are
+        // symbols that would fade for 300 ms: without this, stale counts linger without bubbles.
+        fadeDuration: 0,
+        locale: MAP_LOCALE
+      });
+    } catch (error) {
+      console.warn("[map] Map unavailable", error);
+      setMapFailed(true);
+      return;
+    }
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), controlsOnRight ? "top-right" : "top-left");
     map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
@@ -436,6 +445,10 @@ export default function MapLibreMap({
     // Only visibility changes should trigger this pass.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isVisible, mapReady]);
+
+  if (mapFailed) {
+    return <div className="mapLoading mapUnavailable" role="status">Mapa nie jest dostępna w tej przeglądarce (wymaga WebGL).</div>;
+  }
 
   return (
     <div ref={containerRef} className="mapLibreCanvas">

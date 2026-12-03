@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import EventCard from "@/components/EventCard";
+import WideRail from "@/components/WideRail";
+import { listRailCategories } from "@/lib/category-popularity";
 import { DiscoveryView } from "@/components/DiscoveryAnalytics";
 import DiscoveryThemeMap from "@/components/DiscoveryThemeMap";
 import { addDaysToDateKey, formatPolishDate, getDateKeyInAppTimeZone, toAppDate } from "@/lib/date-format";
@@ -40,7 +42,7 @@ export async function discoveryThemeMetadata({ place, theme, page }: Props): Pro
 }
 
 export default async function DiscoveryThemePage({ place, theme, page }: Props) {
-  const { total, events, pageCount, now, window, matches } = await getDiscoveryThemeData(place, theme, page);
+  const [{ total, events, pageCount, now, window, matches }, railCategories] = await Promise.all([getDiscoveryThemeData(place, theme, page), listRailCategories()]);
   if (page > pageCount) notFound();
   const path = discoveryThemePath(place, theme);
   const placePath = place.kind === "city" ? `/${encodeURIComponent(place.slug)}` : null;
@@ -95,6 +97,7 @@ export default async function DiscoveryThemePage({ place, theme, page }: Props) 
 
   return (
     <main className="homePage seasonalPage discoveryThemePage">
+      <WideRail categories={railCategories} />
       <DiscoveryView action="discovery_theme_view" city={place.slug} intent={theme.slug} noResults={total === 0} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
       <nav className="seasonalBreadcrumbs" aria-label="Ścieżka nawigacji">

@@ -282,6 +282,7 @@ export default function MobileMapView({
     areaSort === "distance" ? "najbliżej środka mapy" : "według terminu"
   ].filter(Boolean).join(" · ");
   const shownEvents = areaEvents.slice(0, visibleCount);
+  const listImages = useMarkerImages(active ? shownEvents.map(({ event }) => event.id) : []);
 
   return (
     <section
@@ -453,7 +454,13 @@ export default function MobileMapView({
                     style={{ "--item-color": event.categoryColor || "var(--brand)" } as CSSProperties}
                   >
                     <span className="mapWsItemIcon" aria-hidden="true">
-                      <CategoryIcon iconName={event.categoryIcon ?? "CalendarDays"} size={24} />
+                      {event.id in listImages ? (
+                        <EventVisual
+                          event={{ main_image_url: listImages[event.id], title: event.title, startDate: event.startDate, city: event.city, category: event.category, categorySlug: event.categorySlug, is_all_day: false }}
+                          variant="compact"
+                          className="mapWsItemVisual"
+                        />
+                      ) : <CategoryIcon iconName={event.categoryIcon ?? "CalendarDays"} size={24} />}
                     </span>
                     <span className="mapWsItemText">
                       <span className="mapWsItemMeta">
@@ -531,3 +538,28 @@ function formatEventCount(count: number) {
   }
   return `${count} wydarzeń`;
 }
+
+/** Map markers carry no images: the thumbnails of the listed events are read in small batches and remembered. */
+function useMarkerImages(eventIds: string[]) {
+  const [images, setImages] = useState<Record<string, string | null>>({});
+  const requested = useRef(new Set<string>());
+  const key = eventIds.join(",");
+  useEffect(() => {
+    const missing = key ? key.split(",").filter((id) => !requested.current.has(id)) : [];
+    if (!missing.length) return;
+    missing.forEach((id) => requested.current.add(id));
+    for (let offset = 0; offset < missing.length; offset += IMAGE_BATCH_SIZE) {
+      const batch = missing.slice(offset, offset + IMAGE_BATCH_SIZE);
+      fetch(`/api/events/images?ids=${batch.join(",")}`)
+        .then((response) => response.ok ? response.json() as Promise<{ images?: Record<string, string | null> }> : Promise.reject(new Error(String(response.status))))
+        .then(({ images: found = {} }) => {
+          // Ids without a row still get an entry, so they show the category photo instead of waiting.
+          setImages((current) => ({ ...current, ...Object.fromEntries(batch.map((id) => [id, found[id] ?? null])) }));
+        })
+        .catch(() => batch.forEach((id) => requested.current.delete(id)));
+    }
+  }, [key]);
+  return images;
+}
+
+const IMAGE_BATCH_SIZE = 40;

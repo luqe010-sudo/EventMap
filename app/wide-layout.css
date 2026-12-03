@@ -225,6 +225,13 @@
   }
   html:root body .siteWrapper .wrItem[aria-pressed="true"] .wrDot { background: var(--wr-color, var(--ui-brand)); color: var(--ui-on-brand, #1a0a02); }
   html:root body .siteWrapper .wrDotSeason { border-radius: 11px; --wr-color: var(--ui-brand-text); }
+  html:root body .siteWrapper .wrMore { color: var(--ui-ink-2); }
+  html:root body .siteWrapper .wrMore:hover { color: var(--ui-ink); }
+  html:root body .siteWrapper .wrDotMore { background: var(--ui-s2); color: var(--ui-ink-2); transition: transform var(--transition); }
+  html:root body .siteWrapper .wrMore[aria-expanded="true"] .wrDotMore { transform: rotate(180deg); }
+  html:root body .siteWrapper .wrItemLoading { cursor: default; }
+  html:root body .siteWrapper .wrItemLoading :is(.wrDot, .wrItemText) { background: var(--ui-s1); animation: searchSkeletonPulse 1.5s ease-in-out infinite alternate; }
+  html:root body .siteWrapper .wrItemLoading .wrItemText { width: 60%; height: 14px; border-radius: 7px; }
   html:root body .siteWrapper .wrChoices { display: flex; flex-direction: column; gap: 2px; }
   html:root body .siteWrapper .wrChoice {
     display: flex;
@@ -301,7 +308,7 @@
     min-width: 0;
     width: auto;
     max-width: none;
-    margin-top: 36px;
+    margin-top: 28px;
   }
   /* Undo the older desktop grid that spread the shelves and the sidebar over .mainLayout. */
   html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .discoveryShelves { display: contents; }
@@ -326,6 +333,7 @@
     margin: 0;
   }
   html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .sidebar > .sidebarUpcomingSection { margin-top: 20px; }
+  html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .sidebar .sidebarSectionHeader h3 { font-size: 17px; line-height: 1.25; }
   html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .sidebarMapWrap:not(:fullscreen) { flex: none; height: clamp(260px, 34vh, 340px); min-height: 0; }
   html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .sidebar {
     position: sticky;
@@ -449,8 +457,15 @@
   /* The top bar holds the keyword search; the panel keeps place, dates and categories. */
   html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) > .discoverySearch { margin: 6px 0 0; padding: 0; background: none; box-shadow: none; }
   html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .discoverySearchKeyword { display: none; }
+  /* Without the keyword field the place and date share the row. */
+  html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .discoverySearchControls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "location date submit"; }
+  html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .discoverySearchSubmit { min-width: 140px; }
+  /* The category chips follow the fields closely, the shelves keep their own spacing. */
+  html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) > .discoverySearch { margin-bottom: 8px; }
   /* The wizard card moves to the right column. */
   html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .homeIdeasWizard { display: none; }
+  /* With the wizard card in the right column the ideas row may be empty: no blank gap then. */
+  html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .discoveryShelves > .homeIdeas:not(:has(> :not(.homeIdeasWizard))) { display: none; }
   html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) > .valueSection { display: none; }
 
   /* Right column cards. */
@@ -463,7 +478,11 @@
     color: var(--ui-ink);
     text-decoration: none;
   }
-  html:root body .siteWrapper .sidebarWideWizard { gap: 16px; align-items: flex-start; }
+  html:root body .siteWrapper .sidebarWideWizard { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px 14px; align-items: center; }
+  html:root body .siteWrapper .sidebarWideWizard .sidebarWideText { display: contents; }
+  html:root body .siteWrapper .sidebarWideWizard .sidebarWideText strong { grid-column: 2; grid-row: 1; }
+  html:root body .siteWrapper .sidebarWideWizard .sidebarWideText > span:not(.sidebarWideCta) { grid-column: 1 / -1; grid-row: 2; }
+  html:root body .siteWrapper .sidebarWideWizard .sidebarWideCta { grid-column: 1 / -1; grid-row: 3; align-self: stretch; justify-content: center; height: 44px; margin-top: 2px; }
   html:root body .siteWrapper .sidebarWideWizard:hover { background: var(--ui-s2); }
   html:root body .siteWrapper .sidebarWideIcon {
     display: grid;
@@ -521,10 +540,86 @@
 }
 
 /* ==========================================================================
-   Event page: photo, details, description, map and similar events in the middle;
-   the date, price and ticket card stays in view on the right, organizer and sources under it.
+   Subpages wrapped in <WidePage> (terms, organizer info, sign-in, account, 404…):
+   side menu | page. The page keeps its own content width inside the main column.
    ========================================================================== */
+.widePage, .widePageMain { display: contents; }
 @media (min-width: 1024px) {
+  html:root body .siteWrapper:has(.wideRail) .widePage:not(#ui-wide) {
+    display: grid;
+    grid-template-columns: var(--wide-left) minmax(0, 1fr);
+    column-gap: var(--wide-gap);
+    align-items: start;
+    width: 100%;
+    padding: 8px var(--wide-pad) 72px;
+  }
+  html:root body .siteWrapper:has(.wideRail) .widePage:not(#ui-wide) > .wideRail { grid-column: 1; grid-row: 1; }
+  html:root body .siteWrapper:has(.wideRail) .widePageMain:not(#ui-wide) { display: block; grid-column: 2; min-width: 0; }
+  html:root body .siteWrapper:has(.wideRail) .widePageMain:not(#ui-wide) > :is(main, .appShell, .legalPage, .managementShell) {
+    width: auto;
+    max-width: 1100px;
+    margin: 0;
+    padding-top: 28px;
+    padding-inline: 0;
+  }
+  /* The photo backdrop of the old subpages belongs to the old layout. */
+  html:root body .siteWrapper:has(.widePage) > .mainContent:not(#ui-wide) { background: transparent; }
+  /* Seasonal and theme pages without a right column get the space. */
+  html:root body .siteWrapper:has(.wideRail) .homePage.seasonalPage:not(:has(> .wideAside)):not(.recommendationPage):not(#ui-wide) { grid-template-columns: var(--wide-left) minmax(0, 1fr); }
+}
+
+/* Home placeholder while the server reads events: the same columns as the loaded page. */
+@media (min-width: 1024px) {
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingHero { min-height: 0; margin: 0; padding: 44px 0 0; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingTitle { height: 40px; max-width: 520px; border-radius: 12px; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingSubtitle { height: 18px; max-width: 280px; margin-top: 12px; border-radius: 9px; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingSearchPanel { margin: 22px 0 0; padding: 0; border: 0; background: none; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingQuickFilters { gap: 8px; margin-bottom: 16px; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingQuickFilters span { height: 74px; border-radius: 18px; background: var(--ui-s1); }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingSearchGrid { grid-template-columns: 2fr 2fr 1fr; gap: 8px; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingSearchGrid span { min-height: 56px; border-radius: 18px; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingSearchGrid span:nth-child(n + 4) { display: none; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingMainLayout { display: contents; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingFeatured { grid-column: 2; margin-top: 40px; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingFeaturedGrid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-auto-rows: 200px; gap: 20px; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingFeaturedCard { height: auto; border-radius: 24px; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingFeaturedCard:first-child { grid-row: span 2; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingSidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    grid-column: 3;
+    grid-row: 1 / -1;
+    align-self: start;
+    padding-top: 8px;
+    border: 0;
+    background: none;
+  }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingSidebar > div { min-height: 300px; border-radius: 24px; }
+  html:root body .siteWrapper:has(.wideRail) .loadingHomePage:not(#ui-wide) .loadingSidebar > .loadingSidebarCard { min-height: 160px; }
+}
+@media (max-width: 1023px) {
+  .loadingSidebarCard { display: none; }
+}
+
+/* ==========================================================================
+   Event page (reference mockup): wide photo, chips, title, lead and facts in the middle,
+   then "O wydarzeniu", the map with its actions over it and similar events.
+   Right column: "Kiedy / Cena" card with the actions, the source, "W pobliżu".
+   Below 1024 px the wide-only parts are hidden and the existing layout stays.
+   ========================================================================== */
+:is(.edHeroChips, .edWhenCard, .edNearby, .edImageShare, .edCrumbHomeLabel, .edInfoShort) { display: none !important; }
+.edAside { display: grid; gap: var(--ed-gap, 16px); min-width: 0; }
+.edAside > .edOrganizerColumn { min-width: 0; }
+.edSourceNote { margin: 10px 0 0; color: var(--ui-ink-3, #8a97a8); font-size: 13px; line-height: 1.5; }
+
+@media (min-width: 1024px) {
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage :is(.edHeroChips, .edWhenCard, .edNearby, .edImageShare, .edCrumbHomeLabel) { display: flex !important; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage .edInfoShort { display: block !important; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage h2 .edInfoShort { display: inline !important; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage .edInfoIcon svg.edInfoShort { display: block !important; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage .edInfoFull { display: none !important; }
+
   html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) {
     display: grid;
     grid-template-columns: var(--wide-left) minmax(0, 1fr);
@@ -538,66 +633,291 @@
   }
   html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) > * { grid-column: 2; min-width: 0; }
   html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) > .wideRail { grid-column: 1; grid-row: 1 / -1; }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) > .edBreadcrumbs { margin: 8px 0 14px; }
+
+  /* Breadcrumbs: "Odkryj › Targi › Poznań › Title". */
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) > .edBreadcrumbs { display: flex; align-items: center; gap: 10px; margin: 14px 0 18px; padding: 0; color: var(--ui-ink-2); font-size: 14px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) > .edBreadcrumbs svg { display: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) > .edBreadcrumbs a { color: var(--ui-ink-2); text-decoration: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) > .edBreadcrumbs a:hover { color: var(--ui-ink); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) > .edBreadcrumbs .separator { color: var(--ui-ink-3); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) > .edBreadcrumbs .current { max-width: 520px; overflow: hidden; color: var(--ui-ink); text-overflow: ellipsis; white-space: nowrap; }
+
   html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edShell {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--wide-right);
+    grid-template-rows: auto auto auto;
     column-gap: var(--wide-gap);
-    row-gap: 28px;
+    row-gap: 0;
     align-items: start;
   }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) :is(.edHero, .edContentGrid) { display: contents; }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroImageCol { grid-column: 1; grid-row: 1; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) :is(.edHero, .edContentGrid, .edBottomGrid) { grid-column: 1; display: flex; flex-direction: column; gap: 0; min-width: 0; margin: 0; padding: 0; border: 0; background: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHero { grid-row: 1; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edContentGrid { grid-row: 2; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edBottomGrid { grid-row: 3; }
+
+  /* Photo. */
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroImageCol { width: 100%; }
   html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroImageWrap {
+    position: relative;
+    width: 100%;
+    height: clamp(320px, 30vw, 460px);
+    max-height: none;
     aspect-ratio: auto;
-    height: clamp(340px, 46vh, 520px);
-    border-radius: 28px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 24px;
+    background: var(--ui-s1);
+    box-shadow: none;
   }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroInfo {
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroImageWrap > .eventVisual { width: 100%; height: 100%; max-height: none; aspect-ratio: auto; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroImageWrap > .eventVisual--image { background: #0d131a; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroImageWrap > .eventVisual--image img.eventVisualImage { width: 100%; height: 100%; max-height: none; object-fit: contain; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroImageWrap .eventVisualDetailCaption {
+    position: absolute;
+    left: 16px;
+    right: auto;
+    bottom: 16px;
+    width: auto;
+    max-width: calc(100% - 32px);
+    z-index: 3;
+    display: inline-flex;
+    gap: 8px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgb(11 16 23 / .7);
+    backdrop-filter: blur(8px);
+    font-size: 11px;
+  }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroImageWrap .eventVisualDetailCaption span + span { display: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroImageWrap .eventVisual--detail .eventVisualCover { padding: 0; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edCategoryBadge { display: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edImageActions { position: absolute; top: 16px; right: 16px; z-index: 4; display: flex; gap: 10px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edImageActions .edSaveBtn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(11 16 23 / .62);
+    backdrop-filter: blur(10px);
+    color: #fff;
+    cursor: pointer;
+  }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edImageActions .edSaveBtn:hover { background: rgb(11 16 23 / .82); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edImageActions .edSaveBtnActive { color: var(--ui-brand-text); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edImageActions .edSaveBtn svg { width: 20px; height: 20px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edImageActions .edShareStatus { position: absolute; top: 52px; right: 0; padding: 6px 10px; border-radius: 10px; background: var(--ui-s2); white-space: nowrap; font-size: 13px; }
+
+  /* Chips, title, lead. */
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroInfo { position: static; display: flex; flex-direction: column; gap: 0; margin: 28px 0 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroChips { flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--ed-chip-color, var(--ui-brand)) 18%, transparent);
+    color: color-mix(in srgb, var(--ed-chip-color, var(--ui-brand)) 80%, #fff);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroChipFree { background: rgb(110 231 160 / .14); color: var(--ui-green); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroInfo h1 { max-width: 980px; margin: 0; color: var(--ui-ink); font-size: clamp(34px, 2.9vw, 46px); font-weight: 800; line-height: 1.08; letter-spacing: -.03em; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroDesc { max-width: 820px; margin: 16px 0 0; color: var(--ui-ink-2); font-size: 17px; line-height: 1.55; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) :is(.edHeroMeta, .edHeroCta) { display: none; }
+
+  /* Facts: icon tile, bold fact, muted detail; no cards. */
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edInfoBar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px 24px;
+    margin: 32px 0 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) :is(.edInfoBarHeader, .edInfoItem.edInfoCategory) { display: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edInfoItem { display: flex; flex-direction: row; align-items: flex-start; gap: 14px; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edInfoIcon { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--ui-s1); color: var(--ui-ink-2); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edInfoText { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edInfoText .edInfoLabel { display: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edOtherDates .edInfoText .edInfoLabel { display: block; color: var(--ui-ink); font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edInfoText strong { color: var(--ui-ink); font-size: 15px; font-weight: 700; line-height: 1.35; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edInfoText small { color: var(--ui-ink-3); font-size: 13px; line-height: 1.45; }
+
+  /* Sections in the middle column. */
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) :is(.edDescSection, .edMapSection) { margin: 48px 0 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) :is(.edDescSection, .edMapSection) > h2 { margin: 0 0 14px; color: var(--ui-ink); font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edDescSection { max-width: 820px; color: var(--ui-ink-2); font-size: 16px; line-height: 1.7; }
+
+  /* Map with the address and actions over its bottom edge. */
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapFrame { position: relative; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapFrame:has(.edMapContainer) .edMapContainer { height: 360px; overflow: hidden; border: 0; border-radius: 24px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapFrame:has(.edMapContainer) :is(.edMapAddress, .edMapActions) { position: absolute; bottom: 16px; z-index: 5; margin: 0; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapFrame:has(.edMapContainer) .edMapAddress { left: 16px; max-width: calc(100% - 470px); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapFrame:has(.edMapContainer) .edMapNote { display: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapFrame:has(.edMapContainer) .edMapActions { right: 16px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapAddress {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: rgb(11 16 23 / .82);
+    backdrop-filter: blur(10px);
+    color: var(--ui-ink);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapAddress span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapAddress svg { flex: none; color: var(--ui-brand-text); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapNote { margin-top: 10px; background: none; padding: 0; font-weight: 500; color: var(--ui-ink-3); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapActions { display: flex; gap: 8px; margin-top: 12px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapActions .edGoogleMapsLink {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    width: auto;
+    min-height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(11 16 23 / .82);
+    backdrop-filter: blur(10px);
+    color: var(--ui-ink);
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapActions .edGoogleMapsLink:hover { background: var(--ui-s2); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapActions .edGoogleMapsLink svg { color: var(--ui-brand-text); }
+
+  /* Similar events: four cards in a row. */
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edBottomGrid { margin-top: 48px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edRelatedSection { margin: 0; padding: 0; border: 0; background: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edRelatedSection .eventCarouselHeader h2 { font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edRelatedSection .eventCarouselHeadingIcon { display: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edRelatedSection .eventCarouselTrack { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; overflow: visible; scroll-snap-type: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edRelatedSection .eventCarouselCard { width: auto; min-width: 0; max-width: none; min-height: 0; flex: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edRelatedSection .eventCarouselImageWrap { height: auto; aspect-ratio: 3 / 2; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edRelatedSection .eventCarouselCard:nth-child(n + 5) { display: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edRelatedSection :is(.eventCarouselNav, .eventCarouselDots) { display: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMoreLinksSection { margin-top: 40px; padding: 0; border: 0; background: none; }
+
+  /* Right column. */
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAside {
     position: sticky;
     top: var(--wide-sticky);
     grid-column: 2;
-    grid-row: 1 / span 6;
+    grid-row: 1 / span 3;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
     align-self: start;
-    gap: 14px;
-    padding: 24px;
-    border-radius: 26px;
-    background: var(--ui-s1);
   }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroInfo h1 { font-size: 26px; line-height: 1.2; letter-spacing: -.02em; }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroDesc { color: var(--ui-ink-2); font-size: 15px; line-height: 1.55; }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroCta { flex-direction: column; align-items: stretch; }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edHeroCta > * { width: 100%; justify-content: center; }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edInfoBar {
-    grid-column: 1;
-    grid-row: 2;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 12px;
-    margin: 0;
-    padding: 0;
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) :is(.edAsideCard, .edOrgSection, .edSourcesSection) { margin: 0; padding: 22px; border: 0; border-radius: 24px; background: var(--ui-s1); box-shadow: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edOrganizerColumn { display: flex; flex-direction: column; gap: 20px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edOrgUnknown { display: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) :is(.edOrgSection, .edSourcesSection) h2 { margin: 0 0 14px; color: var(--ui-ink); font-size: 16px; font-weight: 700; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edSourceList { display: flex; flex-direction: column; gap: 4px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edSourceItem { display: flex; align-items: center; gap: 12px; padding: 6px 0; border: 0; background: none; color: var(--ui-ink); text-decoration: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edSourceIcon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--ui-brand-tint); color: var(--ui-brand-text); font-weight: 800; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edSourceText { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edSourceText strong { font-size: 14px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edSourceText small { overflow: hidden; color: var(--ui-ink-3); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edSourceArrow { color: var(--ui-ink-3); }
+
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edWhenCard { flex-direction: column; align-items: stretch; gap: 0; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideLabel { color: var(--ui-ink-3); font-size: 12px; font-weight: 700; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideLabel + strong { margin-top: 6px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edWhenValue { color: var(--ui-ink); font-size: 24px; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edWhenNote { margin: 6px 0 20px; color: var(--ui-ink-2); font-size: 14px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edPriceValue { color: var(--ui-ink); font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edPriceFree { color: var(--ui-green); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideTicket {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 52px;
+    margin-top: 20px;
+    border-radius: 16px;
+    background: var(--ui-brand);
+    color: var(--ui-on-brand);
+    font-size: 16px;
+    font-weight: 800;
+    text-decoration: none;
+  }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideTicket:hover { filter: brightness(1.07); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideRow > .eventSaveControl { display: contents; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 46px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 14px;
+    background: var(--ui-s2);
+    color: var(--ui-ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideButton:hover { background: var(--ui-s3); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideButton svg { width: 17px; height: 17px; flex: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideSave.edSaveBtnActive { color: var(--ui-brand-text); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideRow .eventSaveError { grid-column: 1 / -1; color: #ff9c8a; font-size: 13px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideShare {
+    display: inline-flex;
+    align-self: center;
+    align-items: center;
+    gap: 8px;
+    margin-top: 14px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 10px;
     background: none;
+    color: var(--ui-ink-2);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
   }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edInfoBarHeader { display: none; }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edInfoItem {
-    flex-direction: row;
-    align-items: flex-start;
-    gap: 14px;
-    padding: 16px;
-    border-radius: 20px;
-    background: var(--ui-s1);
-  }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edDescSection { grid-column: 1; grid-row: 3; max-width: 820px; }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapSection { grid-column: 1; grid-row: 4; }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapContainer { height: 380px; }
-  /* A sticky grid item travels the whole grid, so organizer and sources stay in the middle column. */
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edOrganizerColumn {
-    grid-column: 1;
-    grid-row: 5;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    align-items: start;
-  }
-  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edBottomGrid { grid-column: 1; grid-row: 6; grid-template-columns: minmax(0, 1fr); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edAsideShare:hover { color: var(--ui-ink); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edWhenCard .edShareStatus { align-self: center; color: var(--ui-ink-2); font-size: 13px; }
+
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearby { flex-direction: column; gap: 8px; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearbyHeader { display: flex; align-items: center; justify-content: space-between; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearbyHeader h2 { margin: 0; color: var(--ui-ink); font-size: 16px; font-weight: 700; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearbyHeader a { display: inline-flex; align-items: center; gap: 2px; color: var(--ui-brand-text); font-size: 14px; font-weight: 700; text-decoration: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearby ul { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearbyItem { display: flex; align-items: center; gap: 12px; margin: 0 -8px; padding: 8px; border-radius: 14px; color: var(--ui-ink); text-decoration: none; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearbyItem:hover { background: var(--ui-s2); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearbyDate { display: flex; flex: none; flex-direction: column; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 14px; background: var(--ui-s2); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearbyDate span { color: var(--ui-brand-text); font-size: 10px; font-weight: 800; text-transform: uppercase; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearbyDate strong { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearbyText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearbyText strong { overflow: hidden; font-size: 14px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edNearbyText span { overflow: hidden; color: var(--ui-ink-3); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* Between 1024 and 1279 the right column is narrower: two-up similar events. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edRelatedSection .eventCarouselTrack { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:root body .siteWrapper:has(.wideRail) .eventDetailPage:not(#ui-wide) .edMapFrame:has(.edMapContainer) .edMapAddress { display: none; }
 }
 
 /* ==========================================================================
@@ -700,9 +1020,9 @@
 @media (min-width: 1280px) {
   html:root body .siteWrapper:has(.wideRail) .homePage:not(.homePageListing):not(#ui-wide) .eventCarousel--featured .eventCarouselTrack {
     display: grid;
-    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-    grid-auto-rows: 250px;
-    gap: 20px;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-auto-rows: 196px;
+    gap: 16px;
     overflow: visible;
     scroll-snap-type: none;
   }

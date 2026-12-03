@@ -1,3 +1,4 @@
+import WidePage from "@/components/WidePage";
 import type { Metadata } from "next";
 import PasswordRecoveryForm from "@/components/PasswordRecoveryForm";
 import { safeNextPath } from "@/lib/navigation";
@@ -7,7 +8,7 @@ export const metadata: Metadata = {
   title: "Odzyskiwanie hasła | MapaImprez", robots: { index: false, follow: false }, referrer: "no-referrer"
 };
 
-export default async function ForgotPasswordPage({ searchParams }: {
+async function ForgotPasswordPageContent({ searchParams }: {
   searchParams: Promise<{ next?: string; error?: string }>;
 }) {
   const params = await searchParams;
@@ -21,4 +22,8 @@ export default async function ForgotPasswordPage({ searchParams }: {
       </section>
     </main>
   );
+}
+
+export default function ForgotPasswordPage(props: Parameters<typeof ForgotPasswordPageContent>[0]) {
+  return <WidePage><ForgotPasswordPageContent {...props} /></WidePage>;
 }

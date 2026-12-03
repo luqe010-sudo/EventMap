@@ -1,3 +1,4 @@
+import WidePage from "@/components/WidePage";
 import Link from "next/link";
 import type { Metadata } from "next";
 import {
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/promowanie-wydarzen" }
 };
 
-export default function PromotionPage() {
+function PromotionPageContent() {
   return (
     <main className="appShell legalPage">
       <section className="legalHero">
@@ -78,4 +79,8 @@ export default function PromotionPage() {
       </article>
     </main>
   );
+}
+
+export default function PromotionPage() {
+  return <WidePage><PromotionPageContent /></WidePage>;
 }

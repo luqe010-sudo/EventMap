@@ -56,7 +56,8 @@ export function useMobileWorkspaceAccessibility({ workspaceRef, view, event, onC
       }
 
       const children = Array.from(workspace.children).filter((child): child is HTMLElement => child instanceof HTMLElement);
-      const panels = children.filter((child) => !child.matches(".mobileViewSwitcher, .srOnly"));
+      // The wide-desktop side menu stays usable next to the map page (it is display:none below 1024 px).
+      const panels = children.filter((child) => !child.matches(".mobileViewSwitcher, .srOnly, .wideRail"));
       const isHidden = (child: HTMLElement) => child.id === "mobile-map-view"
         ? visibleView !== "map"
         : child.id === "mobile-event-view"
