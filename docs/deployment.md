@@ -1,5 +1,12 @@
 # Deployment
 
+## Wydanie 2026-12-03 (noc) — szeroki układ desktop
+
+- `mapaimprez.pl` wskazuje `dpl_FX6yLDLq9oQ2rCxWD2yxX5W13Xoj`, zbudowane na Vercel z czystego eksportu commita `e136c76` (gałąź `claude/desktop-wide-layout`, PR #16, na bazie PR #15), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_B8PrZSfj1m5CkFt4E2cbtJH9VtNu` (wieczorna produkcja z 03.12.2026; `vercel promote dpl_B8PrZSfj1m5CkFt4E2cbtJH9VtNu`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.
+- Zakres: od 1024 px szeroki układ (`app/wide-layout.css`, `components/WideRail.tsx`, `components/WideHomeControls.tsx`) — górny pasek z wyszukiwarką i „Dodaj”, lewe menu, trzy kolumny na stronie głównej, listingach, stronie wydarzenia, stronach sezonowych i w kreatorze; poniżej 1024 px i na telefonie bez zmian. Zawiera też przeciągany panel mapy z commita `56bc658`. Szczegóły: [current-features.md](current-features.md). Bez migracji SQL, zmian w Supabase i nowych zmiennych Vercel.
+- Przed przełączeniem: typecheck, eslint bez błędów, 904 testy, lokalny `next build`, build Vercel. Przez `vercel curl` sprawdzono stronę główną (menu boczne i wyszukiwarka w HTML), `/koncerty`, `/koncerty/warszawa`, `/warszawa/weekend`, kreator, `/jarmarki-bozonarodzeniowe`, `/sylwester`, stronę wydarzenia, API wyszukiwania, manifest, mapy witryny, `/admin` → `/login?next=%2Fadmin` i 404 dla `/bot`. Po przełączeniu te same adresy i przekierowanie `www` sprawdzono na domenie, a stronę główną w przeglądarce na 1440 i 375 px.
+- Event Engine nie był zmieniany ani restartowany.
+
 ## Wydanie 2026-12-03 (wieczór) — aplikacyjny wygląd i strona mapy z listą
 
 - `mapaimprez.pl` wskazuje `dpl_B8PrZSfj1m5CkFt4E2cbtJH9VtNu`, zbudowane na Vercel z czystego eksportu commita `7a897b2` (gałąź `claude/clever-rhodes-ad1832`, PR #15), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_EdmzSRNyAjthJN9izMxTpFMKjBey` (produkcja z 03.12.2026, 14:07; `vercel promote dpl_EdmzSRNyAjthJN9izMxTpFMKjBey`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.
