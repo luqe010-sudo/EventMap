@@ -476,6 +476,7 @@ export default function NavbarClient({ auth }: NavbarClientProps) {
         <nav className="mobileViewSwitcher mobileGlobalNav" aria-label="Nawigacja mobilna">
           <Link href={workspaceHref + "#odkryj"} scroll={false} aria-current={!profileRoute ? "page" : undefined}><Compass size={21} aria-hidden="true" />Odkryj</Link>
           <Link href={workspaceHref + "#mapa"} scroll={false}><MapIcon size={21} aria-hidden="true" />Mapa</Link>
+          <Link href={savedHref}><Heart size={21} aria-hidden="true" />Zapisane</Link>
           <Link href="/account" aria-current={profileRoute ? "page" : undefined}><UserRound size={21} aria-hidden="true" />Profil</Link>
         </nav>
     </>

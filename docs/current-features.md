@@ -1,5 +1,18 @@
 # Current Features
 
+## Aplikacyjny wygląd portalu — 2026-12-03
+
+- Nowa warstwa stylów `app/app-ui.css` (ładowana jako ostatnia) wzorowana na makietach z 3 grudnia. Elementy oddzielają tonalne powierzchnie zamiast obrysów: tło `#0B1017`, powierzchnie `#121922` / `#19222D` / `#232E3C`, tekst `#F3F6FA` / `#B3BECB` / `#8A97A8`. Marka bez zmian (`#FA5907`, tekst akcentowy `#FF8A4C`, Inter). Obrysy zostały tylko tam, gdzie niosą znaczenie: fokus klawiatury, pola w formularzach, zaznaczony wybór. Poświaty przy aktywnych elementach, przyciskach CTA i rozbłyski tła zostają.
+- Pomarańczowe przyciski (Szukaj, „Zobacz bilety / strona wydarzenia”, przyciski kreatora, aktywna kategoria) mają ciemny tekst `#1A0A02`; biały na `#FA5907` miał kontrast ok. 3:1.
+- Telefon: pływający, matowy dolny pasek z zaokrąglonymi rogami i pozycjami Odkryj / Mapa / Zapisane / Profil (plus „Wydarzenie”, gdy jest otwarte). „Zapisane” prowadzi do zapisanych wydarzeń (`/account#saved-events`, organizator: `/organizer/saved`). Okrągłe przyciski menu i planu w nagłówku.
+- Strona główna na telefonie: tytuł, pole wyszukiwania, pod nim pola miejscowości i terminu, a niżej okrągłe ikony kategorii (aktywna pomarańczowa z poświatą). „Co dziś robimy?” jest kartą z ikoną i opisem.
+- Desktop: wyszukiwarka to jedna powierzchnia z polami miejscowości, frazy i terminu oddzielonymi cienką linią i przyciskiem Szukaj. Rozmiar kart „Polecane wydarzenia” bez zmian.
+- Karty: zdjęcie z zaokrągleniem, na nim matowe etykiety kategorii i serca bez obrysu. Na półkach (weekend, za darmo) tekst leży pod zdjęciem bez obudowy. Wiersze listy to zaokrąglona miniatura i tekst, tło pojawia się dopiero po najechaniu. W taliach miejsc karty mają pełne tło, żeby nie prześwitywały karty pod spodem.
+- Strona wydarzenia: sekcje to powierzchnie bez ramek, szczegóły mają ikony w kafelkach. Na telefonie sekcje leżą bezpośrednio na tle, przycisk biletów ma pełną szerokość.
+- Kreator „Co dziś robimy?” pokazuje jedno pytanie na ekran (Gdzie, Kiedy, Z kim, Budżet, Nastrój) z paskiem postępu „Krok N z 5”, podsumowaniem odpowiedzi (kliknięcie wraca do kroku) i dużymi kafelkami wyboru z ikonami. „Pokaż od razu” wyszukuje z dotychczasowymi wyborami. Zapytanie do `/api/events/recommendations` bez zmian.
+- Strony sezonowe i tematyczne: chipy miast bez obrysów; na telefonie lista miast przewija się w poziomie.
+- Mapy (kartografia, pinezki, klastry, podgląd wydarzenia na mapie, pasek wyszukiwania mapy) zachowują dotychczasowy wygląd: wewnątrz kontenerów map przywrócone są poprzednie zmienne kolorów. Panele admina i organizatora zachowują swoje kolory.
+
 ## Powtarzające się terminy jako jedna karta — 2026-12-01
 
 - Ten sam tytuł w tym samym miejscu (`locations.id`) to kilka terminów jednego wydarzenia, np. spektakl grany kilka razy, cotygodniowy pubquiz, parkrun. Listy (strona główna, kategorie, miasta, strony tematyczne, kreator) pokazują je jako jedną kartę z najbliższym pasującym terminem i etykietą „jeszcze N terminów”. Najechanie na etykietę pokazuje kolejne daty. Licznik wyników i liczby w kategoriach liczą karty.

@@ -1,0 +1,795 @@
+/* ==========================================================================
+   App UI layer (2026-12): calmer, app-like surfaces.
+   Elements are separated by tonal surfaces instead of outlines; outlines stay
+   only where they carry meaning (focus rings, form fields in dialogs/panels,
+   the active state). Glows on active elements and CTAs are kept on purpose.
+   Loaded last, so it wins over earlier layers at equal specificity.
+   ========================================================================== */
+
+/* The :has() variants match the specificity of the earlier page-specific token
+   blocks. Admin and organizer panels (.managementShell) keep their own tokens. */
+html:root .siteWrapper,
+html:root .siteWrapper:has(.homePage),
+html:root .siteWrapper:has(:is(.legalPage, .eventDetailPage, .seasonalPage)) {
+  --subpage-surface: var(--ui-s1);
+  --subpage-control: var(--ui-s2);
+  --dark-block: var(--ui-s1);
+  --dark-search-control: var(--ui-s2);
+  --ui-bg: #0b1017;
+  --ui-s1: #121922;
+  --ui-s2: #19222d;
+  --ui-s3: #232e3c;
+  --ui-ink: #f3f6fa;
+  --ui-ink-2: #b3becb;
+  --ui-ink-3: #8a97a8;
+  --ui-brand: #fa5907;
+  --ui-brand-text: #ff8a4c;
+  --ui-on-brand: #1a0a02;
+  --ui-brand-tint: rgb(250 89 7 / .16);
+  --ui-green: #6ee7a0;
+  --ui-glow: 0 0 18px rgb(250 89 7 / .38);
+  --ui-float-shadow: 0 12px 32px rgb(0 0 0 / .5);
+  --ui-frost: rgb(25 34 45 / .94);
+
+  --bg: var(--ui-bg);
+  --bg-soft: var(--ui-s1);
+  --bg-card: var(--ui-s1);
+  --bg-card-hover: var(--ui-s2);
+  --ink: var(--ui-ink);
+  --ink-secondary: var(--ui-ink-2);
+  --ink-muted: var(--ui-ink-3);
+  --brand: var(--ui-brand);
+  --brand-dark: var(--ui-brand-text);
+  --brand-light: var(--ui-brand-tint);
+  --brand-gradient: linear-gradient(180deg, #ff6a1a, #fa5907);
+  --border: rgb(255 255 255 / .08);
+  --border-strong: rgb(255 255 255 / .14);
+  --discovery-shadow: none;
+}
+
+/* Orange buttons carry dark text: white on #FA5907 is only about 3:1. */
+html:root .siteWrapper :is(.discoverySearchSubmit, .discoveryFilterDone, .resultsActionPrimary, .heroCtaPrimary, .uiPrimaryButton) {
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  border-color: transparent;
+}
+html:root .siteWrapper :is(.discoverySearchSubmit, .discoveryFilterDone, .resultsActionPrimary) svg { color: currentColor; }
+
+/* --------------------------------------------------------------------------
+   Header
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper > .navbar,
+html:root .siteWrapper:has(.homePage) > .navbar {
+  border-bottom: 0;
+  background: rgb(11 16 23 / .86);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: none;
+}
+@media (min-width: 761px) {
+  html:root .siteWrapper > .navbar { height: 72px; }
+  html:root .siteWrapper > .navbar .navbarInner { height: 72px; }
+  html:root .siteWrapper .navLinks { gap: 4px; }
+  html:root .siteWrapper .navLink,
+  html:root .siteWrapper:has(.homePage) .navLink {
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 999px;
+    color: var(--ui-ink-2);
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    transition: background-color var(--transition), color var(--transition);
+  }
+  html:root .siteWrapper .navLink:hover { background: var(--ui-s1); color: var(--ui-ink); }
+  html:root .siteWrapper .navLink.navLinkActive,
+  html:root .siteWrapper:has(.homePage) .navLink.navLinkActive { background: var(--ui-s2); color: var(--ui-ink); }
+  html:root .siteWrapper .navLink.navLinkActive::after,
+  html:root .siteWrapper:has(.homePage) .navLinkActive::after { display: none; }
+  html:root .siteWrapper .navOrganizerCta,
+  html:root .siteWrapper:has(.homePage) .navOrganizerCta {
+    border: 0;
+    background: var(--ui-brand-tint);
+    color: var(--ui-brand-text);
+    box-shadow: 0 0 16px rgb(250 89 7 / .22);
+  }
+  html:root .siteWrapper :is(.navLoginBtn, .navProfileTrigger) {
+    border: 0;
+    background: var(--ui-s2);
+    box-shadow: none;
+  }
+  html:root .siteWrapper :is(.navLoginBtn, .navProfileTrigger):hover { background: var(--ui-s3); }
+}
+html:root .siteWrapper .navProfileDropdown,
+html:root .siteWrapper .navPlanPanel,
+html:root .siteWrapper .navMobileMenu {
+  border: 0;
+  background: var(--ui-s2);
+  box-shadow: var(--ui-float-shadow);
+}
+html:root .siteWrapper :is(.navDropdownDivider, .navMobileDivider) { background: rgb(255 255 255 / .07); }
+
+/* --------------------------------------------------------------------------
+   Phone tab bar: floating, frosted, rounded; the active tab is a soft pill.
+   -------------------------------------------------------------------------- */
+@media (max-width: 760px) {
+  html:root .siteWrapper .mobileViewSwitcher {
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    max-width: 546px;
+    margin-inline: auto;
+    height: 68px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: 24px;
+    background: var(--ui-frost);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: var(--ui-float-shadow);
+    gap: 0;
+  }
+  html:root .siteWrapper .mobileViewSwitcher :is(button, a) {
+    gap: 3px;
+    min-height: 60px;
+    border: 0;
+    border-radius: 18px;
+    background: transparent;
+    color: var(--ui-ink-3);
+    font-size: .6875rem;
+    font-weight: 600;
+    box-shadow: none;
+  }
+  html:root .siteWrapper .mobileViewSwitcher :is(button, a) > svg {
+    box-sizing: content-box;
+    width: 22px;
+    height: 22px;
+    padding: 4px 17px;
+    border-radius: 999px;
+    transition: background-color var(--transition), box-shadow var(--transition);
+  }
+  html:root .siteWrapper .mobileViewSwitcher :is(button[aria-pressed="true"], a[aria-current="page"]) {
+    border: 0;
+    background: transparent;
+    color: var(--ui-brand-text);
+    font-weight: 700;
+    box-shadow: none;
+  }
+  html:root .siteWrapper .mobileViewSwitcher :is(button[aria-pressed="true"], a[aria-current="page"]) > svg {
+    background: var(--ui-brand-tint);
+    box-shadow: 0 0 16px rgb(250 89 7 / .28);
+  }
+  html:root .siteWrapper .mobileViewSwitcherIndicator { display: none; }
+  /* Room for the floating bar at the end of the page. */
+  html:root .siteWrapper:has(.mobileViewSwitcher) > .siteFooter { padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* --------------------------------------------------------------------------
+   Search: one calm surface per field, no outlines. Focus keeps a ring.
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper :is(.discoverySearch, .discoveryFilterPanel) {
+  --search-control-glass: var(--ui-s1);
+  --search-tile-glass: var(--ui-s1);
+  --search-surface-border: transparent;
+  --search-control-edge: transparent;
+  --search-accent: var(--ui-brand);
+}
+html:root .siteWrapper .homePage .discoverySearchControls :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker),
+html:root .siteWrapper .discoverySearchControls :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker) {
+  border-color: transparent !important;
+  background: var(--ui-s1) !important;
+  box-shadow: none;
+}
+html:root .siteWrapper .discoverySearchControls :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker):hover {
+  background: var(--ui-s2) !important;
+}
+html:root .siteWrapper :is(.homePage .discoverySearch, .discoverySearch, .discoveryFilterPanel) :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker):focus-within {
+  border-color: transparent !important;
+  box-shadow: 0 0 0 2px rgb(250 89 7 / .55), 0 0 18px rgb(250 89 7 / .18);
+}
+html:root .siteWrapper .discoverySearch :is(.locationBoxDropdownBtn, .locationBoxGpsBtn) { border: 0; background: transparent; }
+html:root .siteWrapper .discoverySearchSubmit {
+  border: 0;
+  font-weight: 700;
+  box-shadow: 0 6px 22px rgb(250 89 7 / .38);
+}
+html:root .siteWrapper .discoverySearchSubmit:hover { background: #ff6a1a; box-shadow: 0 6px 26px rgb(250 89 7 / .5); }
+
+/* Category rail: soft chips, the active one orange with a glow. */
+html:root .siteWrapper .discoverySearchCategories .discoverySearchCategoryOptions button:not([aria-pressed="true"]),
+html:root .siteWrapper .discoverySearchMore {
+  border-color: transparent;
+  background: var(--ui-s1);
+  color: var(--ui-ink-2);
+  box-shadow: none;
+}
+html:root .siteWrapper .discoverySearchCategories .discoverySearchCategoryOptions button:not([aria-pressed="true"]):hover,
+html:root .siteWrapper .discoverySearchMore:hover { background: var(--ui-s2); color: var(--ui-ink); }
+html:root .siteWrapper .discoverySearchCategories .discoverySearchCategoryOptions button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  box-shadow: 0 0 18px rgb(250 89 7 / .42);
+}
+html:root .siteWrapper .discoverySearchCategories .discoverySearchCategoryOptions button[aria-pressed="true"] svg { color: var(--ui-on-brand); }
+html:root .siteWrapper .discoverySearchRailArrow { border: 0; background: var(--ui-s2); box-shadow: none; }
+
+/* Desktop: the three fields and the button sit on one surface, like segments. */
+@media (min-width: 901px) {
+  html:root .siteWrapper .discoverySearchControls {
+    gap: 0;
+    padding: 6px;
+    border-radius: 22px;
+    background: var(--ui-s1);
+  }
+  html:root .siteWrapper .discoverySearchControls :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker),
+  html:root .siteWrapper .homePage .discoverySearchControls :is(.autocompleteContainer, .discoverySearchKeywordInput, .discoverySearchDatePicker) {
+    background: transparent !important;
+    border-radius: 16px;
+  }
+  html:root .siteWrapper .discoverySearchControls .discoverySearchField + .discoverySearchField { position: relative; }
+  html:root .siteWrapper .discoverySearchControls .discoverySearchField + .discoverySearchField::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 12px;
+    bottom: 12px;
+    width: 1px;
+    background: rgb(255 255 255 / .08);
+    pointer-events: none;
+  }
+  html:root .siteWrapper .discoverySearchSubmit { border-radius: 16px; margin-left: 6px; }
+}
+
+/* --------------------------------------------------------------------------
+   Cards: the photo is rounded, text sits on the page beneath it.
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper .eventCarouselCard,
+html:root .siteWrapper .eventCarousel--discover .eventCarouselCard {
+  border: 0;
+  box-shadow: none;
+  outline: 0;
+}
+html:root .siteWrapper .eventCarouselCard::before,
+html:root .siteWrapper .eventCarouselCard::after,
+html:root .siteWrapper .eventCarouselImageWrap::after { border: 0; box-shadow: none; }
+html:root .siteWrapper .eventCarouselCard:hover,
+html:root .siteWrapper .eventCarousel--discover .eventCarouselCard:hover { box-shadow: none; }
+
+/* Pills on photos are frosted, without an edge. */
+html:root .siteWrapper :is(.eventCarouselCoverCategory, .eventCardHCoverCategory) {
+  border: 0;
+  background: rgb(11 16 23 / .62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: none;
+  color: var(--ui-ink);
+}
+html:root .siteWrapper :is(.eventCarouselCoverCategory, .eventCardHCoverCategory) > span:first-child { color: var(--card-category-color, var(--rail-category, var(--ui-brand-text))); }
+html:root .siteWrapper :is(.eventCarouselSave, .eventCardHFav) {
+  border: 0;
+  background: rgb(11 16 23 / .6);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: none;
+  color: var(--ui-ink);
+}
+html:root .siteWrapper :is(.eventCarouselSave, .eventCardHFav):hover { background: rgb(11 16 23 / .78); color: var(--ui-brand-text); }
+html:root .siteWrapper .eventCarouselTicketPrice {
+  border: 0;
+  background: var(--ui-s2);
+  box-shadow: none;
+}
+html:root .siteWrapper .eventCarouselTicketPrice.eventCarouselPriceFree,
+html:root .siteWrapper .eventCardHPrice.eventCardHPriceFree { background: rgb(110 231 160 / .14); color: var(--ui-green); }
+html:root .siteWrapper .promotedBadge {
+  border: 0;
+  background: var(--ui-brand-tint);
+  color: var(--ui-brand-text);
+  box-shadow: 0 0 14px rgb(250 89 7 / .22);
+}
+
+/* Compact shelves (weekend, free, nearby): photo card + text below, no box. */
+html:root .siteWrapper .eventCarousel--compact .eventCarouselCard {
+  background: transparent;
+  border-radius: 0;
+  overflow: visible;
+}
+html:root .siteWrapper .eventCarousel--compact .eventCarouselCardLink { background: transparent; }
+html:root .siteWrapper .eventCarousel--compact .eventCarouselImageWrap {
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--ui-s2);
+}
+html:root .siteWrapper .eventCarousel--compact .eventCarouselBody {
+  padding: 12px 2px 0;
+  background: transparent;
+}
+html:root .siteWrapper .eventCarousel--compact .eventCarouselBody h3 { color: var(--ui-ink); letter-spacing: -.01em; }
+html:root .siteWrapper .eventCarousel--compact .eventCarouselDate { color: var(--ui-ink-2); }
+html:root .siteWrapper .eventCarousel--compact .eventCarouselSave { top: 10px; right: 10px; }
+
+/* Featured: photo card with text over a bottom gradient; size unchanged. */
+html:root .siteWrapper .eventCarousel--featured .eventCarouselCard { border-radius: 22px; background: var(--ui-s2); }
+html:root .siteWrapper .eventCarousel--featured .eventCarouselCard:hover { box-shadow: 0 14px 34px rgb(0 0 0 / .45); }
+html:root .siteWrapper .eventCarousel--featured .eventCarouselCard--promoted { box-shadow: 0 0 0 0 transparent, 0 0 26px rgb(250 89 7 / .16); }
+html:root .siteWrapper .eventCarouselDots button[aria-current="true"]::before,
+html:root .siteWrapper .eventCarouselDots button[aria-current="true"] span { background: var(--ui-brand); box-shadow: 0 0 10px rgb(250 89 7 / .5); }
+
+/* Shelf headers: plain title, orange text link. */
+html:root .siteWrapper .eventCarouselHeader h2 { letter-spacing: -.015em; }
+html:root .siteWrapper :is(.eventCarouselSeeAll, .eventCarouselActions > a) {
+  border: 0;
+  background: transparent;
+  color: var(--ui-brand-text);
+  box-shadow: none;
+}
+html:root .siteWrapper .eventCarouselNav button { border: 0; background: var(--ui-s1); box-shadow: none; color: var(--ui-ink); }
+html:root .siteWrapper .eventCarouselNav button:hover:not(:disabled) { background: var(--ui-s2); }
+
+/* List rows: rounded thumbnail and text, no frame around the row. */
+html:root .siteWrapper .eventCardH,
+html:root .siteWrapper .homePage .eventCardH {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 20px;
+  transition: background-color var(--transition);
+}
+html:root .siteWrapper .eventCardH:hover { background: var(--ui-s1); box-shadow: none; transform: none; }
+html:root .siteWrapper .eventCardH .eventCardHLink { background: transparent; }
+html:root .siteWrapper .eventCardHImageWrap { border-radius: 16px; overflow: hidden; }
+html:root .siteWrapper .eventCardHDetails {
+  border: 0;
+  background: var(--ui-brand-tint);
+  color: var(--ui-brand-text);
+  box-shadow: none;
+}
+html:root .siteWrapper .eventCardHMapButton { border: 0; background: rgb(11 16 23 / .6); box-shadow: none; color: var(--ui-ink); }
+html:root .siteWrapper .eventsList { gap: 6px; }
+
+/* Buttons that were outlined become soft surfaces. */
+html:root .siteWrapper :is(.showMoreBtn, .resultsAction:not(.resultsActionPrimary), .mainEventsSortSelect, .homeIdeasWizard) {
+  border-color: transparent;
+  background-color: var(--ui-s1);
+  box-shadow: none;
+}
+html:root .siteWrapper :is(.showMoreBtn, .resultsAction:not(.resultsActionPrimary), .mainEventsSortSelect):hover { background-color: var(--ui-s2); }
+html:root .siteWrapper .homeIdeasWizard { color: var(--ui-brand-text); }
+
+/* --------------------------------------------------------------------------
+   Side panels, info cards and footer: tonal surfaces only.
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper .sidebarSection,
+html:root .siteWrapper:has(.homePage) .sidebarSection {
+  border: 0;
+  border-radius: 24px;
+  background: var(--ui-s1);
+  box-shadow: none;
+}
+html:root .siteWrapper .sidebarSectionHeader { border-bottom: 0; }
+html:root .siteWrapper .sidebarUpcomingItem {
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+}
+html:root .siteWrapper .sidebarUpcomingItem:hover { background: var(--ui-s2); }
+html:root .siteWrapper .sidebarMapWrap { border: 0; border-radius: 18px; overflow: hidden; }
+
+html:root .siteWrapper :is(.valueCard, .seoTextCard, .internalLinkCard, .cityTileCard, .cityTimeBtn) {
+  border: 0;
+  background: var(--ui-s1);
+  box-shadow: none;
+}
+html:root .siteWrapper :is(.valueCard, .seoTextCard) { border-radius: 24px; }
+html:root .siteWrapper :is(.internalLinkCard, .cityTileCard, .cityTimeBtn):hover { background: var(--ui-s2); }
+html:root .siteWrapper .valueCard.valueCardCta { background: linear-gradient(160deg, rgb(250 89 7 / .2), var(--ui-s1) 70%); }
+
+html:root .siteWrapper > .siteFooter {
+  border-top: 0;
+  background: #0e141c;
+  box-shadow: none;
+}
+html:root .siteWrapper .footerBottom { border-top: 1px solid rgb(255 255 255 / .06); }
+html:root .siteWrapper .cookieSettingsButton { border: 0; background: var(--ui-s2); }
+html:root .siteWrapper .cookieBanner { border: 0; background: var(--ui-s2); box-shadow: var(--ui-float-shadow); }
+
+/* --------------------------------------------------------------------------
+   Tab bar items share the width evenly, whatever their number (3–5).
+   -------------------------------------------------------------------------- */
+@media (max-width: 760px) {
+  html:root .siteWrapper .mobileViewSwitcher { display: flex; }
+  html:root .siteWrapper .mobileViewSwitcher > :is(button, a) { flex: 1 1 0; min-width: 0; padding: 0 2px; }
+
+  /* Round header buttons over the hero. */
+  html:root .siteWrapper .navHamburger,
+  html:root .siteWrapper:has(.homePage) .navSavedShortcut,
+  html:root .siteWrapper .navSavedShortcut {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(18 25 34 / .72);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  html:root .siteWrapper:has(.homePage) .navSavedShortcut:hover { border-color: transparent; background: var(--ui-s2); }
+  html:root .siteWrapper .navSavedShortcut svg { width: 21px; height: 21px; }
+  html:root .siteWrapper .navHamburger span { width: 18px; }
+}
+
+/* --------------------------------------------------------------------------
+   Phone home: search first, then place + date, then round category icons.
+   -------------------------------------------------------------------------- */
+@media (max-width: 760px) {
+  html:root .siteWrapper .homePage .discoverySearch { gap: 12px; }
+  html:root .siteWrapper .homePage .discoverySearchCategoryBar { order: 0; margin-top: 6px; }
+  html:root .siteWrapper .homePage .discoverySearchControls { gap: 10px; }
+  html:root .siteWrapper .homePage .discoverySearchKeywordInput { min-height: 54px !important; padding: 0 16px; border-radius: 18px; }
+  html:root .siteWrapper .homePage .discoverySearchKeywordInput input { min-height: 50px; }
+  html:root .siteWrapper .homePage .discoverySearchControls :is(.autocompleteContainer, .discoverySearchDatePicker) { min-height: 48px; border-radius: 16px; }
+  html:root .siteWrapper .homePage .discoverySearchControls .autocompleteContainer input { min-height: 44px !important; }
+  html:root .siteWrapper .homePage .discoverySearchDatePicker select { min-height: 46px; }
+
+  /* Round icon + label underneath, like an app launcher row. */
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions { gap: 2px; padding-top: 4px; padding-bottom: 6px; }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button,
+  html:root .siteWrapper .homePage .discoverySearchMore {
+    min-width: 72px;
+    min-height: 84px;
+    padding: 0 4px;
+    gap: 8px;
+    justify-content: flex-start;
+    border-radius: 18px;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--ui-ink-2);
+    font-size: .75rem;
+    font-weight: 600;
+  }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button svg,
+  html:root .siteWrapper .homePage .discoverySearchMore svg {
+    box-sizing: content-box;
+    width: 24px;
+    height: 24px;
+    padding: 16px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--search-category-color, var(--ui-brand)) 16%, transparent);
+    color: var(--search-category-color, var(--ui-brand-text));
+    transition: box-shadow var(--transition), background-color var(--transition);
+  }
+  html:root .siteWrapper .homePage .discoverySearchMore svg { background: var(--ui-s2); color: var(--ui-ink); }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button[aria-pressed="true"] { color: var(--ui-ink); font-weight: 700; }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button[aria-pressed="true"] svg {
+    background: var(--ui-brand);
+    color: var(--ui-on-brand);
+    box-shadow: 0 0 20px rgb(250 89 7 / .5);
+  }
+}
+
+/* "Co dziś robimy?": a card with an icon tile instead of a bare link. */
+html:root .siteWrapper .homeIdeas { gap: 10px; }
+html:root .siteWrapper .homeIdeas .homeIdeasWizard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--ui-s1);
+  color: var(--ui-ink);
+  text-align: left;
+  transition: background-color var(--transition);
+}
+html:root .siteWrapper .homeIdeas .homeIdeasWizard:hover { background: var(--ui-s2); color: var(--ui-ink); }
+html:root .siteWrapper .homeIdeasWizardIcon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 16px;
+  background: var(--ui-brand-tint);
+  color: var(--ui-brand-text);
+  box-shadow: 0 0 18px rgb(250 89 7 / .18);
+}
+html:root .siteWrapper .homeIdeasWizardText { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+html:root .siteWrapper .homeIdeasWizardText strong { font-size: 1rem; font-weight: 700; }
+html:root .siteWrapper .homeIdeasWizardText span { color: var(--ui-ink-2); font-size: .8125rem; font-weight: 500; line-height: 1.4; }
+html:root .siteWrapper .homeIdeasWizardArrow { flex: none; color: var(--ui-ink-3); }
+html:root .siteWrapper .homeIdeas a:not(.homeIdeasWizard) {
+  border: 0;
+  background: var(--ui-s1);
+  color: var(--ui-ink);
+}
+html:root .siteWrapper .homeIdeas a:not(.homeIdeasWizard):hover { background: var(--ui-s2); color: var(--ui-ink); }
+
+/* --------------------------------------------------------------------------
+   Event page: sections are tonal surfaces; facts use icon tiles.
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper :is(.edInfoBar, .edDescSection, .edMapSection, .edOrgSection, .edSourcesSection, .edRelatedSection, .edMoreLinksSection) {
+  border: 0;
+  border-radius: 24px;
+  background: var(--ui-s1);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html:root .siteWrapper .edInfoBarHeader { border-bottom: 0; }
+html:root .siteWrapper .edInfoItem { border: 0; box-shadow: none; }
+html:root .siteWrapper .edInfoItem + .edInfoItem { border-top: 0; }
+html:root .siteWrapper .edInfoIcon {
+  border: 0;
+  border-radius: 14px;
+  background: var(--ui-s2);
+  color: var(--ui-brand-text);
+  box-shadow: none;
+}
+html:root .siteWrapper .edInfoLabel { color: var(--ui-ink-3); }
+html:root .siteWrapper .edHeroImageWrap { border: 0; border-radius: 24px; box-shadow: none; }
+html:root .siteWrapper .edHeroImageWrap::after { border: 0; box-shadow: none; }
+html:root .siteWrapper .edCategoryBadge {
+  border: 0;
+  background: rgb(11 16 23 / .62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: none;
+  color: var(--ui-ink);
+}
+html:root .siteWrapper .edCategoryBadge > span { color: var(--ed-category-color, var(--ui-brand-text)); }
+html:root .siteWrapper .edMetaChip {
+  border: 0;
+  background: var(--ui-s1);
+  color: var(--ui-ink-2);
+  box-shadow: none;
+}
+html:root .siteWrapper .edMetaChip svg { color: var(--ui-brand-text); }
+html:root .siteWrapper .edTicketBtn {
+  border: 0;
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  font-weight: 800;
+  box-shadow: 0 8px 26px rgb(250 89 7 / .38);
+}
+html:root .siteWrapper .edTicketBtn:hover { background: #ff6a1a; box-shadow: 0 8px 30px rgb(250 89 7 / .5); }
+html:root .siteWrapper .edTicketBtn svg { color: currentColor; }
+html:root .siteWrapper :is(.edShareBtn, .edGoogleMapsLink, .edOrgLink) {
+  border: 0;
+  background: var(--ui-s2);
+  color: var(--ui-ink);
+  box-shadow: none;
+}
+html:root .siteWrapper :is(.edShareBtn, .edGoogleMapsLink, .edOrgLink):hover { background: var(--ui-s3); }
+html:root .siteWrapper .edShowOnMapLink { color: var(--ui-brand-text); }
+html:root .siteWrapper :is(.edSaveBtn, .edEmbeddedClose) {
+  border: 0;
+  background: rgb(11 16 23 / .6);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: none;
+}
+html:root .siteWrapper .edSaveBtnActive { color: var(--ui-brand-text); box-shadow: 0 0 16px rgb(250 89 7 / .35); }
+html:root .siteWrapper .edMapContainer { border: 0; border-radius: 18px; overflow: hidden; box-shadow: none; }
+html:root .siteWrapper :is(.edSourceItem, .edMoreLinkCard, .edOtherDatesLink) {
+  border: 0;
+  background: var(--ui-s2);
+  box-shadow: none;
+}
+html:root .siteWrapper :is(.edSourceItem, .edMoreLinkCard, .edOtherDatesLink):hover { background: var(--ui-s3); }
+html:root .siteWrapper :is(.edSourceIcon, .edMoreLinkIcon, .edOrgAvatar) {
+  border: 0;
+  background: var(--ui-brand-tint);
+  color: var(--ui-brand-text);
+  box-shadow: none;
+}
+html:root .siteWrapper .edPastEventOverlay { border: 0; }
+@media (max-width: 760px) {
+  /* Phone: the sections flow on the page, separated by space, like the reference. */
+  html:root .siteWrapper :is(.edDescSection, .edMapSection, .edOrgSection, .edSourcesSection, .edMoreLinksSection) { background: transparent; padding-inline: 2px; }
+  html:root .siteWrapper .edInfoBar { background: transparent; padding-inline: 2px; }
+  html:root .siteWrapper .edInfoBarHeader { display: none; }
+  html:root .siteWrapper .edInfoIcon { width: 46px; height: 46px; border-radius: 15px; background: var(--ui-s1); }
+  html:root .siteWrapper .edTicketBtn { min-height: 54px; border-radius: 18px; font-size: 1rem; }
+  html:root .siteWrapper .edShareBtn { min-height: 50px; border-radius: 16px; }
+  html:root .siteWrapper .edRelatedSection { background: transparent; }
+}
+
+/* --------------------------------------------------------------------------
+   "Co dziś robimy?": one question per screen with a progress bar.
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper .recommendationPage { max-width: 760px; }
+html:root .siteWrapper .recommendationForm {
+  padding: clamp(18px, 4vw, 36px);
+  border: 0;
+  border-radius: 28px;
+  background: var(--ui-s1);
+  box-shadow: none;
+}
+html:root .siteWrapper .recommendationProgress { display: flex; flex-direction: column; gap: 10px; }
+html:root .siteWrapper .recommendationStepCount { color: var(--ui-brand-text); font-size: .8125rem; font-weight: 700; }
+html:root .siteWrapper .recommendationProgressBar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+html:root .siteWrapper .recommendationProgressBar span { height: 6px; border-radius: 999px; background: var(--ui-s3); transition: background-color var(--transition), box-shadow var(--transition); }
+html:root .siteWrapper .recommendationProgressBar span.isDone { background: var(--ui-brand); box-shadow: 0 0 10px rgb(250 89 7 / .45); }
+html:root .siteWrapper .recommendationSummary { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+html:root .siteWrapper .recommendationSummaryChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-s2);
+  color: var(--ui-ink-2);
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+html:root .siteWrapper .recommendationSummaryChip svg { color: var(--ui-green); }
+html:root .siteWrapper .recommendationSummaryChip:hover { background: var(--ui-s3); color: var(--ui-ink); }
+html:root .siteWrapper .recommendationStepTitle {
+  margin: 22px 0 18px;
+  color: var(--ui-ink);
+  font-size: clamp(1.5rem, 4.4vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -.025em;
+  line-height: 1.15;
+  outline: 0;
+}
+html:root .siteWrapper .recommendationFields { display: block; }
+html:root .siteWrapper .recommendationChoices { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); gap: 10px; }
+html:root .siteWrapper .recommendationOption { display: block; }
+html:root .siteWrapper .recommendationOption > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 44px 12px 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--ui-s2);
+  color: var(--ui-ink);
+  font-size: 1rem;
+  font-weight: 650;
+  transition: background-color var(--transition), box-shadow var(--transition);
+}
+html:root .siteWrapper .recommendationOption:hover > span { background: var(--ui-s3); }
+html:root .siteWrapper .recommendationOptionIcon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 14px;
+  background: var(--ui-s3);
+  color: var(--ui-ink-2);
+}
+html:root .siteWrapper .recommendationOptionCheck { position: absolute; right: 16px; top: 50%; translate: 0 -50%; opacity: 0; color: var(--ui-brand-text); }
+html:root .siteWrapper .recommendationOption input:checked + span {
+  background: var(--ui-brand-tint);
+  color: var(--ui-ink);
+  box-shadow: inset 0 0 0 2px var(--ui-brand), 0 0 22px rgb(250 89 7 / .22);
+}
+html:root .siteWrapper .recommendationOption input:checked + span .recommendationOptionIcon { background: var(--ui-brand); color: var(--ui-on-brand); }
+html:root .siteWrapper .recommendationOption input:checked + span .recommendationOptionCheck { opacity: 1; }
+html:root .siteWrapper .recommendationOption input:focus-visible + span { outline: 2px solid var(--ui-brand-text); outline-offset: 3px; }
+html:root .siteWrapper .recommendationPlaceRow .autocompleteContainer { max-width: none; }
+html:root .siteWrapper .recommendationPage .autocompleteContainer { border-color: transparent; background: var(--ui-s2); }
+html:root .siteWrapper :is(.recommendationRadius select, .recommendationDate input) { border: 0; border-radius: 14px; background: var(--ui-s2); }
+html:root .siteWrapper .recommendationSubmit { margin-top: 28px; gap: 10px; }
+html:root .siteWrapper .recommendationPage .primaryButton {
+  min-height: 52px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgb(250 89 7 / .35);
+}
+html:root .siteWrapper .recommendationPage .primaryButton:hover:not(:disabled) { background: #ff6a1a; }
+html:root .siteWrapper .recommendationPage .secondaryButton {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ui-s2);
+  color: var(--ui-ink);
+  box-shadow: none;
+}
+html:root .siteWrapper .recommendationPage .secondaryButton:hover:not(:disabled) { background: var(--ui-s3); }
+html:root .siteWrapper .recommendationSkip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ui-brand-text);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+html:root .siteWrapper .recommendationSurprise { border: 0; border-radius: 22px; }
+@media (max-width: 760px) {
+  html:root .siteWrapper .recommendationForm { padding: 20px 16px; border-radius: 24px; }
+  html:root .siteWrapper .recommendationChoices { grid-template-columns: minmax(0, 1fr); }
+  html:root .siteWrapper .recommendationSubmit > button.primaryButton { flex: 1 1 auto; width: auto; }
+  html:root .siteWrapper .recommendationSkip { width: 100%; justify-content: center; margin-left: 0; }
+}
+html:root .siteWrapper .recommendationOptionLabel {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+html:root .siteWrapper .recommendationOptionIcon { min-height: 0; padding: 0; border: 0; }
+
+/* --------------------------------------------------------------------------
+   Seasonal and theme pages
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper .seasonalPage :is(.seasonalCityChip, .seasonalRelated a) {
+  border: 0;
+  background: var(--ui-s1);
+  color: var(--ui-ink);
+  box-shadow: none;
+}
+html:root .siteWrapper .seasonalPage :is(.seasonalCityChip, .seasonalRelated a):is(:hover, :focus-visible) { background: var(--ui-s2); color: var(--ui-ink); }
+html:root .siteWrapper .seasonalCityChip span { background: var(--ui-brand-tint); color: var(--ui-brand-text); }
+html:root .siteWrapper .seasonalPage .seasonalTips { border: 0; border-radius: 24px; background: var(--ui-s1); }
+html:root .siteWrapper .seasonalTips details { border-bottom-color: rgb(255 255 255 / .06); }
+html:root .siteWrapper .seasonalTips details:last-of-type { border-bottom: 0; }
+html:root .siteWrapper .seasonalEmpty { border: 0; border-radius: 22px; background: var(--ui-s1); }
+html:root .siteWrapper .seasonalCityHeader a { color: var(--ui-brand-text); }
+@media (max-width: 760px) {
+  /* Phone: the city list scrolls sideways instead of filling several screens. */
+  html:root .siteWrapper .seasonalCities {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -16px;
+    padding: 4px 16px 22px;
+    scroll-padding-inline: 16px;
+    scrollbar-width: none;
+  }
+  html:root .siteWrapper .seasonalCities::-webkit-scrollbar { display: none; }
+  html:root .siteWrapper .seasonalCityChip { flex: none; }
+}
+
+/* Venue deck: stacked cards need an opaque face so the ones behind stay hidden. */
+html:root .siteWrapper .eventVenueDeck .eventCardH,
+html:root .siteWrapper .eventVenueDeck .eventCardH:hover { background: var(--ui-s1); }
+html:root .siteWrapper .eventVenueDeck .eventVenueDeckRear .eventCardH { background: var(--ui-s2); }
+html:root .siteWrapper .eventVenueDeckStep { border: 0; background: var(--ui-s1); }
+html:root .siteWrapper .eventVenueDeckStep:hover { background: var(--ui-s2); color: var(--ui-ink); }
+
+/* --------------------------------------------------------------------------
+   Maps keep their current look: restore the previous tokens inside them.
+   -------------------------------------------------------------------------- */
+html:root .siteWrapper :is(.mobileMapView, .sidebarMapWrap, .edMapContainer, .maplibregl-map) {
+  --bg: #08121e;
+  --bg-soft: #122131;
+  --bg-card: #0e1926;
+  --bg-card-hover: #172738;
+  --ink: #f7f8fc;
+  --ink-secondary: #c6ceda;
+  --ink-muted: #99a7b8;
+  --border: #2c3c4e;
+  --border-strong: #526176;
+  --brand: #ff7900;
+  --brand-dark: #ff871c;
+  --brand-light: #352116;
+  --brand-gradient: linear-gradient(180deg, #ff8900, #ff6300);
+}

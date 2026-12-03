@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Map as MapIcon, Compass, Search, RotateCcw, ArrowRight, UserRound, CalendarDays, ArrowDownUp, BookOpenText, CalendarRange, ChevronDown, House, Layers, MapPin, Sparkles } from "lucide-react";
+import { Map as MapIcon, Compass, Heart, ChevronRight, Search, RotateCcw, ArrowRight, UserRound, CalendarDays, ArrowDownUp, BookOpenText, CalendarRange, ChevronDown, House, Layers, MapPin, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PUBLIC_EVENTS_MAX_RESULTS, PUBLIC_EVENTS_PAGE_SIZE, type CategoryCityRoute, type CategoryOption, type EventCategory, type EventItem, type EventMapMarker, type KnownLocation, type PublicEventSearchResult, getDefaultLocation, knownLocations } from "@/lib/events";
 import {
@@ -1256,6 +1256,17 @@ export default function HomePage({
     );
   }
 
+  function rememberWorkspaceReturn() {
+    rememberMobileScroll();
+    try {
+      window.sessionStorage.setItem(WORKSPACE_RETURN_STORAGE_KEY, JSON.stringify({ url: currentSearchUrl(), scroll: listScrollPositionRef.current }));
+    } catch { /* Session storage is optional. */ }
+    const state = window.history.state;
+    if (state?.eventMapWorkspace) {
+      window.history.replaceState({ ...state, eventMapWorkspace: { ...state.eventMapWorkspace, scroll: { ...listScrollPositionRef.current } } }, "");
+    }
+  }
+
   return (
     <main
       ref={homePageRef}
@@ -1373,7 +1384,9 @@ export default function HomePage({
                   href={initialLocation?.slug ? { pathname: "/co-dzis-robimy", query: { miasto: initialLocation.slug } } : "/co-dzis-robimy"}
                   prefetch={false}
                 >
-                  <Sparkles size={16} aria-hidden="true" /> Co dziś robimy?
+                  <span className="homeIdeasWizardIcon" aria-hidden="true"><Sparkles size={22} /></span>
+                  <span className="homeIdeasWizardText"><strong>Co dziś robimy?</strong><span>Odpowiedz na kilka pytań, a podpowiemy, gdzie się wybrać.</span></span>
+                  <ChevronRight className="homeIdeasWizardArrow" size={20} aria-hidden="true" />
                 </Link>
                 {discoveryLinks.map(({ href, label }) => <Link key={href} href={href} prefetch={false}>{label}</Link>)}
               </nav>
@@ -1660,16 +1673,11 @@ export default function HomePage({
             Wydarzenie
           </button>
         ) : null}
-        <Link href="/account" onClick={() => {
-          rememberMobileScroll();
-          try {
-            window.sessionStorage.setItem(WORKSPACE_RETURN_STORAGE_KEY, JSON.stringify({ url: currentSearchUrl(), scroll: listScrollPositionRef.current }));
-          } catch { /* Session storage is optional. */ }
-          const state = window.history.state;
-          if (state?.eventMapWorkspace) {
-            window.history.replaceState({ ...state, eventMapWorkspace: { ...state.eventMapWorkspace, scroll: { ...listScrollPositionRef.current } } }, "");
-          }
-        }}>
+        <Link href="/account#saved-events" onClick={rememberWorkspaceReturn}>
+          <Heart size={20} strokeWidth={2.2} aria-hidden="true" />
+          Zapisane
+        </Link>
+        <Link href="/account" onClick={rememberWorkspaceReturn}>
           <UserRound size={20} strokeWidth={2.2} aria-hidden="true" />
           Profil
         </Link>
