@@ -1,5 +1,12 @@
 # Deployment
 
+## Wydanie 2026-12-03 (noc, mapa) — mapa według „Mapa — zasady”
+
+- `mapaimprez.pl` wskazuje `dpl_G9GqduYBwk75pxXH5WvytpSi3ikr`, zbudowane na Vercel z czystego eksportu commita `e123e18` (gałąź `claude/mapa-klastry-dac58e`, oparta na `claude/desktop-wide-layout` / PR #16), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_BeD3ey8XGbPyezwUEC3VD29KL5eB` (`vercel promote dpl_BeD3ey8XGbPyezwUEC3VD29KL5eB`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.
+- Zakres: mapa według specyfikacji „Mapa — zasady”: klastry do zoomu 14 (promień 56/48 px, pomarańczowe, „tys.”), lista z klastra, okrągłe pineski w palecie kategorii, pomarańczowa wybrana pineska, kamera bez ruchu przy zmianie filtrów, stare pineski podczas ładowania, lista obszaru z opóźnieniem 300 ms, Esc i klik w mapę zamykają podgląd, etykiety Przybliż / Oddal / Moja lokalizacja, grafitowa kartografia. Szczegóły i lista rzeczy niezrobionych: [current-features.md](current-features.md). Bez migracji SQL, zmian w Supabase i nowych zmiennych Vercel.
+- Przed przełączeniem: typecheck, eslint bez błędów, 904 testy (testy crawlee Event Engine przechodzą uruchomione osobno), build Vercel (lokalnego `next build` nie uruchamiano). Przez `vercel curl` sprawdzono `/`, `/koncerty`, `/koncerty/warszawa`, `/jarmarki-bozonarodzeniowe`, `/api/events/markers`, stronę wydarzenia, manifest, `sitemap.xml`, `/admin` → 307 i 404 dla `/bot`. Po przełączeniu na domenie: `/`, `/koncerty`, `/api/events/markers`, `/sitemap.xml` → 200, `/bot` → 404, `www` → 307. Wyglądu mapy na produkcji nie sprawdzano w przeglądarce.
+- Event Engine nie był zmieniany ani restartowany.
+
 ## Wydanie 2026-12-03 (noc, poprawki) — strona wydarzenia według makiety i poprawki szerokiego układu
 
 - `mapaimprez.pl` wskazuje `dpl_BeD3ey8XGbPyezwUEC3VD29KL5eB`, zbudowane na Vercel z czystego eksportu commita `9743250` (gałąź `claude/desktop-wide-layout`, PR #16), przez `vercel deploy --prod --skip-domain` i `vercel promote`. Wydanie do ewentualnego wycofania: `dpl_FX6yLDLq9oQ2rCxWD2yxX5W13Xoj` (nocna produkcja z 03.12.2026; `vercel promote dpl_FX6yLDLq9oQ2rCxWD2yxX5W13Xoj`). `www.mapaimprez.pl` przekierowuje kodem 307 jak dotąd.
