@@ -1,3 +1,4 @@
+import { listPublicCategories } from "@/lib/category-popularity";
 import { listingMetadata } from "@/lib/listing-metadata";
 import { cityListingSeo } from "@/lib/listing-seo";
 import { redirectLowercasePath } from "@/lib/canonical-path";
@@ -7,7 +8,6 @@ import { notFound, redirect } from "next/navigation";
 import HomePage from "@/components/HomePage";
 import {
   getCategoryBySlugFromDb,
-  listCategories,
   listPublicCategoryCityRoutes,
   resolveCityLocation,
   getActiveCityLocations,
@@ -83,7 +83,7 @@ export default async function CategoryPage({
         maxPrice: initialFilters.maxPrice,
         sortBy: initialFilters.sortBy
       }),
-      listCategories(),
+      listPublicCategories(),
       getActiveCityLocations(),
       listPublicCategoryCityRoutes({ dateFrom: new Date().toISOString(), limit: 10000 }),
     ]);
@@ -148,7 +148,7 @@ export default async function CategoryPage({
         maxPrice: initialFilters.maxPrice,
         sortBy: initialFilters.sortBy
       }),
-      listCategories(),
+      listPublicCategories(),
       getActiveCityLocations(),
       listPublicCategoryCityRoutes({ dateFrom: new Date().toISOString(), limit: 10000 }),
     ]);

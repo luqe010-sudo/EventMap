@@ -1,8 +1,9 @@
+import { listPublicCategories } from "@/lib/category-popularity";
 import { serializeJsonLd } from "@/lib/json-ld";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import HomePage from "@/components/HomePage";
-import { listCategories, getActiveCityLocations, searchPublicEvents, type KnownLocation } from "@/lib/events";
+import { getActiveCityLocations, searchPublicEvents, type KnownLocation } from "@/lib/events";
 import { parsePublicFilterParams } from "@/lib/filters";
 import { appendPublicFilters } from "@/lib/slugs";
 import { publicSearchOptionsFromParams } from "@/lib/public-search-params";
@@ -67,7 +68,7 @@ export default async function LocationPage({ searchParams }: Props) {
       maxPrice: initialFilters.maxPrice,
       sortBy: initialFilters.sortBy
     }),
-    listCategories(),
+    listPublicCategories(),
     getActiveCityLocations(),
   ]);
 

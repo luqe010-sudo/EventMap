@@ -1,3 +1,4 @@
+import { listPublicCategories } from "@/lib/category-popularity";
 import { listingMetadata } from "@/lib/listing-metadata";
 import { buildEventSeoDescription, buildEventSeoTitle } from "@/lib/event-metadata";
 import { redirectLowercasePath } from "@/lib/canonical-path";
@@ -8,7 +9,6 @@ import HomePage from "@/components/HomePage";
 import EventDetailView from "@/components/EventDetailView";
 import {
   getCategoryBySlugFromDb,
-  listCategories,
   listPublicCategoryCityRoutes,
   resolveCityLocation,
   getEventBySlug,
@@ -160,7 +160,7 @@ export default async function EventOrTimePage({
         maxPrice: initialFilters.maxPrice,
         sortBy: initialFilters.sortBy
       }),
-      listCategories(),
+      listPublicCategories(),
       getActiveCityLocations(),
       listPublicCategoryCityRoutes({ dateFrom: new Date().toISOString(), limit: 10000 }),
     ]);
