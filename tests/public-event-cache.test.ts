@@ -30,7 +30,7 @@ vi.mock("@/lib/events", () => ({
   PUBLIC_EVENT_MARKER_LIMIT: 10000,
   searchPublicEvents: mocks.search,
   searchPublicEventMarkers: mocks.markers,
-  searchPublicEventCategoryCounts: mocks.counts,
+  searchPublicCategoryButtonCounts: mocks.counts,
   listPublicEventsByIds: mocks.byIds,
   listOtherPublicOccurrences: mocks.otherDates,
   getEventBySlug: mocks.bySlug,

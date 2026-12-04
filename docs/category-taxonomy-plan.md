@@ -193,10 +193,10 @@ Listę do przeglądu admin rozstrzyga w panelu wydarzeń. Przy okazji skrypt mo�
 - Tag przechodzi przez istniejące kontrolki kategorii jako slug `tag/<slug>` (opcja kategorii „Dla dzieci” ma slug `tag/dla-dzieci`). Dzięki temu `/${slug}` i `/${slug}/<miasto>` same prowadzą na strony tagów, a `categorySlug=tag/<slug>` w API filtruje po tagu. API przyjmuje też `tag=<slug>`.
 - Przekierowania 308 `rodzinne`/`charytatywne` → `/tag/…` działają od razu, gdy w bazie jest docelowa taksonomia, a nie dopiero po etapie 4 (`redirectRetiredCategoryPath` w `lib/canonical-path.ts`). Po etapie 2 te kategorie są puste, więc ich listy pokazywały 0 wydarzeń.
 - `/kultura` filtruje po kategoriach podrzędnych z `PARENT_CATEGORIES`, nie po `categories.parent_id` (ten ustawi dopiero etap 4). Wynik jest ten sam.
-- Ukrywanie pustych przycisków działa na razie w skali całej Polski (liczniki z cache 1 h), nie wybranego miasta i terminu.
+- Ukrywanie pustych przycisków działa w dwóch warstwach. `publicCategoryOptions` usuwa kategorie bez nadchodzących wydarzeń w całej Polsce (liczniki z cache 1 h) i ustala kolejność. Na tej liście strona ukrywa przyciski bez wydarzeń przy bieżących filtrach (punkt 8, zrobiony 2026-12-04, gałąź `claude/empty-categories-e3a7a8`): miejscowość lub punkt z promieniem, termin, cena, fraza. Liczniki: `searchPublicCategoryButtonCounts` w `lib/events.ts` (te same reguły co lista, bez filtra kategorii, terminy jednego wydarzenia w jednym miejscu liczone raz; klucze to slugi przycisków, także `kultura` i `tag/…`), endpoint `GET /api/events/category-counts`, widoczność `lib/category-buttons.ts`. Wybrana kategoria zawsze zostaje. Strony z `HomePage` podają liczniki do pierwszego renderowania (`initialCategoryButtonCounts`).
 - `#Bezpłatne` nie jest pokazywany jako hasztag, bo karta ma cenę, a strona wydarzenia etykietę „Bezpłatne”.
 - Tagi wydarzeń czyta osobne zapytanie do `event_tags`, a nie złączenie w `EVENT_SELECT`. Projekt bez uprawnień do `event_tags` pokazuje wtedy wydarzenia bez hasztagów zamiast błędu (tak jak już działało rankingowe wyszukiwanie).
-- **Nie zrobione:** punkt 7 (panele organizatora i admina, lista tagów w panelu admina). Wymaga polityk RLS zapisu dla `event_tags` — osobna propozycja SQL. Punkt 8 w wersji „miasto i termin” — wymaga liczników z bieżących filtrów.
+- **Nie zrobione:** punkt 7 (panele organizatora i admina, lista tagów w panelu admina). Wymaga polityk RLS zapisu dla `event_tags` — osobna propozycja SQL.
 
 Opis z planu:
 

@@ -1,17 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { searchPublicEventCategoryCounts } from "@/lib/events";
 import { PublicSearchInputError, publicSearchOptionsFromParams } from "@/lib/public-search-params";
 import { PUBLIC_EVENT_NO_STORE_HEADERS } from "@/lib/public-event-cache";
+import { readPublicCategoryButtonCounts } from "@/lib/public-category-counts";
 
 export const dynamic = "force-dynamic";
 
+/** Events per category button for the current filters, without the category itself (see lib/category-buttons.ts). */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
 
   try {
-    const categoryCounts = await searchPublicEventCategoryCounts(publicSearchOptionsFromParams(params));
+    const counts = await readPublicCategoryButtonCounts(publicSearchOptionsFromParams(params));
 
-    return NextResponse.json({ categoryCounts }, { headers: PUBLIC_EVENT_NO_STORE_HEADERS });
+    return NextResponse.json({ counts }, { headers: PUBLIC_EVENT_NO_STORE_HEADERS });
   } catch (error) {
     if (error instanceof PublicSearchInputError) {
       return NextResponse.json({ error: error.message }, { status: 400, headers: PUBLIC_EVENT_NO_STORE_HEADERS });

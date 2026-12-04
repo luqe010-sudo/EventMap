@@ -1,5 +1,6 @@
 import HomePage from "@/components/HomePage";
 import { listPublicCategories } from "@/lib/category-popularity";
+import { initialCategoryButtonCounts } from "@/lib/public-category-counts";
 import {
   countUpcomingPublicEventsWithTag,
   getActiveCityLocations,
@@ -40,20 +41,22 @@ type TagListingProps = {
 
 export default async function TagListingPage({ tag, filters, location, pointRadiusKm }: TagListingProps) {
   const isPoint = Boolean(location && !location.slug);
-  const [eventSearch, categoryRows, activeCityLocations] = await Promise.all([
-    searchPublicEvents({
-      tagSlug: tag.slug,
-      ...(location?.slug ? { citySlug: location.slug, radiusKm: filters.radiusKm } : {}),
-      ...(isPoint && location ? { location, radiusKm: pointRadiusKm ?? 30 } : {}),
-      dateFilter: filters.dateFilter ?? "all",
-      customDate: filters.customDate,
-      query: filters.query,
-      priceMode: filters.priceMode ?? "all",
-      maxPrice: filters.maxPrice,
-      sortBy: filters.sortBy
-    }),
+  const searchOptions = {
+    tagSlug: tag.slug,
+    ...(location?.slug ? { citySlug: location.slug, radiusKm: filters.radiusKm } : {}),
+    ...(isPoint && location ? { location, radiusKm: pointRadiusKm ?? 30 } : {}),
+    dateFilter: filters.dateFilter ?? "all",
+    customDate: filters.customDate,
+    query: filters.query,
+    priceMode: filters.priceMode ?? "all",
+    maxPrice: filters.maxPrice,
+    sortBy: filters.sortBy
+  };
+  const [eventSearch, categoryRows, activeCityLocations, initialCategoryCounts] = await Promise.all([
+    searchPublicEvents(searchOptions),
     listPublicCategories(),
-    getActiveCityLocations()
+    getActiveCityLocations(),
+    initialCategoryButtonCounts(searchOptions)
   ]);
   const { options, name } = withTagOption(categoryRows, tag);
   const hashtag = formatHashtag(tag.name);
@@ -82,6 +85,7 @@ export default async function TagListingPage({ tag, filters, location, pointRadi
         initialCategory={name}
         initialLocation={location}
         categoryOptions={options}
+        initialCategoryCounts={initialCategoryCounts}
         initialFilters={isPoint ? { ...filters, radiusKm: pointRadiusKm ?? 30 } : filters}
         activeCityLocations={activeCityLocations}
         availableCategoryCityRoutes={[]}

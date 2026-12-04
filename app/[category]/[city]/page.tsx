@@ -1,4 +1,5 @@
 import { listPublicCategories } from "@/lib/category-popularity";
+import { initialCategoryButtonCounts } from "@/lib/public-category-counts";
 import { listingMetadata } from "@/lib/listing-metadata";
 import { cityTimeListingSeo } from "@/lib/listing-seo";
 import { redirectLegacyCategoryPath, redirectLowercasePath, redirectRetiredCategoryPath } from "@/lib/canonical-path";
@@ -174,20 +175,22 @@ export default async function CategoryCityPage({
       longitude: point.longitude,
     };
 
-    const [eventSearch, categoryRows, activeCityLocations] = await Promise.all([
-      searchPublicEvents({
-        categoryId: category.id,
-        location: geoLocation,
-        radiusKm: radius,
-        dateFilter: initialFilters.dateFilter ?? "all",
-        customDate: initialFilters.customDate,
-        query: initialFilters.query,
-        priceMode: initialFilters.priceMode ?? "all",
-        maxPrice: initialFilters.maxPrice,
-        sortBy: initialFilters.sortBy
-      }),
+    const searchOptions = {
+      categoryId: category.id,
+      location: geoLocation,
+      radiusKm: radius,
+      dateFilter: initialFilters.dateFilter ?? "all",
+      customDate: initialFilters.customDate,
+      query: initialFilters.query,
+      priceMode: initialFilters.priceMode ?? "all",
+      maxPrice: initialFilters.maxPrice,
+      sortBy: initialFilters.sortBy
+    };
+    const [eventSearch, categoryRows, activeCityLocations, initialCategoryCounts] = await Promise.all([
+      searchPublicEvents(searchOptions),
       listPublicCategories(),
       getActiveCityLocations(),
+      initialCategoryButtonCounts(searchOptions)
     ]);
 
     return (
@@ -197,6 +200,7 @@ export default async function CategoryCityPage({
         initialCategory={category.name}
         initialLocation={geoLocation}
         categoryOptions={categoryRows}
+        initialCategoryCounts={initialCategoryCounts}
         initialFilters={initialFilters}
         activeCityLocations={activeCityLocations}
         availableCategoryCityRoutes={[]}
@@ -244,21 +248,23 @@ export default async function CategoryCityPage({
       redirect(appendPublicFilters(`/${pluralCategorySlug}/${normalizedCitySlug}`, initialFilters));
     }
 
-    const [eventSearch, categoryRows, activeCityLocations, availableCategoryCityRoutes] = await Promise.all([
-      searchPublicEvents({
-        categoryId: category.id,
-        citySlug: normalizedCitySlug,
-        radiusKm: initialFilters.radiusKm,
-        dateFilter: initialFilters.dateFilter ?? "all",
-        customDate: initialFilters.customDate,
-        query: initialFilters.query,
-        priceMode: initialFilters.priceMode ?? "all",
-        maxPrice: initialFilters.maxPrice,
-        sortBy: initialFilters.sortBy
-      }),
+    const searchOptions = {
+      categoryId: category.id,
+      citySlug: normalizedCitySlug,
+      radiusKm: initialFilters.radiusKm,
+      dateFilter: initialFilters.dateFilter ?? "all",
+      customDate: initialFilters.customDate,
+      query: initialFilters.query,
+      priceMode: initialFilters.priceMode ?? "all",
+      maxPrice: initialFilters.maxPrice,
+      sortBy: initialFilters.sortBy
+    };
+    const [eventSearch, categoryRows, activeCityLocations, availableCategoryCityRoutes, initialCategoryCounts] = await Promise.all([
+      searchPublicEvents(searchOptions),
       listPublicCategories(),
       getActiveCityLocations(),
       listPublicCategoryCityRoutes({ dateFrom: new Date().toISOString(), limit: 10000 }),
+      initialCategoryButtonCounts(searchOptions)
     ]);
 
     return (
@@ -281,6 +287,7 @@ export default async function CategoryCityPage({
           initialCategory={category.name}
           initialLocation={cityLocation}
           categoryOptions={categoryRows}
+          initialCategoryCounts={initialCategoryCounts}
           initialFilters={initialFilters}
           activeCityLocations={activeCityLocations}
           availableCategoryCityRoutes={availableCategoryCityRoutes}
@@ -317,20 +324,22 @@ export default async function CategoryCityPage({
       redirect(appendPublicFilters(`/${normalizedCitySlug}/${citySlug}`, initialFilters));
     }
 
-    const [eventSearch, categoryRows, activeCityLocations, availableCategoryCityRoutes] = await Promise.all([
-      searchPublicEvents({
-        citySlug: normalizedCitySlug,
-        radiusKm: initialFilters.radiusKm,
-        dateFilter: initialFilters.dateFilter ?? dateFilterMap[citySlug],
-        customDate: initialFilters.customDate,
-        query: initialFilters.query,
-        priceMode: initialFilters.priceMode ?? "all",
-        maxPrice: initialFilters.maxPrice,
-        sortBy: initialFilters.sortBy
-      }),
+    const searchOptions = {
+      citySlug: normalizedCitySlug,
+      radiusKm: initialFilters.radiusKm,
+      dateFilter: initialFilters.dateFilter ?? dateFilterMap[citySlug],
+      customDate: initialFilters.customDate,
+      query: initialFilters.query,
+      priceMode: initialFilters.priceMode ?? "all",
+      maxPrice: initialFilters.maxPrice,
+      sortBy: initialFilters.sortBy
+    };
+    const [eventSearch, categoryRows, activeCityLocations, availableCategoryCityRoutes, initialCategoryCounts] = await Promise.all([
+      searchPublicEvents(searchOptions),
       listPublicCategories(),
       getActiveCityLocations(),
       listPublicCategoryCityRoutes({ dateFrom: new Date().toISOString(), limit: 10000 }),
+      initialCategoryButtonCounts(searchOptions)
     ]);
 
     return (
@@ -353,6 +362,7 @@ export default async function CategoryCityPage({
           initialLocation={cityLocation}
           initialDateFilter={dateFilterMap[citySlug]}
           categoryOptions={categoryRows}
+          initialCategoryCounts={initialCategoryCounts}
           initialFilters={initialFilters}
           activeCityLocations={activeCityLocations}
           availableCategoryCityRoutes={availableCategoryCityRoutes}
