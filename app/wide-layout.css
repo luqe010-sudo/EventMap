@@ -1,7 +1,7 @@
 /* ==========================================================================
    Wide desktop layout (≥1024 px) for public pages with the side menu (.wideRail):
    full-width top bar, then a 3-column grid — menu | content | map & extras.
-   Below 1024 px none of this applies and the existing layouts stay as they are.
+   Below 1024 px none of this applies: the phone layout (max-width: 1023px) takes over.
    Columns: 300 | 1fr | 400 (gap 32) · <1600: 260 | 1fr | 360 (gap 24) · <1280: 76 (icons) | 1fr | 340.
    Selectors start with html:root body .siteWrapper:has(.wideRail) and :not(#ui-wide)
    to outrank the older desktop rules in app-ui.css, site-chrome.css and discovery.css.
@@ -435,6 +435,8 @@
   html:root body .siteWrapper .wideDay strong { font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
   html:root body .siteWrapper .wideDay[aria-pressed="true"] { background: var(--ui-brand); color: var(--ui-on-brand, #1a0a02); }
   html:root body .siteWrapper .wideDay[aria-pressed="true"] span { color: inherit; }
+  /* A run of days: the inner days are a softer orange so the two ends read as its edges. */
+  html:root body .siteWrapper .wideDay.isRangeMiddle { background: color-mix(in srgb, var(--ui-brand) 55%, var(--ui-s1)); }
   html:root body .siteWrapper .wideDayMore { flex: 0 0 74px; gap: 4px; color: var(--ui-ink-2); }
   html:root body .siteWrapper .wideFreeToggle {
     display: inline-flex;
@@ -460,6 +462,16 @@
   /* Without the keyword field the place and date share the row. */
   html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .discoverySearchControls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: "location date submit"; }
   html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .discoverySearchSubmit { min-width: 140px; }
+  /* "Własny zakres": the Od/Do fields take a full second row inside the same surface, under the date field. */
+  html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) .discoverySearchDateRangeInline {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 220px));
+    justify-content: start;
+    gap: 16px;
+    margin: 6px 0 0;
+    padding: 10px 10px 4px;
+    border-top: 1px solid rgb(255 255 255 / .08);
+  }
   /* The category chips follow the fields closely, the shelves keep their own spacing. */
   html:root body .siteWrapper:has(.wideRail) .homePage:not(.seasonalPage):not(#ui-wide) > .discoverySearch { margin-bottom: 8px; }
   /* The wizard card moves to the right column. */
@@ -606,7 +618,7 @@
    Event page (reference mockup): wide photo, chips, title, lead and facts in the middle,
    then "O wydarzeniu", the map with its actions over it and similar events.
    Right column: "Kiedy / Cena" card with the actions, the source, "W pobliżu".
-   Below 1024 px the wide-only parts are hidden and the existing layout stays.
+   Below 1024 px the wide-only parts are hidden and the phone layout applies.
    ========================================================================== */
 :is(.edHeroChips, .edWhenCard, .edNearby, .edImageShare, .edCrumbHomeLabel, .edInfoShort) { display: none !important; }
 .edAside { display: grid; gap: var(--ed-gap, 16px); min-width: 0; }

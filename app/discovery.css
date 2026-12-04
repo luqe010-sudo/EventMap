@@ -193,7 +193,7 @@ html:root .homePage .searchSlider:focus-visible { outline: 3px solid var(--brand
   html:root .homePage .searchTopRow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   html:root :is(.homePage .mainLayout, .loadingHomePage .loadingMainLayout) { grid-template-columns: minmax(0, 1.55fr) minmax(270px, 1fr); gap: 18px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .siteWrapper:has(.homePage) .navbarInner { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 8px; }
   .siteWrapper:has(.homePage) .navbarInner .navLeft { grid-column: 2; grid-row: 1; justify-self: center; }
   .siteWrapper:has(.homePage) .navbarInner .navHamburger { grid-column: 1; grid-row: 1; justify-self: start; }
@@ -452,7 +452,7 @@ html:root .homePage .heroSection { min-height: 0; margin: 0; padding: 20px 0 15p
 html:root .homePage .heroSubtitle { max-width: 560px; font-size: .9375rem; line-height: 22px; }
 html:root .homePage .heroSubtitle { color: #d7dde6; }
 
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   html:root .siteWrapper:has(.homePage) > :is(.navbar, .mainContent) {
     width: min(1340px, calc(100% - 32px));
     margin-inline: auto;
@@ -484,7 +484,7 @@ html:root .homePage .heroSubtitle { color: #d7dde6; }
   .siteWrapper:has(.homePage) .navOrganizerCta:hover { box-shadow: 0 0 15px color-mix(in srgb, var(--brand) 40%, transparent); }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .homePage { width: calc(100% - 28px); }
   html:root .siteWrapper:has(.homePage) .navbarInner { min-height: 62px; padding-inline: 12px; }
   .siteWrapper:has(.homePage) .brandLogoText { font-size: clamp(1rem, 5.5vw, 1.42rem); }
@@ -568,7 +568,7 @@ html:root .homePage .heroSubtitle { color: #d7dde6; }
 .loadingShelfHeading { max-width: 230px; height: 21px; margin-bottom: 16px; }
 .loadingFeaturedGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .loadingFeaturedCard { height: 252px; border-radius: var(--discovery-radius); }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   .loadingHomePage { padding-top: 0; }
   .loadingQuickFilters span { height: 60px; }
   .loadingFeaturedGrid { grid-template-columns: minmax(0, 1fr); }
@@ -627,7 +627,7 @@ html:root .siteWrapper:has(.homePage) .sidebarSection {
   html:root .homePage .heroSection { padding-left: clamp(20px, 2.1vw, 32px); }
   html:root .homePage .discoverySearch { margin-inline: clamp(20px, 2.1vw, 32px); }
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   .siteWrapper:has(.homePage) .navHamburger span { width: 22px; }
   .siteWrapper:has(.homePage) .navSavedShortcut {
     border: 1px solid transparent;
@@ -680,7 +680,7 @@ html:root .siteWrapper:has(.homePage) .sidebarSection {
 /* Reference phone layout (390 px): the header floats over the hero photo and
    scrolls away with it (a solid bar there would cover the top of the photo),
    11 px gutters, 27/31 px title, 12.5 px subtitle. */
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .homePage { width: calc(100% - 22px); }
   html:root .siteWrapper:has(.homePage.mobileDiscoverMode) > .navbar:not(.navbarFixed) {
     position: relative;

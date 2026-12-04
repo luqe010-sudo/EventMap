@@ -66,7 +66,7 @@ html:root .siteWrapper:has(.homePage) > .navbar {
   -webkit-backdrop-filter: blur(18px);
   box-shadow: none;
 }
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   html:root .siteWrapper > .navbar { height: 72px; }
   html:root .siteWrapper > .navbar .navbarInner { height: 72px; }
   html:root .siteWrapper .navLinks { gap: 4px; }
@@ -112,7 +112,7 @@ html:root .siteWrapper :is(.navDropdownDivider, .navMobileDivider) { background:
 /* --------------------------------------------------------------------------
    Phone tab bar: floating, frosted, rounded; the active tab is a soft pill.
    -------------------------------------------------------------------------- */
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .siteWrapper .mobileViewSwitcher {
     left: 12px;
     right: 12px;
@@ -215,7 +215,7 @@ html:root .siteWrapper .discoverySearchCategories .discoverySearchCategoryOption
 html:root .siteWrapper .discoverySearchRailArrow { border: 0; background: var(--ui-s2); box-shadow: none; }
 
 /* Desktop: the three fields and the button sit on one surface, like segments. */
-@media (min-width: 901px) {
+@media (min-width: 1024px) {
   html:root .siteWrapper .discoverySearchControls {
     gap: 0;
     padding: 6px;
@@ -398,7 +398,7 @@ html:root .siteWrapper .cookieBanner { border: 0; background: var(--ui-s2); box-
 /* --------------------------------------------------------------------------
    Tab bar items share the width evenly, whatever their number (3–5).
    -------------------------------------------------------------------------- */
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .siteWrapper .mobileViewSwitcher { display: flex; }
   html:root .siteWrapper .mobileViewSwitcher > :is(button, a) { flex: 1 1 0; min-width: 0; padding: 0 2px; }
 
@@ -422,7 +422,7 @@ html:root .siteWrapper .cookieBanner { border: 0; background: var(--ui-s2); box-
 /* --------------------------------------------------------------------------
    Phone home: search first, then place + date, then round category icons.
    -------------------------------------------------------------------------- */
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .siteWrapper .homePage .discoverySearch { gap: 12px; }
   html:root .siteWrapper .homePage .discoverySearchCategoryBar { order: 0; margin-top: 6px; }
   html:root .siteWrapper .homePage .discoverySearchControls { gap: 10px; }
@@ -466,6 +466,54 @@ html:root .siteWrapper .cookieBanner { border: 0; background: var(--ui-s2); box-
     color: var(--ui-on-brand);
     box-shadow: 0 0 20px rgb(250 89 7 / .5);
   }
+}
+
+/* Wide desktop home: the same round category icons as the phone, a little roomier, with hover. */
+@media (min-width: 1024px) {
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions { gap: 6px; padding: 4px 2px 6px; }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button,
+  html:root .siteWrapper .homePage .discoverySearchMore {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 8px;
+    min-width: 80px;
+    min-height: 88px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 18px;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--ui-ink-2);
+    font-size: .8125rem;
+    font-weight: 600;
+  }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button svg,
+  html:root .siteWrapper .homePage .discoverySearchMore svg {
+    box-sizing: content-box;
+    width: 24px;
+    height: 24px;
+    padding: 16px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--search-category-color, var(--ui-brand)) 16%, transparent);
+    color: var(--search-category-color, var(--ui-brand-text));
+    stroke-width: 1.85;
+    transition: box-shadow var(--transition), background-color var(--transition);
+  }
+  html:root .siteWrapper .homePage .discoverySearchMore svg { background: var(--ui-s2); color: var(--ui-ink); }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button:not([aria-pressed="true"]):hover,
+  html:root .siteWrapper .homePage .discoverySearchMore:hover { color: var(--ui-ink); }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button:not([aria-pressed="true"]):hover svg {
+    background: color-mix(in srgb, var(--search-category-color, var(--ui-brand)) 28%, transparent);
+  }
+  html:root .siteWrapper .homePage .discoverySearchMore:is(:hover, [aria-expanded="true"]) svg { background: var(--ui-s3); }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button[aria-pressed="true"] { color: var(--ui-ink); font-weight: 700; }
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button[aria-pressed="true"] svg {
+    background: var(--ui-brand);
+    color: var(--ui-on-brand);
+    box-shadow: 0 0 20px rgb(250 89 7 / .5);
+  }
+  /* Arrows sit on the icon row, not on the labels. */
+  html:root .siteWrapper .homePage .discoverySearchRailArrow { top: 32px; }
 }
 
 /* "Co dziś robimy?": a card with an icon tile instead of a bare link. */
@@ -586,7 +634,7 @@ html:root .siteWrapper :is(.edSourceIcon, .edMoreLinkIcon, .edOrgAvatar) {
   box-shadow: none;
 }
 html:root .siteWrapper .edPastEventOverlay { border: 0; }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   /* Phone: the sections flow on the page, separated by space, like the reference. */
   html:root .siteWrapper :is(.edDescSection, .edMapSection, .edOrgSection, .edSourcesSection, .edMoreLinksSection) { background: transparent; padding-inline: 2px; }
   html:root .siteWrapper .edInfoBar { background: transparent; padding-inline: 2px; }
@@ -719,7 +767,7 @@ html:root .siteWrapper .recommendationSkip {
   cursor: pointer;
 }
 html:root .siteWrapper .recommendationSurprise { border: 0; border-radius: 22px; }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .siteWrapper .recommendationForm { padding: 20px 16px; border-radius: 24px; }
   html:root .siteWrapper .recommendationChoices { grid-template-columns: minmax(0, 1fr); }
   html:root .siteWrapper .recommendationSubmit > button.primaryButton { flex: 1 1 auto; width: auto; }
@@ -754,7 +802,7 @@ html:root .siteWrapper .seasonalTips details { border-bottom-color: rgb(255 255 
 html:root .siteWrapper .seasonalTips details:last-of-type { border-bottom: 0; }
 html:root .siteWrapper .seasonalEmpty { border: 0; border-radius: 22px; background: var(--ui-s1); }
 html:root .siteWrapper .seasonalCityHeader a { color: var(--ui-brand-text); }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   /* Phone: the city list scrolls sideways instead of filling several screens. */
   html:root .siteWrapper .seasonalCities {
     flex-wrap: nowrap;
@@ -767,13 +815,6 @@ html:root .siteWrapper .seasonalCityHeader a { color: var(--ui-brand-text); }
   html:root .siteWrapper .seasonalCities::-webkit-scrollbar { display: none; }
   html:root .siteWrapper .seasonalCityChip { flex: none; }
 }
-
-/* Venue deck: stacked cards need an opaque face so the ones behind stay hidden. */
-html:root .siteWrapper .eventVenueDeck .eventCardH,
-html:root .siteWrapper .eventVenueDeck .eventCardH:hover { background: var(--ui-s1); }
-html:root .siteWrapper .eventVenueDeck .eventVenueDeckRear .eventCardH { background: var(--ui-s2); }
-html:root .siteWrapper .eventVenueDeckStep { border: 0; background: var(--ui-s1); }
-html:root .siteWrapper .eventVenueDeckStep:hover { background: var(--ui-s2); color: var(--ui-ink); }
 
 /* --------------------------------------------------------------------------
    Maps keep their current look: restore the previous tokens inside them.
@@ -801,7 +842,7 @@ html:root .siteWrapper :is(.mobileMapView .mapWsCanvas, .sidebarMapWrap, .edMapC
    around the page and no frame around the header; content keeps its width.
    The :not(#ui-flat) part outranks the earlier page-specific frame rules.
    ========================================================================== */
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   html:root body,
   html:root body .siteWrapper:not(#ui-flat) {
     background: var(--ui-bg);
@@ -1026,13 +1067,54 @@ html:root .siteWrapper .mapWsItemText strong {
 html:root .siteWrapper .mapWsItemPlace { overflow: hidden; color: var(--ui-ink-2); font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; }
 html:root .siteWrapper .mapWsAreaEmpty { margin: 0 20px 10px; color: var(--ui-ink-2); font-size: 14px; line-height: 1.5; }
 html:root .siteWrapper .mapWsMore { display: flex; margin: 12px auto 4px; height: 42px; padding: 0 18px; }
+/* The chosen event (its pin is highlighted) is a link to its page, with an arrow at the end. */
+html:root .siteWrapper a.mapWsItem { text-decoration: none; }
+html:root .siteWrapper a.mapWsItem:focus-visible { outline: 2px solid var(--ui-brand); outline-offset: 2px; }
+html:root .siteWrapper .mapWsItemText { flex: 1; }
+html:root .siteWrapper .mapWsItemGo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--ui-brand);
+  color: var(--ui-on-brand);
+  box-shadow: 0 6px 16px rgb(250 89 7 / .35);
+}
+/* The logo mark beside the map search exists only on phones, where the header bar is hidden. */
+html:root .siteWrapper .mapWsTopRow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+html:root .siteWrapper .mapWsTopRow .mapWsSearch { flex: 1; }
+html:root .siteWrapper .mapWsLogo { display: none; }
 
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
+  /* Map page: the map reaches the top of the screen under an invisible header bar that keeps
+     only the logo mark; the search takes the place of the "MapaImprez.pl" wordmark. */
+  html:root .siteWrapper:has(.homePage.mobileMapMode) > .navbar { visibility: hidden; pointer-events: none; }
+  html:root .siteWrapper .homePage .mobileMapView { inset: 0; }
+  html:root .siteWrapper .mapWorkspace .mapWsLogo {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 36px;
+    height: 52px;
+    margin-left: 2px;
+    border-radius: 14px;
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsLogo img {
+    width: 29px;
+    height: 36px;
+    filter: drop-shadow(0 3px 8px rgb(0 0 0 / .55));
+  }
+  html:root .siteWrapper .mapWorkspace .mapWsLogo:focus-visible { outline: 2px solid var(--ui-brand); outline-offset: 2px; }
+}
+
+@media (max-width: 1023px) {
   html:root .siteWrapper .mapWorkspace .mapWsCanvas { position: absolute; inset: 0; }
   html:root .siteWrapper .mapWorkspace .mapWsTop {
     position: absolute;
     z-index: 5;
-    top: 12px;
+    top: calc(12px + env(safe-area-inset-top));
     right: 12px;
     left: 12px;
   }
@@ -1076,7 +1158,6 @@ html:root .siteWrapper .mapWsMore { display: flex; margin: 12px auto 4px; height
     background: var(--ui-s1);
     box-shadow: 0 -12px 32px rgb(0 0 0 / .4);
   }
-  html:root .siteWrapper .mapWorkspace:has(.mobileMapPreview) .mapWsSheet { display: none; }
   /* The handle and header drag the sheet; the page must not scroll or select text meanwhile. */
   html:root .siteWrapper .mapWorkspace .mapWsSheetGrip { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
   html:root .siteWrapper .mapWorkspace .mapWsSheetDragging .mapWsSheetGrip { cursor: grabbing; }
@@ -1114,7 +1195,7 @@ html:root .siteWrapper .mapWsMore { display: flex; margin: 12px auto 4px; height
   html:root .siteWrapper .mapWorkspace .mapWsSheetExpanded .mapWsItemSelected { background: var(--ui-s2); }
 }
 
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   html:root .siteWrapper .homePage .mobileMapView.mapWorkspace.mobileMapViewActive {
     position: fixed;
     z-index: 900;
@@ -1332,7 +1413,7 @@ html:root .siteWrapper .mapWsMore { display: flex; margin: 12px auto 4px; height
 }
 
 /* Phones: the map preview opens the event from a link now. */
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .siteWrapper .mapWorkspace .mobileMapPreviewFooter a {
     display: inline-flex;
     align-items: center;
@@ -1443,25 +1524,25 @@ html:root .siteWrapper .edShell .edSourceItem { gap: 12px; min-height: 60px; pad
 html:root .siteWrapper .edShell .edSourceIcon { width: 44px; height: 44px; border-radius: 14px; }
 html:root .siteWrapper .edShell .edMoreLinkCard { gap: 12px; min-height: 56px; padding: 8px 14px 8px 8px; border-radius: 16px; font-size: 14px; }
 html:root .siteWrapper .edShell .edMoreLinkIcon { width: 40px; height: 40px; border-radius: 13px; }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .siteWrapper .edShell .edHero { gap: 16px; }
   html:root .siteWrapper .edShell .edHeroInfo { gap: 12px; }
   html:root .siteWrapper .edShell .edContentGrid { gap: 28px; margin-top: 12px; }
   html:root .siteWrapper .edShell .edInfoBar { gap: 18px; padding-block: 8px; }
   html:root .siteWrapper .edShell .edHeroCta .edShareBtn { flex: 1 1 100%; min-height: 46px; }
 }
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   html:root .siteWrapper .edShell .edInfoBar { gap: 14px; }
   html:root .siteWrapper .edShell .edInfoIcon { width: 42px; height: 42px; border-radius: 14px; }
   html:root .siteWrapper .edShell .edInfoText strong { font-size: 14px; }
   html:root .siteWrapper .edShell .edHeroCta .edTicketBtn { flex: 0 1 auto; min-height: 48px; }
   html:root .siteWrapper .edShell .edHeroCta .edShareBtn { min-height: 48px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .siteWrapper .mapWorkspace .mapWsSort { width: 38px; padding: 0; }
   html:root .siteWrapper .mapWorkspace .mapWsSort span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   html:root .siteWrapper .mapWorkspace .mapSpiderControls { top: 16px; right: auto; left: 16px; }
 }
 

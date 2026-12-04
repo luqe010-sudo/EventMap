@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { PHONE_LAYOUT_QUERY } from "@/lib/breakpoints";
 import { createPortal } from "react-dom";
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Layers, MapPin, Search, Ticket, Trash2, X } from "lucide-react";
 import type { CategoryOption, EventCategory, KnownLocation } from "@/lib/events";
@@ -59,7 +60,6 @@ const DATE_OPTIONS: Array<{ label: string; value: DateFilter }> = [
 ];
 
 const PRICE_PRESETS = [20, 50, 100, 200];
-const SHEET_QUERY = "(max-width: 760px)";
 
 
 export default function SearchPanel({
@@ -105,6 +105,9 @@ export default function SearchPanel({
   const dateFromRef = useRef<HTMLInputElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
   const [railOverflow, setRailOverflow] = useState({ start: false, end: false });
+  // The "Od/Do" fields under the form show only after "Własny zakres" is picked; a range set
+  // elsewhere (the wide day strip, a URL) is summed up in the date field's label instead.
+  const [rangeEditing, setRangeEditing] = useState(false);
   const [dateFrom = "", dateTo = ""] = customDate.split("/");
   const isNearby = !isAllPoland && locationMode === "radius" && hasLocationCenter;
   const canSetRadius = !isAllPoland && hasLocationCenter;
@@ -200,7 +203,7 @@ export default function SearchPanel({
       return;
     }
     triggerRef.current = trigger;
-    setMenu({ scope: "more", presentation: window.matchMedia(SHEET_QUERY).matches ? "sheet" : "popover" });
+    setMenu({ scope: "more", presentation: window.matchMedia(PHONE_LAYOUT_QUERY).matches ? "sheet" : "popover" });
   }
 
   function closeMenu() {
@@ -209,6 +212,10 @@ export default function SearchPanel({
     triggerRef.current?.focus({ preventScroll: true });
     triggerRef.current = null;
   }
+
+  useEffect(() => {
+    if (dateFilter !== "custom") setRangeEditing(false);
+  }, [dateFilter]);
 
   function changeDate(filter: DateFilter) {
     onDateFilterChange(filter);
@@ -289,7 +296,9 @@ export default function SearchPanel({
         label={dateFilter === "all" ? "Wybierz datę" : dateFilter === "custom" && dateRangeLabel ? dateRangeLabel : DATE_OPTIONS.find((option) => option.value === dateFilter)?.label ?? ""}
         onChange={(next) => {
           changeDate(next);
-          if (next === "custom") requestAnimationFrame(() => dateFromRef.current?.focus({ preventScroll: true }));
+          if (next !== "custom") return;
+          setRangeEditing(true);
+          requestAnimationFrame(() => dateFromRef.current?.focus({ preventScroll: true }));
         }}
       />
     );
@@ -431,7 +440,7 @@ export default function SearchPanel({
           {renderDatePicker(`${id}-date`)}
         </div>
 
-        {dateFilter === "custom" ? renderDateRange(true) : null}
+        {dateFilter === "custom" && rangeEditing ? renderDateRange(true) : null}
 
         <button type="submit" className="discoverySearchSubmit"><Search size={20} aria-hidden="true" /> Szukaj</button>
       </form>
@@ -631,6 +640,6 @@ function categoryColor(color: string) {
 function formatDateRangeLabel(from: string, to: string) {
   const dateLabel = (value: string) => value.split("-").slice(1).reverse().join(".");
   if (from && to && from !== to) return `${dateLabel(from)}–${dateLabel(to)}`;
-  if (from) return to ? dateLabel(from) : `Od ${dateLabel(from)}`;
-  return to ? `Do ${dateLabel(to)}` : "";
+  // One end alone means that single day (see resolveDateRange).
+  return dateLabel(from || to);
 }

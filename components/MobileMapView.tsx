@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { PHONE_LAYOUT_QUERY, WIDE_LAYOUT_QUERY } from "@/lib/breakpoints";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowDownUp, ArrowLeft, CalendarDays, ChevronDown, ChevronRight, List, LocateFixed, Map, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
@@ -8,13 +9,10 @@ import type { CategoryOption, EventCategory, EventItem, EventMapMarker, KnownLoc
 import type { DateFilter, PriceFilterMode } from "@/lib/filters";
 import type { MapViewport } from "./MapLibreMap";
 import EventVisual from "./EventVisual";
-import EventCardSaveButton from "./EventCardSaveButton";
-import PromotedBadge from "./PromotedBadge";
 import CategoryIcon from "./CategoryIcon";
 import { eventPath, toPluralCategoryName } from "@/lib/slugs";
 import { formatPolishDate } from "@/lib/date-format";
 import { distanceBetweenCoordinates } from "@/lib/event-search";
-import { formatEventCardDate, formatEventCardLocation, formatEventCardPrice } from "@/lib/event-presentation";
 
 const MapLibreMap = dynamic(() => import("@/components/MapLibreMap"), {
   ssr: false,
@@ -119,15 +117,13 @@ export default function MobileMapView({
   // A cluster that cannot be split further lists its events here instead of the area.
   const [clusterEventIds, setClusterEventIds] = useState<string[] | null>(null);
   const viewRef = useRef<HTMLElement>(null);
-  const previewRef = useRef<HTMLElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const sheetDragRef = useRef<SheetDrag | null>(null);
   const suppressHandleClickRef = useRef(false);
   const peekSheetHeightRef = useRef(0);
   const settleTimerRef = useRef<number | undefined>(undefined);
-  const hasPreview = Boolean(selectedEvent || (selectedEventLoading && selectedEventId));
-  const [sheetInset, setSheetInset] = useState(hasPreview ? 286 : 232);
+  const [sheetInset, setSheetInset] = useState(232);
 
   const areaEvents = useMemo(() => {
     const placed = events.filter((event) => event.latitude != null && event.longitude != null);
@@ -178,21 +174,16 @@ export default function MobileMapView({
     if (selectedEventId) onClearSelection();
   }, [onClearSelection, selectedEventId]);
 
-  // Keep the map framed above the collapsed sheet or the event preview, including safe areas.
+  // Keep the map framed above the collapsed sheet, including safe areas.
   useEffect(() => {
     const view = viewRef.current;
     if (!view || !active) return;
-    const phone = window.matchMedia("(max-width: 760px)");
+    const phone = window.matchMedia(PHONE_LAYOUT_QUERY);
     // A bottom inset taller than the map would make every country fit fail and leave the world view.
     const setClampedInset = (inset: number) => setSheetInset(clamp(Math.round(inset), 0, Math.round(view.clientHeight * .62)));
     const measure = () => {
       if (!phone.matches) {
         setSheetInset(0);
-        return;
-      }
-      const preview = previewRef.current;
-      if (preview) {
-        setClampedInset(view.clientHeight - preview.offsetTop + 6);
         return;
       }
       const sheet = sheetRef.current;
@@ -205,19 +196,24 @@ export default function MobileMapView({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(view);
-    if (previewRef.current) observer.observe(previewRef.current);
     if (sheetRef.current) observer.observe(sheetRef.current);
     phone.addEventListener("change", measure);
     return () => {
       observer.disconnect();
       phone.removeEventListener("change", measure);
     };
-  }, [active, hasPreview, selectedEvent, sheetState]);
+  }, [active, sheetState]);
 
   const selectFromList = useCallback((eventId: string) => {
     setSheetState((state) => state === "expanded" ? "peek" : state);
     onSelectEvent(eventId);
   }, [onSelectEvent]);
+
+  // A chosen event is shown in the same sheet as the area list: the row of cards comes up
+  // (from the header-only or the full list) with the chosen card highlighted.
+  useEffect(() => {
+    if (selectedEventId) setSheetState("peek");
+  }, [selectedEventId]);
 
   useEffect(() => () => window.clearTimeout(settleTimerRef.current), []);
 
@@ -228,7 +224,7 @@ export default function MobileMapView({
     // The sort and list buttons in the header keep working as plain buttons.
     if (event.target instanceof Element && event.target.closest("button:not(.mapWsHandle)")) return;
     const sheet = sheetRef.current;
-    if (!sheet || window.matchMedia("(min-width: 761px)").matches) return;
+    if (!sheet || window.matchMedia(WIDE_LAYOUT_QUERY).matches) return;
     window.clearTimeout(settleTimerRef.current);
     sheet.classList.remove("mapWsSheetSettling");
     const now = performance.now();
@@ -313,14 +309,23 @@ export default function MobileMapView({
     return { min, peek, max };
   }
 
-  function openPreviewEvent(click: MouseEvent<HTMLAnchorElement>, eventId: string) {
+  function openSelectedEvent(click: MouseEvent<HTMLAnchorElement>, eventId: string) {
     // Phones open the event inside the workspace; wide screens follow the link to the event page.
-    if (!window.matchMedia("(max-width: 760px)").matches || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
+    if (!window.matchMedia(PHONE_LAYOUT_QUERY).matches || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
+    // Until its details arrive the workspace cannot show the event, so the link opens its page instead.
+    if (selectedEvent?.id !== eventId) return;
     click.preventDefault();
     onOpenEvent(eventId);
   }
 
   const quickCategories = categories.slice(0, QUICK_CATEGORY_COUNT);
+
+  /** The logo starts over from the home page, like the logo in the header. */
+  function goHome(click: MouseEvent<HTMLAnchorElement>) {
+    if (click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
+    click.preventDefault();
+    window.location.assign("/");
+  }
 
   /** A quick filter toggles; once on, it shows an × and a tap turns it off again. */
   function renderQuickChip(label: string, pressed: boolean, onClick: () => void, icon?: ReactNode, key?: string, color?: string | null) {
@@ -343,7 +348,27 @@ export default function MobileMapView({
     priceMode === "free" ? "Bezpłatne" : priceMode === "max" ? (maxPrice ? `Do ${maxPrice} zł` : "Do wybranej ceny") : null,
     areaSort === "distance" ? "najbliżej środka mapy" : "według terminu"
   ].filter(Boolean).join(" · ");
-  const shownEvents = areaEvents.slice(0, visibleCount);
+  const shownEvents = useMemo(() => {
+    const shown = areaEvents.slice(0, visibleCount);
+    // The chosen event always has a card, even when it is off the list (another area, a later page).
+    if (!selectedEventId || shown.some(({ event }) => event.id === selectedEventId)) return shown;
+    const chosen = areaEvents.find(({ event }) => event.id === selectedEventId)
+      ?? (() => {
+        const marker = events.find((event) => event.id === selectedEventId);
+        return marker ? { event: marker, distanceKm: Number.POSITIVE_INFINITY } : null;
+      })();
+    return chosen ? [chosen, ...shown] : shown;
+  }, [areaEvents, events, selectedEventId, visibleCount]);
+
+  // Bring the chosen card into view: across the row on phones, down the list beside the map on wide screens.
+  useEffect(() => {
+    if (!active || !selectedEventId) return;
+    const frame = window.requestAnimationFrame(() => {
+      const card = listRef.current?.querySelector<HTMLElement>(`[data-event-id="${CSS.escape(selectedEventId)}"]`);
+      card?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [active, selectedEventId, shownEvents, sheetState]);
   const listImages = useMarkerImages(active ? shownEvents.map(({ event }) => event.id) : []);
 
   return (
@@ -358,10 +383,16 @@ export default function MobileMapView({
     >
       <h1 className="srOnly">Mapa wydarzeń</h1>
       <div className="mapWsTop">
-        <div className="mapWsSearch">
-          <Search size={20} aria-hidden="true" />
-          <input type="search" aria-label="Szukaj na mapie" placeholder="Szukaj na mapie, np. „jarmark”, „koncert”…" value={query} onChange={(event) => onQueryChange?.(event.target.value)} />
-          {onShowFilters ? <button type="button" onClick={onShowFilters} aria-label="Wszystkie filtry"><SlidersHorizontal size={20} aria-hidden="true" /></button> : null}
+        {/* Phones: the map runs under an invisible top bar that keeps only the logo mark beside the search. */}
+        <div className="mapWsTopRow">
+          <Link href="/" className="mapWsLogo" aria-label="MapaImprez.pl – strona główna" prefetch={false} onClick={goHome}>
+            <img src="/mapaimprez_logo.svg" alt="" aria-hidden="true" />
+          </Link>
+          <div className="mapWsSearch">
+            <Search size={20} aria-hidden="true" />
+            <input type="search" aria-label="Szukaj na mapie" placeholder="Szukaj na mapie, np. „jarmark”, „koncert”…" value={query} onChange={(event) => onQueryChange?.(event.target.value)} />
+            {onShowFilters ? <button type="button" onClick={onShowFilters} aria-label="Wszystkie filtry"><SlidersHorizontal size={20} aria-hidden="true" /></button> : null}
+          </div>
         </div>
         <div className="mapWsChips" role="group" aria-label="Szybkie filtry mapy">
           {/* Filters set elsewhere (place, other dates, a price limit, a category off the quick list) come first, each removable. */}
@@ -442,48 +473,6 @@ export default function MobileMapView({
           </div>
         ) : null}
 
-        {selectedEventLoading && selectedEventId ? (
-          <article ref={previewRef} className="mobileMapPreview mobileMapPreviewLoading" aria-label="Ładowanie wydarzenia">
-            <div className="mobileMapPreviewBody">
-              <span className="mobileMapPreviewCategory">Ładowanie</span>
-              <h2>Pobieram wydarzenie…</h2>
-            </div>
-          </article>
-        ) : selectedEvent ? (
-          <article ref={previewRef} className="mobileMapPreview" data-category={selectedEvent.categorySlug} aria-label={`Wybrane wydarzenie: ${selectedEvent.title}`} style={{ "--rail-category": selectedEvent.categoryColor || "var(--brand)" } as CSSProperties}>
-            <button
-              type="button"
-              className="mobileMapPreviewClose"
-              onClick={onClearSelection}
-              aria-label="Zamknij podgląd wydarzenia"
-            >
-              <span aria-hidden="true" />
-            </button>
-            <EventCardSaveButton eventId={selectedEvent.id} returnTo={eventPath(selectedEvent)} className="mobileMapPreviewSave" iconSize={23} />
-            <EventVisual event={selectedEvent} variant="compact" />
-            <div className="mobileMapPreviewBody">
-              <div className="mobileMapPreviewBadges">
-                <span className="mobileMapPreviewCategory"><CategoryIcon iconName={selectedEvent.categoryRelation?.icon ?? "CalendarDays"} size={14} />{selectedEvent.category}</span>
-                {selectedEvent.isFeatured ? <PromotedBadge /> : null}
-              </div>
-              <h2>{selectedEvent.title}</h2>
-              <div className="mobileMapPreviewMeta">
-                <span>
-                  <CalendarDays size={16} aria-hidden="true" />
-                  {formatEventCardDate(selectedEvent)}
-                </span>
-                <span>
-                  <MapPin size={16} aria-hidden="true" />
-                  {formatEventCardLocation(selectedEvent)}
-                </span>
-              </div>
-              <div className="mobileMapPreviewFooter">
-                <strong>{formatEventCardPrice(selectedEvent)}</strong>
-                <Link href={eventPath(selectedEvent)} prefetch={false} onClick={(click) => openPreviewEvent(click, selectedEvent.id)}>Zobacz szczegóły<ChevronRight size={17} aria-hidden="true" /></Link>
-              </div>
-            </div>
-          </article>
-        ) : null}
       </div>
 
       <section
@@ -534,14 +523,10 @@ export default function MobileMapView({
         ) : (
           <div className="mapWsList" ref={listRef}>
             <ul>
-              {shownEvents.map(({ event, distanceKm }) => (
-                <li key={event.id}>
-                  <button
-                    type="button"
-                    className={`mapWsItem ${event.id === selectedEventId ? "mapWsItemSelected" : ""}`}
-                    onClick={() => selectFromList(event.id)}
-                    style={{ "--item-color": event.categoryColor || "var(--brand)" } as CSSProperties}
-                  >
+              {shownEvents.map(({ event, distanceKm }) => {
+                const selected = event.id === selectedEventId;
+                const content = (
+                  <>
                     <span className="mapWsItemIcon" aria-hidden="true">
                       {event.id in listImages ? (
                         <EventVisual
@@ -563,9 +548,33 @@ export default function MobileMapView({
                         {Number.isFinite(distanceKm) && areaSort === "distance" ? ` · ${formatDistance(distanceKm)}` : ""}
                       </span>
                     </span>
-                  </button>
-                </li>
-              ))}
+                    {selected ? <span className="mapWsItemGo" aria-hidden="true"><ChevronRight size={18} /></span> : null}
+                  </>
+                );
+                const style = { "--item-color": event.categoryColor || "var(--brand)" } as CSSProperties;
+                return (
+                  <li key={event.id} data-event-id={event.id}>
+                    {/* The chosen card (its pin is highlighted) opens the event; the others choose their pin. */}
+                    {selected ? (
+                      <Link
+                        href={selectedEvent?.id === event.id ? eventPath(selectedEvent) : eventPath(event)}
+                        prefetch={false}
+                        className="mapWsItem mapWsItemSelected"
+                        aria-label={`Zobacz szczegóły: ${event.title}`}
+                        aria-busy={selectedEventLoading || undefined}
+                        onClick={(click) => openSelectedEvent(click, event.id)}
+                        style={style}
+                      >
+                        {content}
+                      </Link>
+                    ) : (
+                      <button type="button" className="mapWsItem" onClick={() => selectFromList(event.id)} style={style}>
+                        {content}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
             {areaEvents.length > shownEvents.length ? (
               <button type="button" className="mapWsMore" onClick={() => setVisibleCount((count) => count + LIST_PAGE_SIZE)}>

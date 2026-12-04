@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PHONE_LAYOUT_QUERY } from "@/lib/breakpoints";
 import maplibregl from "maplibre-gl";
 import type { ExpressionSpecification, FilterSpecification } from "maplibre-gl";
 import type { MutableRefObject } from "react";
@@ -108,7 +109,6 @@ const EVENT_CLUSTER_MAX_ZOOM = 14;
 // A fixed radius per device class: no scaling with the map width.
 const EVENT_CLUSTER_RADIUS = 56;
 const PHONE_CLUSTER_RADIUS = 48;
-const PHONE_QUERY = "(max-width: 760px)";
 // Selecting from the list zooms in only when the pin is off screen or the whole country is shown.
 const FOCUS_MIN_ZOOM = 8;
 const FOCUS_ZOOM = 12;
@@ -535,7 +535,7 @@ export default function MapLibreMap({
 }
 
 function clusterRadiusFor(map: maplibregl.Map, variant: MarkerVariant) {
-  const narrow = variant === "dot" || window.matchMedia(PHONE_QUERY).matches || map.getContainer().clientWidth <= 760;
+  const narrow = variant === "dot" || window.matchMedia(PHONE_LAYOUT_QUERY).matches || map.getContainer().clientWidth <= 760;
   return narrow ? PHONE_CLUSTER_RADIUS : EVENT_CLUSTER_RADIUS;
 }
 

@@ -2,6 +2,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { PHONE_LAYOUT_QUERY, WIDE_LAYOUT_QUERY } from "@/lib/breakpoints";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, MapPin, MapPinned, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -67,14 +68,14 @@ export default function Sidebar({
   }, [onRequestMap]);
 
   useEffect(() => {
-    if (selectedEventId && window.matchMedia("(min-width: 761px)").matches) loadMapNow();
+    if (selectedEventId && window.matchMedia(WIDE_LAYOUT_QUERY).matches) loadMapNow();
   }, [selectedEventId, loadMapNow]);
 
   useEffect(() => {
     const mapElement = mapWrapRef.current;
     if (!mapElement) return;
     if (typeof window.IntersectionObserver !== "function") {
-      const desktop = window.matchMedia("(min-width: 761px)");
+      const desktop = window.matchMedia(WIDE_LAYOUT_QUERY);
       if (desktop.matches) loadMapNow();
       function onDesktopChange() { if (desktop.matches) loadMapNow(); }
       desktop.addEventListener("change", onDesktopChange);
@@ -139,7 +140,7 @@ export default function Sidebar({
               return (
                 <div key={event.id} className="sidebarUpcomingItem">
                   <Link href={href} className="sidebarUpcomingLink" onClick={(click) => {
-                    if (!window.matchMedia("(max-width: 760px)").matches || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
+                    if (!window.matchMedia(PHONE_LAYOUT_QUERY).matches || click.metaKey || click.ctrlKey || click.shiftKey || click.altKey) return;
                     click.preventDefault();
                     onOpenEvent(event.id);
                   }}>

@@ -7,8 +7,9 @@ import { CalendarDays, ChevronDown, Compass, Heart, Map as MapIcon, Sparkles } f
 import { categoryLookColor, CategoryLookIcon, categoryLookLabel, categoryOptionSlug } from "@/components/CategoryLook";
 import type { CategoryOption, EventCategory } from "@/lib/events";
 import { listSeasons, resolveSeasonEdition } from "@/lib/seasons";
+import { useWorkspaceReturnHref } from "@/components/useWorkspaceReturnHref";
 
-/** Left column of the wide desktop layout (≥1024 px). Hidden on smaller screens, where the old layout stays. */
+/** Left column of the wide desktop layout (≥1024 px). Hidden below 1024 px, where the phone layout applies. */
 type WideRailProps = {
   categories?: CategoryOption[];
   /** In the event workspace categories filter the results instead of opening the category page. */
@@ -46,6 +47,8 @@ export default function WideRail({
   const [mapActive, setMapActive] = useState(false);
   const [seasonSlug, setSeasonSlug] = useState(SEASONS[0].slug);
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
+  // Odkryj and Mapa return to the last filters used there, also from an event page.
+  const workspaceHref = useWorkspaceReturnHref();
 
   useEffect(() => {
     setSeasonSlug(currentSeasonSlug());
@@ -63,8 +66,8 @@ export default function WideRail({
 
   const onSeasonPage = SEASONS.some((season) => pathname === `/${season.slug}`);
   const items = [
-    { key: "discover", href: "/", label: "Odkryj", icon: <Compass size={22} aria-hidden="true" />, active: pathname === "/" && !mapActive },
-    { key: "map", href: "/#mapa", label: "Mapa", icon: <MapIcon size={22} aria-hidden="true" />, active: mapActive },
+    { key: "discover", href: workspaceHref, label: "Odkryj", icon: <Compass size={22} aria-hidden="true" />, active: pathname === "/" && !mapActive },
+    { key: "map", href: `${workspaceHref}#mapa`, label: "Mapa", icon: <MapIcon size={22} aria-hidden="true" />, active: mapActive },
     { key: "wizard", href: "/co-dzis-robimy", label: "Co dziś robimy?", icon: <Sparkles size={22} aria-hidden="true" />, active: pathname.startsWith("/co-dzis-robimy") },
     { key: "saved", href: "/account#saved-events", label: "Zapisane", icon: <Heart size={22} aria-hidden="true" />, active: false },
     { key: "season", href: `/${seasonSlug}`, label: "Na sezon", icon: <CalendarDays size={22} aria-hidden="true" />, active: onSeasonPage }

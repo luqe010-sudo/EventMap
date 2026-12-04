@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { PHONE_LAYOUT_QUERY } from "@/lib/breakpoints";
 import { ChevronDown, LocateFixed, MapPin, Radar } from "lucide-react";
 import { knownLocations, type KnownLocation } from "@/lib/events";
 import { normalizeText } from "@/lib/filters";
 import { toSlug } from "@/lib/slugs";
 import { isPhotonSettlement, uniqueSuggestionsByLabel } from "@/lib/location-suggestions";
 
-const SMALL_SCREEN_QUERY = "(max-width: 760px)";
 const DROPDOWN_MAX_HEIGHT = 360;
 const DROPDOWN_MIN_HEIGHT = 132;
 const KEYBOARD_MIN_HEIGHT = 120;
@@ -219,7 +219,7 @@ export default function CityAutocomplete({
   // scrolled to the top so the suggestions get the room above the keyboard.
   useEffect(() => {
     const viewport = window.visualViewport;
-    if (!isOpen || !viewport || !window.matchMedia(SMALL_SCREEN_QUERY).matches) {
+    if (!isOpen || !viewport || !window.matchMedia(PHONE_LAYOUT_QUERY).matches) {
       setDropdownMaxHeight(undefined);
       return;
     }

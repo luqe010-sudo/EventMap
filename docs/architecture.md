@@ -117,7 +117,7 @@ Współrzędne w typach publicznych mogą być `null`; `hasLocationCoordinates` 
 
 Publiczne route'y używają `searchParams` do pierwszego zapytania SSR i `appendPublicFilters`/`buildSearchUrl` do przekierowań z zachowanymi dozwolonymi filtrami. Brak centrum nie tworzy fikcyjnej geolokalizacji. `redirect` po geokodowaniu znajduje się poza blokiem obsługi błędu usługi; sygnał nawigacji Next.js nie zostaje połknięty.
 
-`components/useMobileWorkspaceAccessibility.ts` zarządza bezpośrednimi panelami `HomePage` przy szerokości do 760 px: ukryte panele mają `inert`/`aria-hidden`, widok docelowy otrzymuje fokus przed ukryciem poprzedniego. Wydarzenie kieruje fokus do `#event-detail-title` i ustawia tytuł dokumentu; zamknięcie i Escape wracają do listy albo mapy zgodnie z zapisanym `originView`, odtwarzając dostępny fokus i URL workspace. Escape z mapy wraca do listy. History API odtwarza origin, wydarzenie i URL filtrów; przełączenie na desktop przywraca listę. Hook zachowuje dostęp do przełącznika i komunikatów, a navbar i footer pozostają poza jego zakresem.
+`components/useMobileWorkspaceAccessibility.ts` zarządza bezpośrednimi panelami `HomePage` przy szerokości do 1023 px (`PHONE_LAYOUT_QUERY` z `lib/breakpoints.ts`): ukryte panele mają `inert`/`aria-hidden`, widok docelowy otrzymuje fokus przed ukryciem poprzedniego. Wydarzenie kieruje fokus do `#event-detail-title` i ustawia tytuł dokumentu; zamknięcie i Escape wracają do listy albo mapy zgodnie z zapisanym `originView`, odtwarzając dostępny fokus i URL workspace. Escape z mapy wraca do listy. History API odtwarza origin, wydarzenie i URL filtrów; przełączenie na desktop przywraca listę. Hook zachowuje dostęp do przełącznika i komunikatów, a navbar i footer pozostają poza jego zakresem.
 
 `lib/event-directions.ts` współdzieli link do miejsca: istniejący `google_maps_url`, następnie rzeczywiste współrzędne, następnie sensowny adres i miasto jako tekstowe wyszukiwanie Google Maps. Pomija placeholdery. Brak punktu nie renderuje mapy fikcyjnej lokalizacji; link tekstowy nazywa się „Wyszukaj miejsce w Google Maps”. `organizerUpdateProfileAction` potwierdza zmianę przez `select("id").maybeSingle()`; zero wierszy nie prowadzi do rewalidacji ani przekierowania i nie zastępuje poprawki RLS.
 
@@ -125,7 +125,7 @@ Końcowe 149/149 testów w 14 plikach i build z kontrolą typów/lint przeszły 
 
 ## Wspólny styl publicznego discovery — 2026-10-05
 
-`app/layout.tsx` importuje kolejno `app/globals.css`, `app/discovery.css`, `app/search-panel.css` i `app/event-venue-deck.css`. Globalny arkusz definiuje tokeny ciemnej palety. `app/discovery.css` określa wspólne powierzchnie kart, typografię i odstępy. Panel i talie używają własnych klas układu.
+`app/layout.tsx` importuje kolejno `app/globals.css`, `app/discovery.css`, `app/search-panel.css` (dawny `app/event-venue-deck.css` usunięto 2026-12-04). Globalny arkusz definiuje tokeny ciemnej palety. `app/discovery.css` określa wspólne powierzchnie kart, typografię i odstępy. Panel używa własnych klas układu.
 
 `SearchPanel` pokazuje miejscowość, jeden wybór terminu i główną akcję. Zasięg jest częścią miejscowości; suwak promienia pojawia się dla wyszukiwania okolicy z rzeczywistym centrum. Cena i kategorie rozwijają się pod „Więcej filtrów” na każdej szerokości. Kategorie są kolorowymi przyciskami o szerokości wynikającej z nazwy, zawijanymi przez flex-wrap; mają wysokość 36/38 px (desktop/telefon), ikonę 16 px i pole ikony 22 px. Kolory pochodzą z `categories.color`. Podsumowanie wybranych filtrów pozostaje widoczne po zwinięciu. Wartości i zapytania nadal należą do `HomePage`. Hero zachowuje pięć kafelków, a mobilny `HomePage` ma marginesy po 16 px. Sidebar renderuje osobne karty mapy, nadchodzących wydarzeń i kategorii.
 
@@ -144,7 +144,7 @@ Wyniki lokalnego buildu i odbioru tego pakietu są zapisane w [postępie MVP](mv
 
 ## Karuzele, powrót po Auth i zakres czasu
 
-`EventCarousel` jest wspólnym klientowym komponentem pasków polecanych i podobnych wydarzeń. Grupy miejsc na głównej liście renderuje `EventVenueDeck`: warstwy keyed `event.id` pozostają w DOM, a `lib/event-venue-deck.ts` wyznacza poziome pozycje po obu stronach. Tylne karty są równoległe do frontu (y=0, obrót=0); CSS animuje przesunięcie, skalę i przygaszenie, a podczas gestu pozycje są interpolowane.
+`EventCarousel` jest wspólnym klientowym komponentem pasków polecanych i podobnych wydarzeń. Od 2026-12-04 główna lista renderuje każde wydarzenie zwykłą kartą `EventCard`; opis talii poniżej (`EventVenueDeck`, `lib/event-venue-deck.ts`, grupowanie w `lib/event-groups.ts`) jest historyczny — te pliki usunięto, a `lib/event-groups.ts` zawiera już tylko typ `EventWithDistance`. Dawniej grupy miejsc na głównej liście renderował `EventVenueDeck`: warstwy keyed `event.id` pozostają w DOM, a `lib/event-venue-deck.ts` wyznacza poziome pozycje po obu stronach. Tylne karty są równoległe do frontu (y=0, obrót=0); CSS animuje przesunięcie, skalę i przygaszenie, a podczas gestu pozycje są interpolowane.
 
 Pełny `EventCard` jest na wierzchu. Czysty komponent prezentacyjny `EventCardContent` renderuje wspólny układ zdjęcia i treści zarówno w `EventCard`, jak i tylnych podglądach; obrazy podglądu mają pusty alt i wyłączone natywne przeciąganie. Dekoracyjne warstwy są inert/aria-hidden, bez linków, kontrolerów zapisu i obsługi wskaźnika. Równy ujemny margines i boczny padding stage zachowują szerokość frontu zgodną z pojedynczą kartą listy. Desktop używa gutter 24 px i spread 72 px; telefon 32 px i 60 px. Tylne karty są przycinane w stage. Na telefonie boczne obszary wyboru mają 16 px i są odsunięte o 16 px od krawędzi stage, dzięki czemu pozostają w widocznych marginesach viewportu i nie wywołują przewijania do ukrytej części talii.
 
@@ -165,7 +165,8 @@ Wspólne zakresy dat: `lib/date-range.ts` (Europe/Warsaw). Serializacja JSON-LD:
 - TypeScript w trybie `strict`.
 - Supabase JS v2 oraz `@supabase/ssr`.
 - MapLibre GL JS dla map.
-- Globalne tokeny i style w `app/globals.css`; wspólne powierzchnie publicznego discovery w `app/discovery.css`, a nowy panel i talia w `app/search-panel.css` oraz `app/event-venue-deck.css`, importowanych po nim w layoucie.
+- Globalne tokeny i style w `app/globals.css`; wspólne powierzchnie publicznego discovery w `app/discovery.css`, a panel wyszukiwania w `app/search-panel.css`, importowanym po nim w layoucie.
+- Adres strony głównej z filtrami jest zapamiętywany w `sessionStorage` (`eventmap-workspace-return`, `lib/public-workspace-history.ts`); menu boczne, okruszki strony wydarzenia i dolne menu telefonu wracają pod ten adres przez hook `components/useWorkspaceReturnHref.ts` (zdarzenie `eventmap:workspace-return`).
 
 Konfiguracja projektu:
 
@@ -217,7 +218,7 @@ Client components odpowiadają za interakcję UI:
 - Od poziomu zbliżenia 15 (gdy klastrów już nie ma) mapa przelicza współrzędne wydarzeń na pozycje na ekranie. `lib/map-spider-layout.ts` automatycznie rozsuwa nachodzące na siebie pinezki, uwzględniając sąsiednie grupy i dostępne miejsce. Osobne źródło GeoJSON wyświetla pinezki z ich ikonami i rysuje linie do rzeczywistych współrzędnych. Układ przelicza się przy przesuwaniu i zbliżaniu mapy.
 - `components/LocationPickerMap.tsx` - interaktywny picker lokalizacji z mini-mapą MapLibre, wyszukiwaniem adresów przez Nominatim i przesuwalną pinezką; renderuje ukryte inputy formularza.
 - `components/LocationSection.tsx` - wrapper obsługujący przełączanie między wyborem istniejącej lokalizacji a tworzeniem nowej przez LocationPickerMap.
-- `components/EventExplorer.tsx` - starszy komponent filtrów/listy/mapy zachowany w repozytorium; aktualne publiczne trasy kategorii i miasta korzystają z `HomePage`.
+- `lib/breakpoints.ts` - jedyne źródło progu układów w JS: telefon do 1023 px (`PHONE_LAYOUT_QUERY`), szeroki desktop od 1024 px (`WIDE_LAYOUT_QUERY`). Media queries w `app/*.css` używają tych samych liczb; nie ma trzeciego, pośredniego układu.
 - `components/NavbarClient.tsx` - menu, panel użytkownika i formularz wylogowania.
 - `components/CookieConsent.tsx` - banner zgody na cookies/analitykę; zapisuje wybór w `localStorage` i ładuje Google Analytics dopiero po zgodzie.
 - `components/GoogleOnboardingForm.tsx` - finalizacja nowego konta Google z wyborem roli i wymaganymi zgodami.

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PHONE_LAYOUT_QUERY } from "@/lib/breakpoints";
 import { MapPin } from "lucide-react";
 import type { EventItem } from "@/lib/events";
 import { eventPath } from "@/lib/slugs";
@@ -22,7 +23,7 @@ export default function EventCard({ event, distanceKm, listing, onShowOnMap, onO
     if (discovery) trackDiscoveryEvent("discovery_event_open", { ...discovery, event_id: event.id });
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (!onOpenEvent) return;
-    if (!window.matchMedia("(max-width: 760px)").matches) return;
+    if (!window.matchMedia(PHONE_LAYOUT_QUERY).matches) return;
     e.preventDefault();
     onOpenEvent(event.id);
   }
