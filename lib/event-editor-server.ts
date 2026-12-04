@@ -12,6 +12,8 @@ import {
 import { EventValidationError, eventValidationState, validateEventForm, type EventEditorState } from "@/lib/event-editor-validation";
 import { uploadEventImageToCloudinary } from "@/lib/cloudinary";
 import { resolveCityIdFromForm } from "@/lib/cities";
+import { TAG_DEFINITIONS, TAG_GROUP_LABELS } from "@/lib/event-tags";
+import type { EventTagGroup, EventTagOption } from "@/lib/tag-editor";
 
 type Tables = Database["public"]["Tables"];
 type EventInsert = Tables["events"]["Insert"];
@@ -114,6 +116,80 @@ export async function saveEventSource(
 
   if (response.error) throw new Error(`Nie udalo sie zapisac zrodla: ${response.error.message}`);
   if (!response.data) throw new Error("Nie udało się potwierdzić zapisu źródła wydarzenia.");
+}
+
+/**
+ * Tags for the event form picker, grouped like lib/event-tags.ts (tags added later by the admin
+ * go to "Inne"). Null when the list cannot be read: the form then leaves saved tags alone.
+ */
+export async function listEventTagGroups(): Promise<EventTagGroup[] | null> {
+  const supabase = await createSupabaseUserClient();
+  const { data, error } = await supabase.from("tags").select("id, name, slug").order("name", { ascending: true });
+  if (error) {
+    console.error("[event-editor] Tag list unavailable; the form keeps saved tags", error);
+    return null;
+  }
+  return groupEventTagOptions(data ?? []);
+}
+
+export function groupEventTagOptions(tags: readonly EventTagOption[]): EventTagGroup[] {
+  const definitionIndex = new Map(TAG_DEFINITIONS.map((definition, index) => [definition.slug, index]));
+  const groupOf = new Map(TAG_DEFINITIONS.map((definition) => [definition.slug, definition.group as string]));
+  const keys = [...Object.keys(TAG_GROUP_LABELS), "other"];
+  const labels: Record<string, string> = { ...TAG_GROUP_LABELS, other: "Inne" };
+  return keys
+    .map((key) => ({
+      key,
+      label: labels[key],
+      tags: tags
+        .filter((tag) => (groupOf.get(tag.slug) ?? "other") === key)
+        .sort((first, second) => (definitionIndex.get(first.slug) ?? Number.MAX_SAFE_INTEGER) - (definitionIndex.get(second.slug) ?? Number.MAX_SAFE_INTEGER)
+          || first.name.localeCompare(second.name, "pl"))
+        .map(({ id, name, slug }) => ({ id, name, slug }))
+    }))
+    .filter((group) => group.tags.length > 0);
+}
+
+/** Saved tag ids of an event, or null when they cannot be read (the form then keeps them). */
+export async function readEventTagIds(eventId: string): Promise<string[] | null> {
+  const supabase = await createSupabaseUserClient();
+  const { data, error } = await supabase.from("event_tags").select("tag_id").eq("event_id", eventId);
+  if (error) {
+    console.error("[event-editor] Event tags unavailable; the form keeps saved tags", error);
+    return null;
+  }
+  return (data ?? []).map((row) => row.tag_id);
+}
+
+/**
+ * Makes the event's tags exactly `tagIds`: deletes the removed ones, inserts the added ones.
+ * Every tag must exist. Callers check the role, the owner and the limit before calling.
+ */
+export async function replaceEventTags(eventId: string, tagIds: readonly string[]) {
+  const supabase = await createSupabaseUserClient();
+  const wanted = [...new Set(tagIds)];
+  if (wanted.length) {
+    const { data: known, error: knownError } = await supabase.from("tags").select("id").in("id", wanted);
+    if (knownError) throw new Error(`Nie udalo sie sprawdzic tagow: ${knownError.message}`);
+    if ((known ?? []).length !== wanted.length) throw new Error("Wybrano tag, którego nie ma na liście.");
+  }
+
+  const { data: current, error: currentError } = await supabase.from("event_tags").select("tag_id").eq("event_id", eventId);
+  if (currentError) throw new Error(`Nie udalo sie pobrac tagow wydarzenia: ${currentError.message}`);
+  const saved = new Set((current ?? []).map((row) => row.tag_id));
+  const removed = [...saved].filter((id) => !wanted.includes(id));
+  const added = wanted.filter((id) => !saved.has(id));
+
+  if (removed.length) {
+    const { data, error } = await supabase.from("event_tags").delete().eq("event_id", eventId).in("tag_id", removed).select("tag_id");
+    if (error) throw new Error(`Nie udalo sie usunac tagow wydarzenia: ${error.message}`);
+    if ((data ?? []).length !== removed.length) throw new Error("Nie udało się potwierdzić usunięcia tagów wydarzenia.");
+  }
+  if (added.length) {
+    const { data, error } = await supabase.from("event_tags").insert(added.map((tagId) => ({ event_id: eventId, tag_id: tagId }))).select("tag_id");
+    if (error) throw new Error(`Nie udalo sie zapisac tagow wydarzenia: ${error.message}`);
+    if ((data ?? []).length !== added.length) throw new Error("Nie udało się potwierdzić zapisu tagów wydarzenia.");
+  }
 }
 
 export async function deleteEventRelations(eventId: string) {

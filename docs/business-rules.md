@@ -98,7 +98,19 @@ Przy tworzeniu/edycji admina:
 - `submitted_by_organizer_id` jest ustawiane na wybranego organizatora;
 - `published_at` jest ustawiane przy statusie `published`, w innym przypadku `null`;
 - jeśli nie wybrano istniejącej lokalizacji, formularz może utworzyć nowy rekord `locations`;
-- źródło wydarzenia jest tworzone lub aktualizowany jest pierwszy rekord `event_sources`.
+- źródło wydarzenia jest tworzone lub aktualizowany jest pierwszy rekord `event_sources`;
+- tagi (hasztagi) admin wybiera z listy bez limitu; zapis w `event_tags` ustawia dokładnie zaznaczone tagi (usuwa odznaczone, dodaje nowe).
+
+## Tagi (hasztagi)
+
+- Tagi tworzy i zmienia tylko admin w `/admin/tags` (`lib/admin-tags.ts`, rola sprawdzana na serwerze). Slug jest unikalny (sprawdzany przed zapisem i przez `tags_slug_key`) i po dodaniu się nie zmienia, bo jest w adresie `/tag/<slug>`; zmiana dotyczy tylko nazwy. Tagów nie usuwa się z panelu.
+- Organizator i admin wybierają tagi z listy w formularzu wydarzenia (`components/EventTagPicker.tsx`). Organizator najwyżej 5 (`MAX_ORGANIZER_EVENT_TAGS` w `lib/tag-editor.ts`), admin bez limitu. Swobodnego wpisywania hasztagów nie ma.
+- Limit 5 tagów organizatora sprawdza serwer przed zapisem wydarzenia i ponownie przy zapisie tagów; baza go nie wymusza.
+- Zapis tagów organizatora (`saveOrganizerEventTags` w `lib/organizer-events.ts`) sprawdza na serwerze, że wydarzenie zostało zgłoszone przez organizatora powiązanego z kontem (`organizer_users` → `submitted_by_organizer_id`) i nie jest opublikowane. Edycja opublikowanego wydarzenia najpierw cofa je do `pending_review`, dopiero potem zapisuje tagi.
+- Formularz bez listy tagów (błąd odczytu) nie zmienia zapisanych tagów; pusty wybór przy dostępnej liście usuwa tagi wydarzenia.
+- Zapis do `tags` i `event_tags` z paneli wymaga polityk RLS z `docs/category-taxonomy-tag-write-policies.sql` (propozycja, wykonywana ręcznie). Bez nich wydarzenie się zapisuje, a formularz zgłasza niepotwierdzony zapis tagów.
+- Event Engine nie zapisuje `event_tags`.
+- Strona pokazuje nazwy 24 tagów z listy w `lib/event-tags.ts` (nie z bazy), więc zmiana nazwy jednego z nich w panelu nie zmienia hasztagu na stronie.
 
 ## Organizator
 
@@ -118,12 +130,14 @@ Przy tworzeniu wydarzenia organizatora:
 - `visibility = "public"`;
 - `created_by = auth user id`;
 - `organizer_id` i `submitted_by_organizer_id` są wymuszone na dozwolonym organizatorze;
-- `source_type` domyślnie to `organizer`.
+- `source_type` domyślnie to `organizer`;
+- organizator może wybrać do 5 tagów z listy (zob. „Tagi (hasztagi)”).
 
 Przy edycji:
 
-- jeśli wydarzenie było `published`, status wraca na `pending_review`;
+- jeśli wydarzenie było `published`, status wraca na `pending_review` (także gdy zmieniły się tylko tagi);
 - jeśli wydarzenie miało inny status, pozostaje przy dotychczasowym statusie albo `pending_review`.
+- duplikat wydarzenia dostaje te same tagi (najwyżej 5).
 
 ## Płatne polecanie
 

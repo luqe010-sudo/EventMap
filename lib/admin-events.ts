@@ -8,7 +8,8 @@ import { createSupabaseUserClient } from "@/lib/supabase-user";
 import type { Database } from "@/database.types";
 import { assertEventStatus, editableEventSelect, eventPublicationTimestamp, eventStatuses, formBoolean, formString, type EditableEvent, type EventStatus } from "@/lib/event-editor";
 import { EventValidationError, eventValidationState, eventTextLimits, type EventEditorState } from "@/lib/event-editor-validation";
-import { buildEventWritePayload, deleteEventRelations, eventPreparationFailure, saveEventSource } from "@/lib/event-editor-server";
+import { buildEventWritePayload, deleteEventRelations, eventPreparationFailure, listEventTagGroups, readEventTagIds, replaceEventTags, saveEventSource } from "@/lib/event-editor-server";
+import { readEventTagSelection } from "@/lib/tag-editor";
 import { completeEventWrite, eventWriteFailure } from "@/lib/event-save-feedback";
 import { revalidatePublicEventCache } from "@/lib/public-event-cache";
 import { resolveFeaturedFields } from "@/lib/promotion";
@@ -137,14 +138,15 @@ async function readAdminEventPage(input: AdminEventListFilters, review: boolean)
 export async function getAdminEventEditorOptions() {
   await requireAdmin();
   const supabase = await createSupabaseUserClient();
-  const [categories, organizers, locations] = await Promise.all([
+  const [categories, organizers, locations, tagGroups] = await Promise.all([
     supabase.from("categories").select("id, name").order("name", { ascending: true }),
     supabase.from("organizers").select("id, name").order("name", { ascending: true }),
     supabase
       .from("locations")
       .select("id, name, address, city_id, latitude, longitude, postal_code, voivodeship, county, municipality, city:cities(name)")
       .order("name", { ascending: true })
-      .limit(500)
+      .limit(500),
+    listEventTagGroups()
   ]);
 
   if (categories.error) throw new Error(`Nie udalo sie pobrac kategorii: ${categories.error.message}`);
@@ -154,8 +156,15 @@ export async function getAdminEventEditorOptions() {
   return {
     categories: categories.data ?? [],
     organizers: organizers.data ?? [],
-    locations: locations.data ?? []
+    locations: locations.data ?? [],
+    tagGroups
   };
+}
+
+/** Saved tag ids for the admin form; null when they cannot be read (the form keeps them). */
+export async function getAdminEventTagIds(eventId: string) {
+  await requireAdmin();
+  return readEventTagIds(eventId);
 }
 
 export async function getAdminEventForEdit(id: string) {
@@ -181,7 +190,9 @@ export async function adminCreateEventAction(_previous: EventEditorState, formDa
   try { assertEventStatus(status); }
   catch { return eventValidationState(new EventValidationError({ status: "Wybierz poprawny status wydarzenia." })); }
   let event;
+  let tagIds: string[] | null;
   try {
+    tagIds = readEventTagSelection(formData);
     event = await buildEventWritePayload(formData, {
       mode: "create", organizerId: formString(formData, "organizer_id") ?? "", status, createdBy: admin.userId
     });
@@ -204,9 +215,9 @@ export async function adminCreateEventAction(_previous: EventEditorState, formDa
     if (!data || data.id !== eventId) throw new Error("Event insert was not confirmed");
   } catch (error) { revalidateAdminPaths(); return eventWriteFailure(error, "admin", eventId); }
   revalidateAdminPaths();
-  const incomplete = await completeEventWrite("admin", eventId, [
-    { label: "źródła", run: () => saveEventSource(eventId, formData, "manual") }
-  ]);
+  const followups = [{ label: "źródła", run: () => saveEventSource(eventId, formData, "manual") }];
+  if (tagIds?.length) followups.push({ label: "tagów", run: () => saveAdminEventTags(eventId, tagIds) });
+  const incomplete = await completeEventWrite("admin", eventId, followups);
   if (incomplete) return incomplete;
   redirect(`/admin/events/${eventId}/edit`);
 }
@@ -221,7 +232,9 @@ export async function adminUpdateEventAction(eventId: string, _previous: EventEd
   catch { return eventValidationState(new EventValidationError({ status: "Wybierz poprawny status wydarzenia." })); }
   const reviewNote = formString(formData, "review_note");
   let event;
+  let tagIds: string[] | null;
   try {
+    tagIds = readEventTagSelection(formData);
     event = await buildEventWritePayload(formData, {
       mode: "update", existing, organizerId: formString(formData, "organizer_id") ?? "", status
     });
@@ -245,6 +258,10 @@ export async function adminUpdateEventAction(eventId: string, _previous: EventEd
 
   revalidateAdminPaths();
   const followups = [{ label: "źródła", run: () => saveEventSource(eventId, formData, "manual", { clearWhenBlank: true }) }];
+  if (tagIds) {
+    const selected = tagIds;
+    followups.push({ label: "tagów", run: () => saveAdminEventTags(eventId, selected) });
+  }
   if (existing?.status !== status || reviewNote) {
     followups.push({ label: "historii moderacji i powiadomień", run: () => recordModerationDecision({
       eventId,
@@ -337,6 +354,12 @@ async function countEventsByStatus(status: EventStatus) {
 
   if (error) throw new Error(`Nie udalo sie policzyc wydarzen ${status}: ${error.message}`);
   return count ?? 0;
+}
+
+/** Admin: any event, any number of tags. The role is checked again right before the write. */
+async function saveAdminEventTags(eventId: string, tagIds: readonly string[]) {
+  await requireAdmin();
+  await replaceEventTags(eventId, tagIds);
 }
 
 function revalidateAdminPaths() {

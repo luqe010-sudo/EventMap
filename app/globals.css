@@ -371,6 +371,65 @@
   font-size: 1.1rem;
 }
 
+/* Hashtag picker of the event forms (components/EventTagPicker.tsx). */
+.eventTagPicker {
+  margin: 0;
+  min-width: 0;
+  border-width: 1px 0 0;
+  border-style: solid;
+  border-color: rgba(139, 159, 179, 0.18);
+  padding: 18px 0 0;
+}
+
+.eventTagPicker legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.eventTagPicker legend + * {
+  clear: left;
+}
+
+.eventTagGroup {
+  display: grid;
+  gap: 8px;
+}
+
+.eventTagGroup h3 {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.eventTagOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.eventTagOption {
+  display: inline-flex !important;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid rgba(139, 159, 179, 0.3);
+  border-radius: 999px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.eventTagOption:has(input:checked) {
+  border-color: #ff7900;
+  background: rgba(255, 121, 0, 0.14);
+}
+
+.eventTagOption:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .eventEditorImagePreview {
   width: min(100%, 360px);
   aspect-ratio: 16 / 9;

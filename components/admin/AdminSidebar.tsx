@@ -9,6 +9,7 @@ import {
   ChevronsRight,
   ClipboardCheck,
   Cpu,
+  Hash,
   LayoutDashboard,
   Landmark,
   MapPin,
@@ -33,6 +34,7 @@ const groups: Array<{ label: string; items: NavItem[] }> = [
       { href: "/admin/organizers", label: "Organizatorzy", icon: Users },
       { href: "/admin/locations", label: "Lokalizacje", icon: MapPin },
       { href: "/admin/categories", label: "Kategorie", icon: Shapes },
+      { href: "/admin/tags", label: "Tagi", icon: Hash },
       { href: "/admin/cities", label: "Miasta SEO", icon: Landmark }
     ]
   },
