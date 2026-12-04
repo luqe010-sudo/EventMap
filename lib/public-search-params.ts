@@ -23,6 +23,7 @@ export function publicSearchOptionsFromParams(params: URLSearchParams): PublicEv
     dateFilter: filters.dateFilter ?? "all",
     customDate: filters.customDate,
     categorySlug: params.get("categorySlug")?.trim() || undefined,
+    tagSlug: params.get("tag")?.trim().toLowerCase() || undefined,
     citySlug: params.get("citySlug")?.trim() || undefined,
     location: hasPoint && hasLocationCoordinates(point) ? point : undefined,
     radiusKm: filters.radiusKm ?? (hasPoint ? 30 : null),

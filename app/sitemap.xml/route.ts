@@ -24,6 +24,10 @@ export async function GET() {
     <lastmod>${now}</lastmod>
   </sitemap>
   <sitemap>
+    <loc>https://mapaimprez.pl/sitemap-tags.xml</loc>
+    <lastmod>${now}</lastmod>
+  </sitemap>
+  <sitemap>
     <loc>https://mapaimprez.pl/sitemap-events.xml</loc>
     <lastmod>${now}</lastmod>
   </sitemap>

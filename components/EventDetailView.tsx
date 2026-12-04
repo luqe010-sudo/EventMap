@@ -20,6 +20,7 @@ import { formatEventCardPrice, formatOccurrenceDate } from "@/lib/event-presenta
 import { formatMoreOccurrences } from "@/lib/event-occurrences";
 import { hasLocationCoordinates } from "@/lib/event-search";
 import { getEventDirectionsUrl } from "@/lib/event-directions";
+import EventHashtags from "@/components/EventHashtags";
 import { eventPath, toSlug, toPluralCategoryName, toPluralCategorySlug, formatInCity } from "@/lib/slugs";
 
 type EventDetailViewProps = {
@@ -299,6 +300,8 @@ export default function EventDetailView({
                 {timeFormatted}
               </span>
             </div>
+
+            <EventHashtags event={event} variant="page" className="edHeroHashtags" />
 
             {event.short_description ? (
               <p className="edHeroDesc">{event.short_description}</p>

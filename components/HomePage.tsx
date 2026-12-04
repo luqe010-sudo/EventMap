@@ -29,6 +29,7 @@ import WideHomeControls from "@/components/WideHomeControls";
 import { addDaysToDateKey, formatPolishDate, getDateKeyInAppTimeZone } from "@/lib/date-format";
 import ValueProps from "@/components/ValueProps";
 import { toSlug, toPluralCategoryName, toPluralCategorySlug, categorySlugForName, formatInCity, buildSearchUrl, eventPath } from "@/lib/slugs";
+import { formatHashtag, parseTagFilterSlug } from "@/lib/event-tags";
 import { generateSeoText } from "@/lib/seo-texts";
 import { hasLocationCoordinates, PUBLIC_EVENT_QUERY_MAX_LENGTH } from "@/lib/event-search";
 import { WORKSPACE_RETURN_STORAGE_KEY, restorePublicWorkspaceSearch, storeWorkspaceReturn } from "@/lib/public-workspace-history";
@@ -236,6 +237,12 @@ export default function HomePage({
     }
   }, []);
 
+  // A tag button ("Dla dzieci") is no category: the copy names it as a hashtag.
+  const activeHashtag = useMemo(() => {
+    if (!activeCategory) return null;
+    return parseTagFilterSlug(categorySlugForName(activeCategory, categoryOptions)) ? formatHashtag(activeCategory) : null;
+  }, [activeCategory, categoryOptions]);
+
   // Visible copy follows the live filters, not only the route used for the first render.
   const pageTitle = useMemo(() => {
     if (activeCategory && activeLocationPhrase) {
@@ -264,6 +271,7 @@ export default function HomePage({
     if (activeCategory && activeLocationPhrase) {
       return `Najbliższe ${toPluralCategoryName(activeCategory).toLowerCase()} ${activeLocationPhrase}. Sprawdź zbliżający się kalendarz.`;
     }
+    if (activeHashtag) return `Sprawdź wydarzenia oznaczone ${activeHashtag}. Wybierz miejscowość i datę.`;
     if (activeCategory) {
       const nameLower = toPluralCategoryName(activeCategory).toLowerCase();
       return `Sprawdź dostępne wydarzenia w kategorii ${nameLower}. Wybierz miejscowość i datę.`;
@@ -272,9 +280,10 @@ export default function HomePage({
       return `Znajdź koncerty, festiwale, wydarzenia sportowe i imprezy dla dzieci.`;
     }
     return undefined;
-  }, [activeCategory, activeLocation, activeLocationPhrase]);
+  }, [activeCategory, activeHashtag, activeLocation, activeLocationPhrase]);
 
   const listHeading = useMemo(() => {
+    if (activeHashtag) return `Wydarzenia ${activeHashtag} ${activeLocationPhrase ?? "w Polsce"}`;
     if (activeCategory && activeLocationPhrase) {
       return `Kalendarz: ${toPluralCategoryName(activeCategory).toLowerCase()} ${activeLocationPhrase}`;
     }
@@ -287,7 +296,7 @@ export default function HomePage({
     }
     if (searchQuery) return `Wyniki dla „${searchQuery}”`;
     return "Nadchodzące wydarzenia w Polsce";
-  }, [activeCategory, activeLocationPhrase, isListingPage, searchQuery]);
+  }, [activeCategory, activeHashtag, activeLocationPhrase, categoryOptions, isListingPage, searchQuery]);
 
   const seoTextHtml = useMemo(() => {
     const seoLocation = activeLocation?.slug ? activeLocationLabel : undefined;
@@ -303,6 +312,7 @@ export default function HomePage({
         customDate,
         radiusKm: effectiveRadius,
         category,
+        categoryOptions,
         location,
         priceMode,
         maxPrice,
@@ -310,7 +320,7 @@ export default function HomePage({
       });
       return isAllPoland ? results.map((item) => ({ ...item, distanceKm: Number.POSITIVE_INFINITY })) : results;
     },
-    [events, searchQuery, dateFilter, customDate, effectiveRadius, isAllPoland, category, location, priceMode, maxPrice, effectiveSort]
+    [events, searchQuery, dateFilter, customDate, effectiveRadius, isAllPoland, category, categoryOptions, location, priceMode, maxPrice, effectiveSort]
   );
 
   // Featured events: promoted events matching the filters come first. When the filters leave
@@ -323,6 +333,7 @@ export default function HomePage({
         customDate,
         radiusKm: effectiveRadius,
         category,
+        categoryOptions,
         location,
         priceMode,
         maxPrice
@@ -337,7 +348,7 @@ export default function HomePage({
         ...matching.filter(({ event }) => !event.isFeatured)
       ].slice(0, 8);
     },
-    [events, recommendedPool, promotedFallback, searchQuery, dateFilter, customDate, category, location, isAllPoland, effectiveRadius, priceMode, maxPrice]
+    [events, recommendedPool, promotedFallback, searchQuery, dateFilter, customDate, category, categoryOptions, location, isAllPoland, effectiveRadius, priceMode, maxPrice]
   );
 
   const visibleEvents = filteredEvents;
@@ -350,7 +361,7 @@ export default function HomePage({
       locationLabel: activeLocationLabel,
       shownEventIds: featuredEvents.map(({ event }) => event.id)
     }),
-    [filteredEvents, featuredEvents, dateFilter, category, priceMode, activeLocationLabel]
+    [filteredEvents, featuredEvents, dateFilter, category, categoryOptions, priceMode, activeLocationLabel]
   );
   const shownEventsCount = Math.min(eventSearch.shownCount, eventSearch.maxResults);
   const formattedEventCount = formatNumber(eventSearch.totalCount);
@@ -582,7 +593,7 @@ export default function HomePage({
       sortBy: effectiveSort
     });
     return url;
-  }, [searchQuery, category, location, isAllPoland, radiusKm, isKnownCity, dateFilter, customDate, priceMode, maxPrice, effectiveRadius, effectiveSort]);
+  }, [searchQuery, category, categoryOptions, location, isAllPoland, radiusKm, isKnownCity, dateFilter, customDate, priceMode, maxPrice, effectiveRadius, effectiveSort]);
 
   const currentEventsApiParams = useCallback((page: number) => {
     const params = new URLSearchParams({
@@ -620,7 +631,7 @@ export default function HomePage({
     }
 
     return params;
-  }, [searchQuery, category, customDate, dateFilter, isAllPoland, isKnownCity, location, maxPrice, priceMode, effectiveRadius, effectiveSort]);
+  }, [searchQuery, category, categoryOptions, customDate, dateFilter, isAllPoland, isKnownCity, location, maxPrice, priceMode, effectiveRadius, effectiveSort]);
 
   const eventsSearchKey = useMemo(
     () => currentEventsApiParams(1).toString(),

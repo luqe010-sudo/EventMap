@@ -12,7 +12,8 @@ import { comparePublicSearchItems, distanceBetweenCoordinates, hasLocationCoordi
 import { PUBLIC_DISCOVERY_TAG_SELECT, readDiscoveryTagSlugs, type DiscoveryTagJoin } from "./discovery-tags";
 import { LISTED_OCCURRENCES_LIMIT, groupOccurrences, occurrenceGroupKey, type EventOccurrence, type OccurrenceGroup } from "./event-occurrences";
 import { eventPath } from "./slugs";
-import { NEW_CATEGORY_SLUGS, TARGET_CATEGORIES } from "./category-taxonomy";
+import { CATEGORY_TAG_SLUGS, hasTargetTaxonomy, NEW_CATEGORY_SLUGS, PARENT_CATEGORIES, TARGET_CATEGORIES } from "./category-taxonomy";
+import { parseTagFilterSlug } from "./event-tags";
 export { hasLocationCoordinates } from "./event-search";
 export type { EventOccurrence } from "./event-occurrences";
 
@@ -144,7 +145,10 @@ export type PublicEventSearchOptions = {
   dateFrom?: string;
   dateTo?: string;
   categoryId?: string;
+  /** A category slug, or "tag/<slug>" for a tag filter (see lib/event-tags.ts). */
   categorySlug?: string;
+  /** Only events with this tag (tags.slug). */
+  tagSlug?: string;
   cityId?: string;
   citySlug?: string;
   voivodeship?: readonly string[];
@@ -602,7 +606,7 @@ export async function listPublicEventsByIds(eventIds: string[]): Promise<EventIt
       .returns<SupabaseEventRecord[]>());
     records.push(...batch);
   }
-  return records.map(mapEventRecord);
+  return withPublicEventTags(records.map(mapEventRecord));
 }
 
 /** Main images of public events, for lists built from map markers (which carry no images). Missing or hidden ids are left out. */
@@ -659,17 +663,43 @@ export async function listPublicEventSitemapEntries(limit = 10000): Promise<Publ
   });
 }
 
-async function resolveCategoryId(categoryId?: string, categorySlug?: string) {
-  if (categoryId) return categoryId;
-  if (!categorySlug) return undefined;
-  const category = await getCategoryBySlugFromDb(categorySlug);
-  return category?.id;
+type CategoryFilter = { categoryIds?: string[]; tagSlug?: string };
+
+/**
+ * What a category filter matches. A parent category ("kultura") matches its children, and once the
+ * target taxonomy exists an old category that became a tag ("rodzinne") matches its tag. A tag
+ * filter slug ("tag/dla-dzieci") matches the tag. Null: the category or tag does not exist.
+ */
+async function resolveCategoryFilter(options: PublicEventSearchOptions): Promise<CategoryFilter | null> {
+  const tagSlug = options.tagSlug?.trim().toLowerCase() || parseTagFilterSlug(options.categorySlug) || undefined;
+  if (tagSlug && !options.categoryId && (!options.categorySlug || parseTagFilterSlug(options.categorySlug))) {
+    return { tagSlug };
+  }
+  if (!options.categoryId && !options.categorySlug) return tagSlug ? { tagSlug } : {};
+  const categories = await listCategories();
+  const category = options.categoryId
+    ? categories.find((item) => item.id === options.categoryId)
+    : categories.find((item) => item.slug === toPluralCategorySlug(options.categorySlug!));
+  if (!category) return options.categoryId ? { categoryIds: [options.categoryId], tagSlug } : null;
+  const available = new Set(categories.map((item) => item.slug));
+  const retiredTag = hasTargetTaxonomy(available) ? CATEGORY_TAG_SLUGS[category.slug] : undefined;
+  if (retiredTag && !tagSlug) return { tagSlug: retiredTag };
+  const children = PARENT_CATEGORIES[category.slug] ?? [];
+  const childIds = categories.filter((item) => children.includes(item.slug)).map((item) => item.id);
+  return { categoryIds: [category.id, ...childIds], tagSlug };
+}
+
+async function resolveTagId(tagSlug?: string) {
+  if (!tagSlug) return undefined;
+  const tag = await getPublicTagBySlug(tagSlug);
+  return tag?.id ?? null;
 }
 
 type PublicSearchContext = {
   options: PublicEventSearchOptions;
   dateRange: { dateFrom?: string; dateTo?: string };
-  categoryId?: string;
+  categoryIds?: string[];
+  tagId?: string;
   cityId?: string;
   origin?: Coordinates;
   radiusKm?: number;
@@ -686,11 +716,13 @@ async function resolveSearchCity(options: PublicEventSearchOptions) {
 }
 
 async function resolvePublicSearchContext(options: PublicEventSearchOptions): Promise<PublicSearchContext | null> {
-  const [categoryId, city] = await Promise.all([
-    resolveCategoryId(options.categoryId, options.categorySlug),
+  const [categoryFilter, city] = await Promise.all([
+    resolveCategoryFilter(options),
     resolveSearchCity(options)
   ]);
-  if ((options.categoryId || options.categorySlug) && !categoryId) return null;
+  if (!categoryFilter) return null;
+  const tagId = await resolveTagId(categoryFilter.tagSlug);
+  if (tagId === null) return null;
   if ((options.cityId || options.citySlug) && !city) return null;
 
   // A canonical city's centre is authoritative; an arbitrary point must not replace missing city data.
@@ -708,7 +740,8 @@ async function resolvePublicSearchContext(options: PublicEventSearchOptions): Pr
   return {
     options,
     dateRange: getPublicSearchDateRange(options),
-    categoryId,
+    categoryIds: categoryFilter.categoryIds,
+    tagId,
     // Radius search intentionally includes locations in other cities.
     cityId: radiusRequested ? undefined : city?.id,
     origin,
@@ -716,15 +749,52 @@ async function resolvePublicSearchContext(options: PublicEventSearchOptions): Pr
   };
 }
 
+const PUBLIC_TAG_FILTER_ALIAS = "tagFilter";
+
+/**
+ * Tag slugs of the given events, for hashtags and the client-side tag filter. Read apart from the
+ * events so a project that does not grant the public key access to event_tags still shows events
+ * (without hashtags) instead of failing.
+ */
+async function readPublicEventTagSlugs(eventIds: readonly string[]): Promise<Map<string, string[]>> {
+  const slugs = new Map<string, string[]>();
+  if (!eventIds.length) return slugs;
+  try {
+    const supabase = createSupabaseServerClient();
+    for (let offset = 0; offset < eventIds.length; offset += 100) {
+      const ids = eventIds.slice(offset, offset + 100);
+      const { data, error } = await supabase.from("event_tags").select("event_id, tag:tags(slug)").in("event_id", ids)
+        .returns<Array<{ event_id: string; tag: { slug: string } | null }>>();
+      if (error) throw error;
+      for (const row of data ?? []) {
+        if (row.tag?.slug) slugs.set(row.event_id, [...(slugs.get(row.event_id) ?? []), row.tag.slug]);
+      }
+    }
+  } catch (error) {
+    console.error("[events] Event tags unavailable; showing events without hashtags", error);
+    return new Map();
+  }
+  return slugs;
+}
+
+async function withPublicEventTags(events: EventItem[]): Promise<EventItem[]> {
+  const slugs = await readPublicEventTagSlugs(events.map(event => event.id));
+  return slugs.size ? events.map(event => ({ ...event, tags: slugs.get(event.id) ?? event.tags })) : events;
+}
+
 function buildPublicSearchQuery(context: PublicSearchContext, select: string) {
   const supabase = createSupabaseServerClient();
-  let query = supabase.from("events").select(select, { count: "exact" })
+  // A tag filter joins event_tags; the alias keeps it apart from the tags read for display.
+  const tagSelect = context.tagId ? `, ${PUBLIC_TAG_FILTER_ALIAS}:event_tags!inner(tag_id)` : "";
+  let query = supabase.from("events").select(select + tagSelect, { count: "exact" })
     .eq("status", "published").eq("visibility", "public")
     .order("start_at", { ascending: true }).order("id", { ascending: true });
   if (!context.options.includeCancelled) query = query.or("is_cancelled.is.null,is_cancelled.eq.false");
   if (context.dateRange.dateFrom) query = query.or(publicDateLowerBoundExpression(context.dateRange.dateFrom));
   if (context.dateRange.dateTo) query = query.lt("start_at", context.dateRange.dateTo);
-  if (context.categoryId) query = query.eq("category_id", context.categoryId);
+  if (context.categoryIds?.length === 1) query = query.eq("category_id", context.categoryIds[0]);
+  else if (context.categoryIds?.length) query = query.in("category_id", context.categoryIds);
+  if (context.tagId) query = query.eq(`${PUBLIC_TAG_FILTER_ALIAS}.tag_id`, context.tagId);
   if (context.cityId) query = query.eq("location.city_id", context.cityId);
   if (context.options.voivodeship?.length) {
     query = query.eq("location.city.is_active", true).or(
@@ -858,8 +928,9 @@ async function filterPublicMarkerInventory(
   context: PublicSearchContext,
   readInventory: () => Promise<PublicMarkerInventory | null>
 ) {
-  const { options, dateRange, categoryId, cityId, origin, radiusKm } = context;
-  if (!dateRange.dateFrom || options.includeCancelled || options.featuredOnly || options.voivodeship?.length) return null;
+  const { options, dateRange, categoryIds, tagId, cityId, origin, radiusKm } = context;
+  // The cached inventory has no tags, so a tag filter reads the database.
+  if (!dateRange.dateFrom || tagId || options.includeCancelled || options.featuredOnly || options.voivodeship?.length) return null;
 
   const from = toAppDate(dateRange.dateFrom);
   const to = dateRange.dateTo ? toAppDate(dateRange.dateTo) : null;
@@ -868,7 +939,7 @@ async function filterPublicMarkerInventory(
 
   const maxPrice = clampPublicMaxPrice(options.maxPrice ?? 100);
   return inventory.records.filter(record => {
-    if (categoryId && categoryId !== record.category_id) return false;
+    if (categoryIds && !categoryIds.includes(record.category_id ?? "")) return false;
     if (cityId && cityId !== record.location?.city_id) return false;
     if (!eventOverlapsWindow(record.start_at, record.end_at, from, to)) return false;
     if (radiusKm != null && distanceBetweenCoordinates(origin, getSearchRecordCoordinates(record)) > radiusKm) return false;
@@ -910,7 +981,7 @@ async function readPublicSearchPage(context: PublicSearchContext, selectedRecord
     }
   }
   const byId = new Map(records.map(record => [record.id, mapEventRecord(record)]));
-  return selectedIds.map(id => byId.get(id)!);
+  return withPublicEventTags(selectedIds.map(id => byId.get(id)!));
 }
 
 function getPublicSearchDateRange(options: PublicEventSearchOptions) {
@@ -1011,20 +1082,23 @@ export async function listPublicCategoryCityRoutes(
     const longitude = city.longitude ?? record.location?.longitude;
     if (latitude == null || longitude == null) continue;
 
-    const key = `${categorySlug}/${city.slug}`;
     const lastmod = record.updated_at ?? record.published_at ?? record.start_at;
-    const existing = routes.get(key);
-    if (!existing) {
-      routes.set(key, {
-        categorySlug,
-        citySlug: city.slug,
-        cityLabel: city.name,
-        latitude,
-        longitude,
-        lastmod
-      });
-    } else if (new Date(lastmod).getTime() > new Date(existing.lastmod).getTime()) {
-      existing.lastmod = lastmod;
+    // A parent category ("kultura") lists its children's events, so it has their cities too.
+    for (const routeCategorySlug of [categorySlug, ...(PARENT_OF_CATEGORY.get(categorySlug) ?? [])]) {
+      const key = `${routeCategorySlug}/${city.slug}`;
+      const existing = routes.get(key);
+      if (!existing) {
+        routes.set(key, {
+          categorySlug: routeCategorySlug,
+          citySlug: city.slug,
+          cityLabel: city.name,
+          latitude,
+          longitude,
+          lastmod
+        });
+      } else if (new Date(lastmod).getTime() > new Date(existing.lastmod).getTime()) {
+        existing.lastmod = lastmod;
+      }
     }
   }
 
@@ -1082,7 +1156,7 @@ export async function getEventBySlug(slug: string): Promise<EventItem | null> {
     .returns<SupabaseEventRecord | null>();
 
   if (error) throw new Error(`Nie udalo sie pobrac wydarzenia: ${error.message}`);
-  if (data) return mapEventRecord(data);
+  if (data) return (await withPublicEventTags([mapEventRecord(data)]))[0];
 
   // Imported slugs may retain capitals while public URLs use lowercase.
   // Escape LIKE metacharacters so the route segment remains a literal slug.
@@ -1094,7 +1168,7 @@ export async function getEventBySlug(slug: string): Promise<EventItem | null> {
 
   if (lookupError) throw new Error(`Nie udalo sie pobrac wydarzenia: ${lookupError.message}`);
   if (matches && matches.length > 1) throw new Error("Nie udalo sie pobrac wydarzenia: niejednoznaczny slug.");
-  return matches?.[0] ? mapEventRecord(matches[0]) : null;
+  return matches?.[0] ? (await withPublicEventTags([mapEventRecord(matches[0])]))[0] : null;
 }
 
 export async function listCategories(): Promise<CategoryOption[]> {
@@ -1111,6 +1185,45 @@ export async function listCategories(): Promise<CategoryOption[]> {
     name: toPluralCategoryName(item.name),
     slug: toPluralCategorySlug(item.slug)
   }));
+}
+
+const PARENT_OF_CATEGORY = new Map<string, string[]>();
+for (const [parent, children] of Object.entries(PARENT_CATEGORIES)) {
+  for (const child of children) PARENT_OF_CATEGORY.set(child, [...(PARENT_OF_CATEGORY.get(child) ?? []), parent]);
+}
+
+export type PublicTag = { id: string; slug: string; name: string };
+
+/** One tag by slug (RLS lets the public key read every tag). */
+export async function getPublicTagBySlug(slug: string): Promise<PublicTag | null> {
+  const normalized = slug.trim().toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(normalized)) return null;
+  const supabase = createSupabaseServerClient();
+  const { data, error } = await supabase.from("tags").select("id, slug, name").eq("slug", normalized).maybeSingle();
+  if (error) throw new Error(`Nie udalo sie pobrac tagu: ${error.message}`);
+  return data;
+}
+
+export async function listPublicTags(): Promise<PublicTag[]> {
+  const supabase = createSupabaseServerClient();
+  const { data, error } = await supabase.from("tags").select("id, slug, name").order("name", { ascending: true });
+  if (error) throw new Error(`Nie udalo sie pobrac tagow: ${error.message}`);
+  return data ?? [];
+}
+
+/** Upcoming public events (published, public, not cancelled, not finished) carrying the tag. */
+export async function countUpcomingPublicEventsWithTag(tagId: string, now = new Date()): Promise<number> {
+  const supabase = createSupabaseServerClient();
+  const { count, error } = await supabase
+    .from("events")
+    .select(`id, ${PUBLIC_TAG_FILTER_ALIAS}:event_tags!inner(tag_id)`, { count: "exact", head: true })
+    .eq("status", "published")
+    .eq("visibility", "public")
+    .or("is_cancelled.is.null,is_cancelled.eq.false")
+    .or(publicDateLowerBoundExpression(now.toISOString()))
+    .eq(`${PUBLIC_TAG_FILTER_ALIAS}.tag_id`, tagId);
+  if (error) throw new Error(`Nie udalo sie policzyc wydarzen z tagiem: ${error.message}`);
+  return count ?? 0;
 }
 
 export async function getCategoryBySlugFromDb(slug: string): Promise<CategoryOption | null> {

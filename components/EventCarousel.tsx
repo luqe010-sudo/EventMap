@@ -13,6 +13,7 @@ import EventCardSaveButton from "./EventCardSaveButton";
 import EventVisual from "./EventVisual";
 import PromotedBadge from "./PromotedBadge";
 import CategoryIcon from "./CategoryIcon";
+import EventHashtags from "./EventHashtags";
 
 export type CarouselEvent = { event: EventItem; distanceKm: number };
 
@@ -108,6 +109,7 @@ export default function EventCarousel({ events, title, description, featured = f
                   <CalendarDays size={14} aria-hidden="true" />
                   <span>{usePhotoCards ? formatEventCardDate(event) : `${event.city ? `${event.city} · ` : ""}${formatPolishDate(event.startDate, { day: "numeric", month: "short" })}${event.is_all_day ? "" : ` · ${formatPolishDate(event.startDate, { hour: "2-digit", minute: "2-digit" })}`}`}</span>
                 </time>
+                <EventHashtags event={event} variant="card" limit={2} className="eventCarouselHashtags" />
                 {usePhotoCards ? <p className="eventCarouselLocation"><MapPin size={14} aria-hidden="true" /><span>{formatEventCardLocation(event)}</span></p> : null}
                 <div className="eventCarouselCardFooter">
                   <span className={`eventCarouselTicketPrice${isFreeEvent(event) ? " eventCarouselPriceFree" : ""}${event.price_min != null && event.price_max != null && event.price_min !== event.price_max ? " eventCarouselTicketPrice--range" : ""}`}>{formatEventCardPrice(event)}</span>

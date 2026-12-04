@@ -3,6 +3,9 @@ import { isFreeEvent } from "./events";
 import { comparePublicSearchItems, distanceBetweenCoordinates, matchesPublicEventQuery, PUBLIC_EVENT_QUERY_MAX_LENGTH, type PublicEventSort } from "./event-search";
 import { eventOverlapsWindow } from "./event-dates";
 import { normalizeDateInput, resolveDateRange } from "./date-range";
+import { CATEGORY_TAG_SLUGS, PARENT_CATEGORIES } from "./category-taxonomy";
+import { parseTagFilterSlug } from "./event-tags";
+import { categorySlugForName, toPluralCategorySlug } from "./slugs";
 export { resolveDateRange } from "./date-range";
 
 export type DateFilter = "today" | "tomorrow" | "weekend" | "week" | "custom" | "all";
@@ -18,6 +21,8 @@ export type EventFilters = {
   customDate: string;
   radiusKm: number | null;
   category: EventCategory | "Wszystkie";
+  /** The category buttons, to tell a tag button or a parent category from a plain category. */
+  categoryOptions?: readonly { name: string; slug: string }[];
   location: KnownLocation;
   isFree?: boolean;
   priceMode?: PriceFilterMode;
@@ -91,13 +96,31 @@ export function filterEvents(events: EventItem[], filters: EventFilters, now = n
     .filter(({ event, distanceKm }) => {
       const matchesDate = eventOverlapsWindow(event.startDate, event.end_at, lowerBound, end);
       const matchesRadius = filters.radiusKm == null || distanceKm <= filters.radiusKm;
-      const matchesCategory = filters.category === "Wszystkie" || event.category === filters.category;
+      const matchesCategory = eventMatchesCategory(event, filters.category, filters.categoryOptions);
       const matchesFree = !filters.isFree || isFreeEvent(event);
       const matchesPrice = matchesPriceFilter(event, priceMode, filters.maxPrice);
       return matchesDate && matchesRadius && matchesCategory && matchesFree && matchesPrice &&
         (!filters.query || matchesPublicEventQuery(event, filters.query));
     })
     .sort((first, second) => comparePublicSearchItems(first.event, second.event, filters.sortBy, filters.location));
+}
+
+/**
+ * The event belongs to the selected category button: the category itself, a child of a parent
+ * category ("Kultura" covers teatr, wystawy, kino, warsztaty) or, for a tag button ("Dla dzieci")
+ * and an old category that became a tag, an event carrying the tag.
+ */
+export function eventMatchesCategory(
+  event: Pick<EventItem, "category" | "categorySlug" | "tags">,
+  category: EventCategory | "Wszystkie",
+  options?: readonly { name: string; slug: string }[]
+) {
+  if (category === "Wszystkie" || event.category === category) return true;
+  const slug = categorySlugForName(category, options);
+  const tag = parseTagFilterSlug(slug) ?? CATEGORY_TAG_SLUGS[slug];
+  if (tag) return Boolean(event.tags?.includes(tag));
+  const eventSlug = toPluralCategorySlug(event.categorySlug ?? "");
+  return eventSlug === slug || Boolean(PARENT_CATEGORIES[slug]?.includes(eventSlug));
 }
 
 function matchesPriceFilter(

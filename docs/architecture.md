@@ -257,6 +257,8 @@ Zapytania Supabase są wydzielone poza UI:
 - `lib/event-presentation.ts` - wspólne formatowanie daty, ceny, lokalizacji i odległości dla zwykłych kart wydarzeń oraz karuzel.
 - `lib/slugs.ts` - budowanie slugów i ścieżek; forma URL kategorii pochodzi z `lib/category-taxonomy.ts`.
 - `lib/category-taxonomy.ts` - taksonomia kategorii i hasztagów (`docs/category-taxonomy-plan.md`): re-eksport danych z `engine/src/category-taxonomy.ts` (16 kategorii docelowych, kategoria nadrzędna `kultura`, połączenia `kabaret`/`kabarety` → `stand-up`, `mecze` → `sport`, `dozynki` → `festyny`, kategorie zamieniane na tagi `rodzinne` → `dla-dzieci`, `charytatywne` → `charytatywne`) oraz `legacyCategoryRedirectPath()` i `isFamilyEvent()`. Dane leżą w silniku, bo silnik jest wdrażany bez `lib/`.
+- `lib/event-tags.ts` - tagi jako hasztagi (etap 3 planu taksonomii): grupy 24 tagów (tabela `tags` nie ma kolumny grupy), formatowanie `#DlaDzieci`, tagi wyliczane (`#Bezpłatne`, sezonowe z `lib/seasons.ts`), przyciski tagów obok kategorii i slug filtra `tag/<slug>`, którym tag przechodzi przez kontrolki kategorii i parametr `categorySlug`. Odczyt tagów z bazy (`getPublicTagBySlug`, `listPublicTags`, liczniki) jest w `lib/events.ts`; wyszukiwanie filtruje po tagu złączeniem `event_tags!inner`, a kategoria nadrzędna (`kultura`) obejmuje kategorie podrzędne z `PARENT_CATEGORIES`.
+- `app/tag/[tag]` i `app/tag/[tag]/[city]` - strony tagów (`components/TagListingPage.tsx`); `app/sitemap-tags.xml` - tagi z co najmniej 3 nadchodzącymi wydarzeniami.
 - `lib/supabase-config.ts` - wspólna konfiguracja publicznego URL i klucza Supabase; normalizuje `NEXT_PUBLIC_SUPABASE_URL` do samego originu.
 
 ## Klienci Supabase

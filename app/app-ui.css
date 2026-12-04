@@ -1667,3 +1667,43 @@ html:root .siteWrapper .cookieBanner {
 html:root .siteWrapper .cookieBannerActions :is(.primaryButton, .secondaryButton) { border: 0; border-radius: 14px; box-shadow: none; }
 html:root .siteWrapper .cookieBannerActions .primaryButton { background: var(--ui-brand); color: var(--ui-on-brand); }
 html:root .siteWrapper .cookieBannerActions .secondaryButton { background: var(--ui-s3); color: var(--ui-ink); }
+
+/* Hashtags (docs/category-taxonomy-plan.md): one quiet line on cards, clickable pills on the event page. */
+html:root .siteWrapper .eventHashtags--card {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--ui-ink-3);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+html:root .siteWrapper .eventHashtags--card span { overflow: hidden; text-overflow: ellipsis; }
+/* Carousel cards: a full-width row under the date (some cards lay out the body as a grid), in the
+   card's own text colour so it reads on photo cards too. */
+html:root .siteWrapper .eventCarouselHashtags { grid-column: 1 / -1; color: inherit; opacity: .78; }
+html:root .siteWrapper .eventHashtags--page {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+html:root .siteWrapper .eventHashtags--page :is(a, span) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--ui-s2);
+  color: var(--ui-ink-2);
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+html:root .siteWrapper .eventHashtags--page a:hover { background: var(--ui-s3); color: var(--ui-ink); }
+html:root .siteWrapper .eventHashtags--page a:focus-visible { outline: 2px solid var(--ui-brand); outline-offset: 2px; }

@@ -264,7 +264,7 @@ describe("shared map inventory", () => {
     mockDatabase([event("wanted"), event("other", { category_id: "sport-id" })]);
     const markers = await searchPublicEventMarkers({ categoryId: "concert-id" }, async () => null);
     expect(markers.map(item => item.id)).toEqual(["wanted"]);
-    expect(traces[0].methods).toContainEqual(["eq", "category_id", "concert-id"]);
+    expect(traces.find(trace => trace.table === "events")?.methods).toContainEqual(["eq", "category_id", "concert-id"]);
   });
 });
 
