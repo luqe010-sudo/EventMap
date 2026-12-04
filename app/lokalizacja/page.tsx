@@ -1,4 +1,5 @@
 import { listPublicCategories } from "@/lib/category-popularity";
+import { initialCategoryButtonCounts } from "@/lib/public-category-counts";
 import { serializeJsonLd } from "@/lib/json-ld";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
@@ -57,19 +58,21 @@ export default async function LocationPage({ searchParams }: Props) {
     longitude: pointSearch.location.longitude,
   };
 
-  const [eventSearch, categoryRows, activeCityLocations] = await Promise.all([
-    searchPublicEvents({
-      location: geoLocation,
-      radiusKm: radius,
-      dateFilter: initialFilters.dateFilter ?? "all",
-      customDate: initialFilters.customDate,
-      query: initialFilters.query,
-      priceMode: initialFilters.priceMode ?? "all",
-      maxPrice: initialFilters.maxPrice,
-      sortBy: initialFilters.sortBy
-    }),
+  const searchOptions = {
+    location: geoLocation,
+    radiusKm: radius,
+    dateFilter: initialFilters.dateFilter ?? "all",
+    customDate: initialFilters.customDate,
+    query: initialFilters.query,
+    priceMode: initialFilters.priceMode ?? "all",
+    maxPrice: initialFilters.maxPrice,
+    sortBy: initialFilters.sortBy
+  };
+  const [eventSearch, categoryRows, activeCityLocations, initialCategoryCounts] = await Promise.all([
+    searchPublicEvents(searchOptions),
     listPublicCategories(),
     getActiveCityLocations(),
+    initialCategoryButtonCounts(searchOptions)
   ]);
 
   return (
@@ -90,6 +93,7 @@ export default async function LocationPage({ searchParams }: Props) {
         initialEventSearch={eventSearch}
         initialLocation={geoLocation}
         categoryOptions={categoryRows}
+        initialCategoryCounts={initialCategoryCounts}
         initialFilters={initialFilters}
         activeCityLocations={activeCityLocations}
         availableCategoryCityRoutes={[]}

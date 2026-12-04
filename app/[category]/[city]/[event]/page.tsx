@@ -1,4 +1,5 @@
 import { listPublicCategories, listRailCategories } from "@/lib/category-popularity";
+import { initialCategoryButtonCounts } from "@/lib/public-category-counts";
 import { listingMetadata } from "@/lib/listing-metadata";
 import { buildEventSeoDescription, buildEventSeoTitle } from "@/lib/event-metadata";
 import { redirectLegacyCategoryPath, redirectLowercasePath } from "@/lib/canonical-path";
@@ -149,21 +150,23 @@ export default async function EventOrTimePage({
       redirect(appendPublicFilters(`/${pluralCategorySlug}/${normalizedCitySlug}/${eventOrTime}`, initialFilters));
     }
 
-    const [eventSearch, categoryRows, activeCityLocations, availableCategoryCityRoutes] = await Promise.all([
-      searchPublicEvents({
-        categoryId: category.id,
-        citySlug: normalizedCitySlug,
-        radiusKm: initialFilters.radiusKm,
-        dateFilter: initialFilters.dateFilter ?? dateFilterMap[eventOrTime],
-        customDate: initialFilters.customDate,
-        query: initialFilters.query,
-        priceMode: initialFilters.priceMode ?? "all",
-        maxPrice: initialFilters.maxPrice,
-        sortBy: initialFilters.sortBy
-      }),
+    const searchOptions = {
+      categoryId: category.id,
+      citySlug: normalizedCitySlug,
+      radiusKm: initialFilters.radiusKm,
+      dateFilter: initialFilters.dateFilter ?? dateFilterMap[eventOrTime],
+      customDate: initialFilters.customDate,
+      query: initialFilters.query,
+      priceMode: initialFilters.priceMode ?? "all",
+      maxPrice: initialFilters.maxPrice,
+      sortBy: initialFilters.sortBy
+    };
+    const [eventSearch, categoryRows, activeCityLocations, availableCategoryCityRoutes, initialCategoryCounts] = await Promise.all([
+      searchPublicEvents(searchOptions),
       listPublicCategories(),
       getActiveCityLocations(),
       listPublicCategoryCityRoutes({ dateFrom: new Date().toISOString(), limit: 10000 }),
+      initialCategoryButtonCounts(searchOptions)
     ]);
 
     return (
@@ -187,6 +190,7 @@ export default async function EventOrTimePage({
           initialLocation={cityLocation}
           initialDateFilter={dateFilterMap[eventOrTime]}
           categoryOptions={categoryRows}
+          initialCategoryCounts={initialCategoryCounts}
           initialFilters={initialFilters}
           activeCityLocations={activeCityLocations}
           availableCategoryCityRoutes={availableCategoryCityRoutes}

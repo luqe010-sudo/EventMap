@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase", () => ({ createSupabaseServerClient: vi.fn() }));
 
 import { createSupabaseServerClient } from "../lib/supabase";
-import { getActiveCityLocations, listOtherPublicOccurrences, listPublicEventsByIds, mapCityPageToLocation, rankPublicEvents, readPublicMarkerInventory, resolveCityLocation, searchPublicEventCategoryCounts, searchPublicEventMarkers, searchPublicEvents, type CityPage } from "../lib/events";
+import { getActiveCityLocations, listOtherPublicOccurrences, listPublicEventsByIds, mapCityPageToLocation, rankPublicEvents, readPublicMarkerInventory, resolveCityLocation, searchPublicCategoryButtonCounts, searchPublicEventMarkers, searchPublicEvents, type CityPage } from "../lib/events";
 
 type Row = Record<string, unknown>;
 type Trace = { table: string; selection: string; methods: Array<[string, ...unknown[]]>; from: number; to: number };
@@ -29,9 +29,9 @@ function valueAt(row: Row, path: string): unknown {
 function mockDatabase(
   events: Row[],
   cities: Row[] = [city],
-  options: { maxRows?: number; count?: number | null; emptyAfter?: number; failedAfter?: number; hydrationMissing?: string; changedCountAfter?: number; duplicateAfter?: number; hydrationMoved?: boolean; classificationBlocked?: boolean } = {}
+  options: { maxRows?: number; count?: number | null; emptyAfter?: number; failedAfter?: number; hydrationMissing?: string; changedCountAfter?: number; duplicateAfter?: number; hydrationMoved?: boolean; classificationBlocked?: boolean; tables?: Record<string, Row[]>; blockedTables?: string[] } = {}
 ) {
-  const tables: Record<string, Row[]> = { events, cities, categories: [] };
+  const tables: Record<string, Row[]> = { events, cities, categories: [], ...options.tables };
   function from(table: string) {
     const trace: Trace = { table, selection: "", methods: [], from: 0, to: Number.MAX_SAFE_INTEGER };
     traces.push(trace);
@@ -57,7 +57,7 @@ function mockDatabase(
       if (options.hydrationMoved && trace.selection.includes("description")) {
         for (let index = 0; index < sliced.length; index++) sliced[index] = { ...sliced[index], location: { ...(sliced[index].location as Row), latitude: centre.latitude + 0.001 } };
       }
-      const error = options.classificationBlocked && trace.selection.includes("classificationTags")
+      const error = (options.classificationBlocked && trace.selection.includes("classificationTags")) || options.blockedTables?.includes(table)
         ? { code: "42501", message: "permission denied for table event_tags" }
         : options.failedAfter != null && trace.from >= options.failedAfter ? { message: "temporary unavailable" } : null;
       return { data: single ? sliced[0] ?? null : sliced, error, count };
@@ -73,6 +73,7 @@ function mockDatabase(
       or(expression: string) {
         trace.methods.push(["or", expression]);
         if (expression === "is_cancelled.is.null,is_cancelled.eq.false") filters.push(row => row.is_cancelled !== true);
+        if (expression === "price_type.eq.free,price_type.eq.bezplatne") filters.push(row => row.price_type === "free" || row.price_type === "bezplatne");
         if (expression.startsWith("title.ilike.")) {
           const patterns = expression.split(",").map(clause => clause.split(".ilike.%"));
           filters.push(row => patterns.some(([column, suffix]) =>
@@ -188,7 +189,7 @@ describe("global public search", () => {
     const queries = traces.filter(trace => trace.table === "events");
     expect(queries.every(trace => !trace.methods.some(method => method[0] === "eq" && method[1] === "location.city_id"))).toBe(true);
     expect(await searchPublicEventMarkers({ citySlug: "warszawa", radiusKm: 15 })).toHaveLength(2);
-    expect(await searchPublicEventCategoryCounts({ citySlug: "warszawa", radiusKm: 15 })).toMatchObject([{ category: "Koncerty", count: 2 }]);
+    expect(await searchPublicCategoryButtonCounts({ citySlug: "warszawa", radiusKm: 15 })).toEqual({ koncerty: 2, "tag/dla-dzieci": 0, "tag/charytatywne": 0 });
   });
 
   it("uses the exact circular radius after the bounding rectangle", async () => {
@@ -272,7 +273,7 @@ describe("completeness and failures", () => {
   it("collects all markers and category counts across the default server row limit", async () => {
     mockDatabase(Array.from({ length: 1205 }, (_, index) => event(`event-${String(index).padStart(4, "0")}`)));
     expect(await searchPublicEventMarkers()).toHaveLength(1205);
-    expect(await searchPublicEventCategoryCounts()).toMatchObject([{ category: "Koncerty", count: 1205 }]);
+    expect(await searchPublicCategoryButtonCounts()).toMatchObject({ koncerty: 1205 });
   });
 
   it("fails explicitly when the map would silently exceed its marker cap", async () => {
@@ -280,7 +281,7 @@ describe("completeness and failures", () => {
     await expect(searchPublicEventMarkers({ maxResults: 2 })).rejects.toThrow("Zbyt wiele wydarzeń na mapie");
   });
 
-  it.each([searchPublicEvents, searchPublicEventMarkers, searchPublicEventCategoryCounts])("fails explicitly above the candidate guard", async (search) => {
+  it.each([searchPublicEvents, searchPublicEventMarkers, searchPublicCategoryButtonCounts])("fails explicitly above the candidate guard", async (search) => {
     mockDatabase([event("a")], [city], { count: 50001 });
     await expect(search()).rejects.toThrow("Zbyt wiele wydarzeń");
   });
@@ -292,7 +293,7 @@ describe("completeness and failures", () => {
 
   it("propagates a later batch failure instead of showing a partial success", async () => {
     mockDatabase([event("a"), event("b"), event("c")], [city], { maxRows: 1, failedAfter: 1 });
-    await expect(searchPublicEventCategoryCounts()).rejects.toThrow("temporary unavailable");
+    await expect(searchPublicCategoryButtonCounts()).rejects.toThrow("temporary unavailable");
   });
 
   it("rejects an incomplete page stream or changed event during hydration", async () => {
@@ -331,7 +332,7 @@ describe("missing city coordinates", () => {
     expect((await searchPublicEvents({ citySlug: city.slug })).events).toHaveLength(1);
   });
 
-  it.each([searchPublicEvents, searchPublicEventMarkers, searchPublicEventCategoryCounts])("rejects a radius without city coordinates, even when an arbitrary point is supplied", async (search) => {
+  it.each([searchPublicEvents, searchPublicEventMarkers, searchPublicCategoryButtonCounts])("rejects a radius without city coordinates, even when an arbitrary point is supplied", async (search) => {
     mockDatabase([event("a")], [{ ...city, latitude: null, longitude: null }]);
     await expect(search({ citySlug: city.slug, location: centre, radiusKm: 30 })).rejects.toThrow("współrzędnych");
   });
@@ -404,7 +405,7 @@ describe("repeated dates of one event", () => {
     expect(markers[0]).toMatchObject({ otherOccurrenceCount: 2, otherOccurrenceDates: [
       { startDate: "2026-12-06T18:00:00Z", isAllDay: false }, { startDate: "2026-12-09T18:00:00Z", isAllDay: false }
     ] });
-    expect(await searchPublicEventCategoryCounts({ dateFrom: "2026-12-01T00:00:00Z" })).toMatchObject([{ category: "Koncerty", count: 3 }]);
+    expect(await searchPublicCategoryButtonCounts({ dateFrom: "2026-12-01T00:00:00Z" })).toMatchObject({ koncerty: 3 });
   });
 
   it("lists other public dates for the event page, matching the title literally at the same venue", async () => {
@@ -433,5 +434,75 @@ describe("repeated dates of one event", () => {
     traces.length = 0;
     expect(await listOtherPublicOccurrences({ ...current, location: null })).toEqual([]);
     expect(traces).toHaveLength(0);
+  });
+});
+
+describe("category button counts for the current filters", () => {
+  const krakow = { id: "krakow-id", name: "Kraków", slug: "krakow", is_active: true, latitude: 50.0614, longitude: 19.9366 };
+  const sport = { name: "Sport", slug: "sport", icon: null, color: null };
+  const theatre = { name: "Teatr", slug: "teatr", icon: null, color: null };
+  const tagTables = {
+    tags: [{ id: "kids-id", slug: "dla-dzieci" }, { id: "charity-id", slug: "charytatywne" }, { id: "jazz-id", slug: "jazz" }],
+    event_tags: [
+      { event_id: "kids-show", tag_id: "kids-id" },
+      { event_id: "kids-show-2", tag_id: "kids-id" },
+      { event_id: "jazz-night", tag_id: "jazz-id" }
+    ]
+  };
+
+  it("counts tag buttons and parent categories, one per event and venue, ignoring the selected category", async () => {
+    mockDatabase([
+      event("concert"),
+      // Two dates of one show at one venue count once, also for its tag.
+      event("kids-show", { title: "Bajka", category_id: "theatre-id", category: theatre, location: { id: "scena", city_id: city.id, ...centre, city } }),
+      event("kids-show-2", { title: "Bajka", start_at: "2026-10-08T10:00:00Z", category_id: "theatre-id", category: theatre, location: { id: "scena", city_id: city.id, ...centre, city } }),
+      event("jazz-night")
+    ], [city], { tables: tagTables });
+    const counts = await searchPublicCategoryButtonCounts({ categorySlug: "sport" });
+    expect(counts).toEqual({ koncerty: 2, teatr: 1, kultura: 1, "tag/dla-dzieci": 1, "tag/charytatywne": 0 });
+    expect(await searchPublicCategoryButtonCounts({ categorySlug: "tag/dla-dzieci" })).toEqual(counts);
+    // The tag filter is not applied to the candidate query either.
+    expect(traces.filter(trace => trace.table === "events").every(trace => !trace.selection.includes("tagFilter"))).toBe(true);
+  });
+
+  it("counts only events in the selected city", async () => {
+    mockDatabase([
+      event("concert"),
+      event("match", { category_id: "sport-id", category: sport, location: { id: "stadion", city_id: krakow.id, latitude: krakow.latitude, longitude: krakow.longitude, city: krakow } })
+    ], [city, krakow], { tables: tagTables });
+    expect(await searchPublicCategoryButtonCounts({ citySlug: "warszawa" })).toMatchObject({ koncerty: 1 });
+    expect(await searchPublicCategoryButtonCounts({ citySlug: "warszawa" })).not.toHaveProperty("sport");
+    expect(await searchPublicCategoryButtonCounts({ citySlug: "krakow", categorySlug: "koncerty" })).toEqual({ sport: 1, "tag/dla-dzieci": 0, "tag/charytatywne": 0 });
+  });
+
+  it("counts only events in the selected dates and price", async () => {
+    mockDatabase([
+      event("concert", { start_at: "2026-10-07T10:00:00Z" }),
+      event("match", { start_at: "2026-10-20T10:00:00Z", category_id: "sport-id", category: sport }),
+      event("paid-match", { start_at: "2026-10-07T12:00:00Z", category_id: "sport-id", category: sport, price_type: "paid", price_min: 50 })
+    ], [city], { tables: tagTables });
+    const week = { dateFrom: "2026-10-05T00:00:00Z", dateTo: "2026-10-12T00:00:00Z" };
+    expect(await searchPublicCategoryButtonCounts(week)).toMatchObject({ koncerty: 1, sport: 1 });
+    expect(await searchPublicCategoryButtonCounts({ ...week, priceMode: "free" })).not.toHaveProperty("sport");
+    expect(await searchPublicCategoryButtonCounts({ dateFrom: week.dateFrom })).toMatchObject({ koncerty: 1, sport: 2 });
+  });
+
+  it("reuses the cached map inventory for a radius search and reads live otherwise", async () => {
+    mockDatabase([event("concert"), event("far", { location: { id: "far", city_id: krakow.id, latitude: krakow.latitude, longitude: krakow.longitude, city: krakow } })], [city, krakow], { tables: tagTables });
+    const inventory = await readPublicMarkerInventory("2026-10-01T00:00:00Z");
+    traces.length = 0;
+    const read = async () => inventory;
+    const filters = { citySlug: "warszawa", radiusKm: 20, dateFrom: "2026-10-02T00:00:00Z" };
+    expect(await searchPublicCategoryButtonCounts(filters, read)).toMatchObject({ koncerty: 1 });
+    expect(traces.filter(trace => trace.table === "events")).toEqual([]);
+    // Without a radius the inventory would miss events without coordinates, so the database is read.
+    await searchPublicCategoryButtonCounts({ dateFrom: filters.dateFrom }, read);
+    expect(traces.filter(trace => trace.table === "events")).not.toEqual([]);
+  });
+
+  it("leaves tag buttons out (unknown, not empty) when event tags cannot be read", async () => {
+    mockDatabase([event("concert")], [city], { tables: tagTables, blockedTables: ["event_tags"] });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await searchPublicCategoryButtonCounts()).toEqual({ koncerty: 1 });
   });
 });

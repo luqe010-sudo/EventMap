@@ -3,6 +3,7 @@ import HomeLoading from "@/components/HomeLoading";
 import HomePage from "@/components/HomePage";
 import { getHomeData } from "@/lib/events";
 import { publicCategoryOptions } from "@/lib/category-popularity";
+import { initialCategoryButtonCounts } from "@/lib/public-category-counts";
 import { parsePublicFilterParams } from "@/lib/filters";
 import type { Metadata } from "next";
 import { listingMetadata } from "@/lib/listing-metadata";
@@ -24,14 +25,18 @@ type SearchParams = Record<string, string | string[] | undefined>;
 
 async function HomeContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const initialFilters = parsePublicFilterParams(await searchParams);
-  const { events, featuredEvents, eventSearch, categories, activeCityLocations } = await getHomeData({
+  const searchOptions = {
     dateFilter: initialFilters.dateFilter ?? "all",
     customDate: initialFilters.customDate,
     query: initialFilters.query,
     priceMode: initialFilters.priceMode ?? "all",
     maxPrice: initialFilters.maxPrice,
     sortBy: "date"
-  });
+  } as const;
+  const [{ events, featuredEvents, eventSearch, categories, activeCityLocations }, initialCategoryCounts] = await Promise.all([
+    getHomeData(searchOptions),
+    initialCategoryButtonCounts(searchOptions)
+  ]);
 
   return (
     <HomePage
@@ -39,6 +44,7 @@ async function HomeContent({ searchParams }: { searchParams: Promise<SearchParam
       initialFeaturedEvents={featuredEvents}
       initialEventSearch={eventSearch}
       categoryOptions={await publicCategoryOptions(categories)}
+      initialCategoryCounts={initialCategoryCounts}
       initialFilters={initialFilters}
       activeCityLocations={activeCityLocations}
     />
