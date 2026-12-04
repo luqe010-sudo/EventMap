@@ -9,6 +9,7 @@ import {
   getOrganizerEventEditorOptions,
   getOrganizerEventForEdit,
   getOrganizerEventModerationLogs,
+  getOrganizerEventTagIds,
   organizerUpdateEventAction
 } from "@/lib/organizer-events";
 
@@ -24,10 +25,11 @@ export default async function OrganizerEditEventPage({ params, searchParams }: {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
 
   const { save } = await searchParams;
-  const [event, options, moderationLogs] = await Promise.all([
+  const [event, options, moderationLogs, tagIds] = await Promise.all([
     getOrganizerEventForEdit(id),
     getOrganizerEventEditorOptions(`/organizer/events/${encodeURIComponent(id)}/edit`),
-    getOrganizerEventModerationLogs(id)
+    getOrganizerEventModerationLogs(id),
+    getOrganizerEventTagIds(id)
   ]);
 
   if (!event) notFound();
@@ -52,6 +54,7 @@ export default async function OrganizerEditEventPage({ params, searchParams }: {
             event={event}
             options={options}
             mode="organizer"
+            tagIds={tagIds}
             submitLabel={event.status === "published" ? "Zapisz i wyślij do sprawdzenia" : "Zapisz zmiany"}
           />
         </section>

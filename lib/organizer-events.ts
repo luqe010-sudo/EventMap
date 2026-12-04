@@ -7,7 +7,8 @@ import { getCurrentUserContext, getPrimaryOrganizerId, listOrganizerMemberships,
 import { createSupabaseUserClient } from "@/lib/supabase-user";
 import type { Database } from "@/database.types";
 import { editableEventSelect, formString, type EditableEvent } from "@/lib/event-editor";
-import { buildEventWritePayload, eventPreparationFailure, saveEventSource } from "@/lib/event-editor-server";
+import { buildEventWritePayload, eventPreparationFailure, listEventTagGroups, readEventTagIds, replaceEventTags, saveEventSource } from "@/lib/event-editor-server";
+import { assertEventTagLimit, MAX_ORGANIZER_EVENT_TAGS, readEventTagSelection } from "@/lib/tag-editor";
 import { EventValidationError, eventTextLimits, eventValidationState, type EventEditorState } from "@/lib/event-editor-validation";
 import { completeEventWrite, eventWriteFailure } from "@/lib/event-save-feedback";
 import { revalidatePublicEventCache } from "@/lib/public-event-cache";
@@ -285,13 +286,14 @@ export async function getOrganizerEventEditorOptions(next = "/organizer") {
   const access = await requireOrganizerAccess(next);
   const organizerIds = getOrganizerIds(access.memberships);
   const supabase = await createSupabaseUserClient();
-  const [categories, locations] = await Promise.all([
+  const [categories, locations, tagGroups] = await Promise.all([
     supabase.from("categories").select("id, name").order("name", { ascending: true }),
     supabase
       .from("locations")
       .select("id, name, address, city_id, latitude, longitude, postal_code, voivodeship, county, municipality, city:cities(name)")
       .order("name", { ascending: true })
-      .limit(500)
+      .limit(500),
+    listEventTagGroups()
   ]);
 
   if (categories.error) throw new Error(`Nie udalo sie pobrac kategorii: ${categories.error.message}`);
@@ -304,8 +306,16 @@ export async function getOrganizerEventEditorOptions(next = "/organizer") {
       .filter((item) => item.organizer_id && item.organizer)
       .map((item) => ({ id: item.organizer_id!, name: item.organizer!.name })),
     primaryOrganizerId: getPrimaryOrganizerId(access.memberships),
-    hasOrganizer: organizerIds.length > 0
+    hasOrganizer: organizerIds.length > 0,
+    tagGroups
   };
+}
+
+/** Saved tag ids of an own event for the form; null when not owned or unreadable (the form keeps them). */
+export async function getOrganizerEventTagIds(eventId: string) {
+  const event = await getOrganizerEventForEdit(eventId);
+  if (!event) return null;
+  return readEventTagIds(eventId);
 }
 
 export async function getOrganizerEventForEdit(eventId: string) {
@@ -355,7 +365,9 @@ export async function organizerCreateEventAction(_previous: EventEditorState, fo
   const organizerId = getAllowedOrganizerId(formData, organizerIds);
   const supabase = await createSupabaseUserClient();
   let event: EventInsert;
+  let tagIds: string[] | null;
   try {
+    tagIds = readEventTagSelection(formData, { max: MAX_ORGANIZER_EVENT_TAGS });
     event = await buildEventWritePayload(formData, {
       mode: "create", organizerId, status: "pending_review", createdBy: access.userId
     }) as EventInsert;
@@ -379,9 +391,12 @@ export async function organizerCreateEventAction(_previous: EventEditorState, fo
     if (!data || data.id !== eventId) throw new Error("Event insert was not confirmed");
   } catch (error) { revalidateOrganizerPaths(); return eventWriteFailure(error, "organizer", eventId); }
   revalidateOrganizerPaths();
-  const incomplete = await completeEventWrite("organizer", eventId, [
-    { label: "źródła", run: () => saveEventSource(eventId, formData, "organizer") }
-  ]);
+  const followups = [{ label: "źródła", run: () => saveEventSource(eventId, formData, "organizer") }];
+  if (tagIds?.length) {
+    const selected = tagIds;
+    followups.push({ label: "tagów", run: () => saveOrganizerEventTags(eventId, selected) });
+  }
+  const incomplete = await completeEventWrite("organizer", eventId, followups);
   if (incomplete) return incomplete;
   redirect(`/organizer/events/${eventId}/edit`);
 }
@@ -400,7 +415,9 @@ export async function organizerUpdateEventAction(eventId: string, _previous: Eve
   }
   const nextStatus = resubmit || existing.status === "published" ? "pending_review" : existing.status ?? "pending_review";
   let event;
+  let tagIds: string[] | null;
   try {
+    tagIds = readEventTagSelection(formData, { max: MAX_ORGANIZER_EVENT_TAGS });
     event = await buildEventWritePayload(formData, {
       mode: "update", existing, organizerId: existing.organizer_id ?? existing.submitted_by_organizer_id, status: nextStatus
     });
@@ -428,9 +445,14 @@ export async function organizerUpdateEventAction(eventId: string, _previous: Eve
     if (updated?.id !== eventId) throw new Error("Event update affected no matching row");
   } catch (error) { revalidateOrganizerPaths(); return eventWriteFailure(error, "organizer", eventId); }
   revalidateOrganizerPaths();
-  const incomplete = await completeEventWrite("organizer", eventId, [
-    { label: "źródła", run: () => saveEventSource(eventId, formData, "organizer", { clearWhenBlank: true }) }
-  ]);
+  // Tags are written after the event update, which already moved a published event back to
+  // pending_review: an organizer never changes the tags of a live event without review.
+  const followups = [{ label: "źródła", run: () => saveEventSource(eventId, formData, "organizer", { clearWhenBlank: true }) }];
+  if (tagIds) {
+    const selected = tagIds;
+    followups.push({ label: "tagów", run: () => saveOrganizerEventTags(eventId, selected) });
+  }
+  const incomplete = await completeEventWrite("organizer", eventId, followups);
   if (incomplete) return incomplete;
   redirect("/organizer");
 }
@@ -488,10 +510,17 @@ export async function organizerDuplicateEventAction(eventId: string) {
   if (source?.source_name) sourceForm.set("source_name", source.source_name);
   if (source?.source_url) sourceForm.set("source_url", source.source_url);
   if (source?.source_type) sourceForm.set("source_type", source.source_type);
-  const incomplete = await completeEventWrite("organizer", duplicateId, [
+  const sourceIncomplete = await completeEventWrite("organizer", duplicateId, [
     { label: "źródła", run: () => saveEventSource(duplicateId, sourceForm, "organizer") }
   ]);
-  redirect(`/organizer/events/${duplicateId}/edit${incomplete ? "?save=source-unconfirmed" : ""}`);
+  const tagsIncomplete = await completeEventWrite("organizer", duplicateId, [
+    { label: "tagów", run: async () => {
+      const tagIds = await readEventTagIds(eventId);
+      if (tagIds?.length) await saveOrganizerEventTags(duplicateId, tagIds.slice(0, MAX_ORGANIZER_EVENT_TAGS));
+    } }
+  ]);
+  const notice = sourceIncomplete ? "source-unconfirmed" : tagsIncomplete ? "tags-unconfirmed" : null;
+  redirect(`/organizer/events/${duplicateId}/edit${notice ? `?save=${notice}` : ""}`);
 }
 
 export async function organizerHideEventAction(eventId: string): Promise<OrganizerEventActionState> {
@@ -642,6 +671,32 @@ async function updateOrganizerOwnedEvent(eventId: string, payload: EventUpdate) 
 
   if (error) throw new Error(`Nie udalo sie zaktualizowac wydarzenia: ${error.message}`);
   if (data?.id !== eventId) throw new Error("Nie potwierdzono zmiany własnego wydarzenia.");
+}
+
+/**
+ * Saves the tags of an organizer's own event (not exported: no endpoint of its own). Checks on
+ * the server, whatever the form sent: the user is an organizer, the event was submitted by an
+ * organizer they belong to (organizer_users), it is not published, and at most 5 tags.
+ */
+async function saveOrganizerEventTags(eventId: string, tagIds: readonly string[]) {
+  assertEventTagLimit(tagIds, MAX_ORGANIZER_EVENT_TAGS);
+  const access = await requireOrganizerAccess("/organizer/events");
+  const organizerIds = getOrganizerIds(access.memberships);
+  if (!organizerIds.length) throw new Error("Konto nie jest połączone z organizatorem.");
+
+  const supabase = await createSupabaseUserClient();
+  const { data: owned, error } = await supabase
+    .from("events")
+    .select("id, status, submitted_by_organizer_id")
+    .eq("id", eventId)
+    .in("submitted_by_organizer_id", organizerIds)
+    .maybeSingle();
+  if (error) throw new Error(`Nie udalo sie sprawdzic wydarzenia: ${error.message}`);
+  if (owned?.id !== eventId || !owned.submitted_by_organizer_id || !organizerIds.includes(owned.submitted_by_organizer_id)) {
+    throw new Error("Tagi można zmieniać tylko we własnych wydarzeniach.");
+  }
+  if (owned.status === "published") throw new Error("Opublikowane wydarzenie musi wrócić do sprawdzenia przed zmianą tagów.");
+  await replaceEventTags(eventId, tagIds);
 }
 
 function getOrganizerIds(memberships: OrganizerMembership[]) {

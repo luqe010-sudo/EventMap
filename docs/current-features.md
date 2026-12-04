@@ -1,5 +1,13 @@
 # Current Features
 
+## Hasztagi w panelach admina i organizatora — 2026-12-04
+
+- Formularz wydarzenia (admin i organizator) ma sekcję „Hasztagi”: tagi z listy jako przyciski-pigułki w grupach z `lib/event-tags.ts` (Dla kogo, Miejsce, Cel i sezon, Forma, Gatunek i temat; tagi dodane później przez admina w grupie „Inne”). Organizator wybiera najwyżej 5 — licznik „Wybrano X z 5”, a po wybraniu piątego pozostałe są wyłączone; serwer odrzuca więcej z błędem przy polu, zanim cokolwiek zapisze. Admin nie ma limitu.
+- Przy edycji zaznaczone są zapisane tagi. Gdy listy tagów albo tagów wydarzenia nie da się odczytać, sekcja pokazuje komunikat, a zapis nie zmienia tagów.
+- Nowa strona `/admin/tags` (menu „Słowniki” → „Tagi”): lista tagów z hasztagiem, slugiem (odnośnik do `/tag/<slug>`) i grupą, dodawanie tagu (nazwa, opcjonalny slug generowany z nazwy, bez polskich znaków) i zmiana nazwy w wierszu. Zajęty slug daje komunikat zamiast błędu.
+- **SQL:** zapis tagów wymaga polityk z `docs/category-taxonomy-tag-write-policies.sql` (według właściciela wykonane 2026-12-04 w Supabase SQL Editor). Bez nich wydarzenie zapisuje się normalnie, a formularz zgłasza, że zapisu tagów nie potwierdzono; dodanie tagu w `/admin/tags` kończy się komunikatem o braku uprawnień.
+- Zasady: `docs/business-rules.md` („Tagi (hasztagi)”). Testy: `tests/event-tag-panels.test.ts`.
+
 ## Dwa układy: telefon do 1023 px, desktop od 1024 px — 2026-12-04
 
 - Serwis ma już tylko dwa układy. Do 1023 px (telefony i tablety w pionie) działa widok telefonu: nagłówek z hamburgerem, logo i dzwonkiem, hero z kafelkami kategorii, karuzele, dolne menu Odkryj / Mapa / Zapisane / Profil, mapa na pełnym ekranie i szczegóły wydarzenia w aplikacji. Od 1024 px działa szeroki układ z górnym paskiem, menu bocznym i kolumnami. Wcześniej między 761 a 1023 px pokazywał się trzeci, stary desktopowy wygląd (logo po lewej, hamburger po prawej, przyciski kategorii w rzędzie, mapa w bocznej kolumnie). Ten zakres został usunięty.

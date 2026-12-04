@@ -5,6 +5,8 @@ import type { EditableEvent, EventEditorOptions } from "@/lib/event-editor";
 import { eventStatuses, formatEventStatus, toDateTimeLocal } from "@/lib/event-editor";
 import { eventTextLimits, type EventEditorState } from "@/lib/event-editor-validation";
 import LocationSection from "@/components/LocationSection";
+import EventTagPicker from "@/components/EventTagPicker";
+import { EVENT_TAG_FIELD, MAX_ORGANIZER_EVENT_TAGS } from "@/lib/tag-editor";
 import { getDateKeyInAppTimeZone } from "@/lib/date-format";
 
 type EventEditorFormProps = {
@@ -13,6 +15,8 @@ type EventEditorFormProps = {
   options: EventEditorOptions;
   mode: "admin" | "organizer";
   submitLabel: string;
+  /** Saved tag ids of the edited event; null when they could not be read (tags are then kept). */
+  tagIds?: string[] | null;
 };
 
 export default function EventEditorForm({
@@ -20,7 +24,8 @@ export default function EventEditorForm({
   event,
   options,
   mode,
-  submitLabel
+  submitLabel,
+  tagIds = []
 }: EventEditorFormProps) {
   const source = event?.sources?.[0];
   const selectedOrganizerId = event?.organizer_id ?? (mode === "organizer" ? options.organizers[0]?.id ?? "" : "");
@@ -164,6 +169,13 @@ export default function EventEditorForm({
           </>
         ) : null}
       </div>
+
+      <EventTagPicker
+        groups={options.tagGroups}
+        selectedIds={tagIds}
+        max={mode === "organizer" ? MAX_ORGANIZER_EVENT_TAGS : null}
+        error={state.fieldErrors[EVENT_TAG_FIELD]}
+      />
 
       {mode === "admin" ? (
         <label>

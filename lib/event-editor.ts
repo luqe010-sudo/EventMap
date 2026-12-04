@@ -1,6 +1,7 @@
 import type { Database } from "@/database.types";
 import { APP_TIME_ZONE, dateTimeLocalToUtcIso, toAppDate } from "@/lib/date-format";
 import { slugify } from "@/lib/slugify";
+import type { EventTagGroup } from "@/lib/tag-editor";
 
 type Tables = Database["public"]["Tables"];
 
@@ -15,6 +16,8 @@ export type EventEditorOptions = {
   > & {
     city: Pick<Tables["cities"]["Row"], "name"> | null;
   }>;
+  /** Hashtag picker groups; null when the tag list could not be read (saved tags are kept). */
+  tagGroups?: EventTagGroup[] | null;
 };
 
 export type EditableEvent = Tables["events"]["Row"] & {

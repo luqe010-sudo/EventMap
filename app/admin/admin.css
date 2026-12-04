@@ -507,3 +507,18 @@ a.admPagerButton:hover { border-color: var(--adm-line-strong); color: var(--adm-
   .admQuickGrid { grid-template-columns: 1fr; }
   .admTable [data-col="title"], .admTable [data-col="name"] { min-width: 180px; }
 }
+
+/* ---------- Tag list (app/admin/tags) ---------- */
+.admTagAdd {
+  flex: none; display: grid; gap: 10px; margin-bottom: 12px; padding: 14px 16px;
+  border: 1px solid var(--adm-line); border-radius: var(--adm-radius); background: var(--adm-surface);
+}
+.admTagAdd h2 { margin: 0; font-size: 1rem; }
+.admTagForm { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.admTagForm label { display: grid; gap: 4px; flex: 1 1 200px; font-size: 0.78rem; font-weight: 700; color: var(--adm-text-3); }
+.admTagForm input, .admTagRename input {
+  min-height: 34px; padding: 0 10px; border: 1px solid var(--adm-line); border-radius: 8px;
+  background: var(--adm-surface-2); color: var(--adm-text); font: inherit; font-size: 0.875rem;
+}
+.admTagRename { display: flex; align-items: center; gap: 6px; padding-block: 6px; }
+.admTagRename input { min-width: 0; width: min(100%, 220px); }

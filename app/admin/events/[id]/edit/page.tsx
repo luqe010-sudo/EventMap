@@ -4,7 +4,8 @@ import EventEditorForm from "@/components/EventEditorForm";
 import {
   adminUpdateEventAction,
   getAdminEventEditorOptions,
-  getAdminEventForEdit
+  getAdminEventForEdit,
+  getAdminEventTagIds
 } from "@/lib/admin-events";
 
 type Params = { id: string };
@@ -13,9 +14,10 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminEditEventPage({ params }: { params: Promise<Params> }) {
   const { id } = await params;
-  const [event, options] = await Promise.all([
+  const [event, options, tagIds] = await Promise.all([
     getAdminEventForEdit(id),
-    getAdminEventEditorOptions()
+    getAdminEventEditorOptions(),
+    getAdminEventTagIds(id)
   ]);
 
   if (!event) notFound();
@@ -38,6 +40,7 @@ export default async function AdminEditEventPage({ params }: { params: Promise<P
           options={options}
           mode="admin"
           submitLabel="Zapisz wydarzenie"
+          tagIds={tagIds}
         />
       </section>
     </main>
