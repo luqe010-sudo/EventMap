@@ -1,6 +1,6 @@
 # Nowe kategorie i hasztagi — plan wdrożenia
 
-Status 2026-12-04: **etap 0 na produkcji (PR #20, merge `c0af2e0`); etap 1 wykonany przez właściciela 2026-12-04 w Supabase SQL Editor; etap 2 zastosowany 2026-12-04 (1654 zmiany, raport `category-taxonomy-runs/2026-12-04-applied.json`); etap 3 — część publiczna na produkcji (PR #22), panele na gałęzi `claude/tag-panels-1b1b07` (SQL [`category-taxonomy-tag-write-policies.sql`](category-taxonomy-tag-write-policies.sql) wykonany przez właściciela 2026-12-04); etap 4 przed nami.** Decyzje z sekcji „Do potwierdzenia” zatwierdzone 2026-12-04 (punkty 1–3), czeka wynik inwentaryzacji. Właściciel zatwierdził model 2026-12-04:
+Status 2026-12-04: **etap 0 na produkcji (PR #20, merge `c0af2e0`); etap 1 wykonany przez właściciela 2026-12-04 w Supabase SQL Editor; etap 2 zastosowany 2026-12-04 (1654 zmiany, raport `category-taxonomy-runs/2026-12-04-applied.json`); etap 3 — część publiczna na produkcji (PR #22), panele na produkcji (PR #24, merge `60da628`) (SQL [`category-taxonomy-tag-write-policies.sql`](category-taxonomy-tag-write-policies.sql) wykonany przez właściciela 2026-12-04); etap 4 przed nami.** Decyzje z sekcji „Do potwierdzenia” zatwierdzone 2026-12-04 (punkty 1–3), czeka wynik inwentaryzacji. Właściciel zatwierdził model 2026-12-04:
 
 - **kategoria** mówi, jakiego rodzaju jest wydarzenie, i każde wydarzenie ma dokładnie jedną (`events.category_id`);
 - **odbiorcy, cel, sezon, miejsce i gatunek** są tagami (`tags`, `event_tags`) pokazywanymi na stronie jak hasztagi (`#DlaDzieci`).
