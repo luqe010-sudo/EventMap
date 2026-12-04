@@ -28,7 +28,7 @@ import WideRail, { WideRailSection } from "@/components/WideRail";
 import WideHomeControls from "@/components/WideHomeControls";
 import { addDaysToDateKey, formatPolishDate, getDateKeyInAppTimeZone } from "@/lib/date-format";
 import ValueProps from "@/components/ValueProps";
-import { toSlug, toPluralCategoryName, toPluralCategorySlug, formatInCity, buildSearchUrl, eventPath } from "@/lib/slugs";
+import { toSlug, toPluralCategoryName, toPluralCategorySlug, categorySlugForName, formatInCity, buildSearchUrl, eventPath } from "@/lib/slugs";
 import { generateSeoText } from "@/lib/seo-texts";
 import { hasLocationCoordinates, PUBLIC_EVENT_QUERY_MAX_LENGTH } from "@/lib/event-search";
 import { WORKSPACE_RETURN_STORAGE_KEY, restorePublicWorkspaceSearch, storeWorkspaceReturn } from "@/lib/public-workspace-history";
@@ -279,7 +279,7 @@ export default function HomePage({
       return `Kalendarz: ${toPluralCategoryName(activeCategory).toLowerCase()} ${activeLocationPhrase}`;
     }
     if (activeCategory) {
-      if (isListingPage && toPluralCategorySlug(toSlug(activeCategory)) === "koncerty") return "Wszystkie koncerty";
+      if (isListingPage && categorySlugForName(activeCategory, categoryOptions) === "koncerty") return "Wszystkie koncerty";
       return `Wydarzenia z kategorii ${toPluralCategoryName(activeCategory)} w Polsce`;
     }
     if (activeLocationPhrase) {
@@ -345,6 +345,7 @@ export default function HomePage({
     () => buildDiscoverySections(filteredEvents, {
       dateFilter,
       category,
+      categoryOptions,
       priceMode,
       locationLabel: activeLocationLabel,
       shownEventIds: featuredEvents.map(({ event }) => event.id)
@@ -484,7 +485,7 @@ export default function HomePage({
       setCustomDate("");
     }
     if (section.filters?.category) {
-      const slug = toPluralCategorySlug(toSlug(section.filters.category));
+      const slug = categorySlugForName(section.filters.category, categoryOptions);
       const option = categoryOptions.find((item) => toPluralCategorySlug(item.slug) === slug);
       setCategory(option?.name ?? section.filters.category);
     }
@@ -548,7 +549,7 @@ export default function HomePage({
   const currentSearchUrl = useCallback(() => {
     // Resolve category slug (or undefined if "Wszystkie")
     const catSlug = category !== "Wszystkie"
-      ? toPluralCategorySlug(toSlug(category))
+      ? categorySlugForName(category, categoryOptions)
       : undefined;
 
     // Resolve location
@@ -591,7 +592,7 @@ export default function HomePage({
     if (searchQuery) params.set("q", searchQuery);
 
     if (category !== "Wszystkie") {
-      params.set("categorySlug", toPluralCategorySlug(toSlug(category)));
+      params.set("categorySlug", categorySlugForName(category, categoryOptions));
     }
 
     if (!isAllPoland && isKnownCity(location)) {
@@ -1421,7 +1422,7 @@ export default function HomePage({
             <>
               <span className="separator">›</span>
               {activeLocation || dateFilter !== "all" ? (
-                <Link href={`/${toPluralCategorySlug(toSlug(activeCategory))}`}>{toPluralCategoryName(activeCategory)}</Link>
+                <Link href={`/${categorySlugForName(activeCategory, categoryOptions)}`}>{toPluralCategoryName(activeCategory)}</Link>
               ) : (
                 <span className="current">{toPluralCategoryName(activeCategory)}</span>
               )}
@@ -1432,7 +1433,7 @@ export default function HomePage({
               <span className="separator">›</span>
               {dateFilter !== "all" ? (
                 <Link href={activeCategory
-                  ? buildCategoryLocationHref(toSlug(activeCategory), activeLocation)
+                  ? buildCategoryLocationHref(categorySlugForName(activeCategory, categoryOptions), activeLocation)
                   : activeLocation.slug
                     ? `/${activeLocation.slug}`
                     : currentSearchUrl()
@@ -1655,7 +1656,7 @@ export default function HomePage({
                 {POPULAR_CITIES.map((city) => (
                   <Link
                     key={city.slug}
-                    href={buildCategoryLocationHref(toSlug(activeCategory), locationBySlug.get(city.slug) ?? {
+                    href={buildCategoryLocationHref(categorySlugForName(activeCategory, categoryOptions), locationBySlug.get(city.slug) ?? {
                       label: city.label,
                       aliases: [city.slug],
                       slug: city.slug,

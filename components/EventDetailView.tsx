@@ -20,7 +20,7 @@ import { formatEventCardPrice, formatOccurrenceDate } from "@/lib/event-presenta
 import { formatMoreOccurrences } from "@/lib/event-occurrences";
 import { hasLocationCoordinates } from "@/lib/event-search";
 import { getEventDirectionsUrl } from "@/lib/event-directions";
-import { categoryPath, eventPath, toSlug, toPluralCategoryName, toPluralCategorySlug, formatInCity } from "@/lib/slugs";
+import { eventPath, toSlug, toPluralCategoryName, toPluralCategorySlug, formatInCity } from "@/lib/slugs";
 
 type EventDetailViewProps = {
   event: EventItem;
@@ -76,7 +76,7 @@ export default function EventDetailView({
   const isPast = isPastEvent(event);
   const similarEventsHref = relatedEvents.length
     ? "#podobne-wydarzenia"
-    : categoryPath(event.category);
+    : `/${categorySlug}`;
   const googleMapsUrl = getEventDirectionsUrl(event);
   const otherOccurrences = event.otherOccurrences ?? [];
   const categoryOption = { name: event.category, slug: categorySlug, icon: event.categoryRelation?.icon ?? null, color: event.categoryColor };
