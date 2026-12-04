@@ -3,7 +3,7 @@ import type { EventItem } from "@/lib/events";
 import { eventHashtags } from "@/lib/event-tags";
 
 type EventHashtagsProps = {
-  event: Pick<EventItem, "title" | "short_description" | "startDate" | "categorySlug" | "tags" | "price_type" | "price">;
+  event: Pick<EventItem, "title" | "short_description" | "startDate" | "endDate" | "is_all_day" | "categorySlug" | "tags" | "price_type" | "price">;
   /** Cards sit inside a link: plain text, at most `limit`. The page: every hashtag, as links. */
   variant: "card" | "page";
   limit?: number;
