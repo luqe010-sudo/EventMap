@@ -516,6 +516,32 @@ html:root .siteWrapper .cookieBanner { border: 0; background: var(--ui-s2); box-
   html:root .siteWrapper .homePage .discoverySearchRailArrow { top: 32px; }
 }
 
+/* Round category icons (phone and desktop): a long name ("Warsztaty i edukacja") wraps to a second
+   line under the icon instead of widening the button; a single long word ("Charytatywne") keeps
+   one line and widens the column a little, never breaking inside the word. */
+html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button,
+html:root .siteWrapper .homePage .discoverySearchMore {
+  white-space: normal;
+}
+html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button > span,
+html:root .siteWrapper .homePage .discoverySearchMore > span:not(.discoverySearchFilterCount) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.2;
+  text-align: center;
+}
+@media (max-width: 1023px) {
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button,
+  html:root .siteWrapper .homePage .discoverySearchMore { min-width: 76px; max-width: 96px; min-height: 94px; }
+}
+@media (min-width: 1024px) {
+  html:root .siteWrapper .homePage .discoverySearchCategories .discoverySearchCategoryOptions button,
+  html:root .siteWrapper .homePage .discoverySearchMore { min-width: 84px; max-width: 104px; min-height: 102px; }
+}
+
 /* "Co dziś robimy?": a card with an icon tile instead of a bare link. */
 html:root .siteWrapper .homeIdeas { gap: 10px; }
 html:root .siteWrapper .homeIdeas .homeIdeasWizard {
