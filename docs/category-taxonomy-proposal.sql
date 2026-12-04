@@ -1,4 +1,9 @@
--- DRAFT / REVIEW ONLY. NOT EXECUTED. 2026-12-04.
+-- EXECUTED 2026-12-04 by the owner in the Supabase SQL Editor. Kept as the record; do not run again.
+-- The editor committed every statement on its own, so the temp table below vanished at once and
+-- the final post-check failed with "relation taxonomy_before does not exist" AFTER steps 1-6 had
+-- been committed. Verified instead with docs/category-taxonomy-stage1-verify.sql and the public API.
+-- Later scripts (rollback, stage 4) are single DO blocks for that reason.
+-- Original header: DRAFT / REVIEW ONLY. 2026-12-04.
 -- Category taxonomy, stage 1 (plan: docs/category-taxonomy-plan.md).
 -- Owner approved the model on 2026-12-04: a category says what kind of event it is (one per
 -- event); audience, cause, season and genre become tags shown as hashtags.
@@ -19,13 +24,21 @@
 --      kabaret -> #kabaret, mecze -> #mecze. The last three tags also make the rollback exact.
 --   5. Merges kabaret -> stand-up, mecze -> sport, dozynki -> festyny and deletes the three
 --      emptied categories.
+--   6. Lets the public site read tags: RLS is enabled on tags and event_tags with no policy
+--      at all (inventory 2026-12-04), so the publishable key sees nothing. Adds SELECT-only
+--      policies: every tag, and the tags of published public events. No write policies; the
+--      admin and organizer panels get their own proposal in stage 3.
 --
 -- Not changed: rodzinne, charytatywne and kultura keep their events until stage 2 moves
 -- them; stage 4 (docs/category-taxonomy-cleanup-proposal.sql) removes them. No new tables,
--- no column changes, no RLS changes.
+-- no column changes; RLS only gains the two read policies of step 6.
 --
--- Side effects: every moved event fires the events triggers and the Supabase webhook
--- POST /api/events/markers/revalidate (one cache invalidation per row, ~100-200 rows).
+-- Inventory 2026-12-04: tags and event_tags empty, new slugs free, events_category_id_fkey has
+-- no ON DELETE (a category with events cannot be deleted), no events without a category.
+-- Side effects: 88 moved events (kabaret 50, mecze 36, dozynki 2) fire the only events
+-- trigger, guard_organizer_event_write, which returns at once for postgres. No webhook trigger
+-- was found on events or categories; the public caches pick the change up on their own
+-- freshness limit (map bundle at most 5 minutes).
 
 begin;
 
@@ -67,6 +80,9 @@ begin
   end if;
   if exists (select 1 from public.categories group by slug having count(*) > 1) then
     raise exception 'duplicate category slugs; stop and review';
+  end if;
+  if exists (select 1 from pg_policies where schemaname = 'public' and tablename in ('tags', 'event_tags')) then
+    raise exception 'tags or event_tags already have RLS policies; stop and review step 6';
   end if;
 end
 $preflight$;
@@ -158,6 +174,18 @@ $delete_merged$;
 
 delete from public.categories where slug in ('kabaret', 'mecze', 'dozynki');
 
+-- 6. Public read of the tag vocabulary and of the tags of published public events.
+create policy "tags public read" on public.tags
+  for select to anon, authenticated
+  using (true);
+
+create policy "event_tags public read" on public.event_tags
+  for select to anon, authenticated
+  using (exists (select 1 from public.events e
+                 where e.id = event_tags.event_id
+                   and e.status = 'published'
+                   and e.visibility = 'public'));
+
 -- Post-check: nothing lost, merges add up, tags cover the moved events.
 do $postcheck$
 declare
@@ -189,6 +217,10 @@ begin
   end if;
   if (select count(*) from public.tags where slug in ('dla-dzieci', 'charytatywne', 'dozynki', 'kabaret', 'mecze')) <> 5 then
     raise exception 'seed tags missing';
+  end if;
+  if (select count(*) from pg_policies where schemaname = 'public'
+        and policyname in ('tags public read', 'event_tags public read')) <> 2 then
+    raise exception 'tag read policies missing';
   end if;
 
   raise notice 'category taxonomy stage 1: PASS (% events, % event_tags)',
