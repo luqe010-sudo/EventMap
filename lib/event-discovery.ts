@@ -5,7 +5,7 @@ import type { EventWithDistance } from "./event-groups";
 import { resolveDateRange } from "./date-range";
 import { eventOverlapsWindow } from "./event-dates";
 import { listSeasons, resolveSeasonEdition } from "./seasons";
-import { toPluralCategorySlug, toSlug } from "./slugs";
+import { categorySlugForName, toPluralCategorySlug } from "./slugs";
 import { isFamilyEvent } from "./category-taxonomy";
 
 export type DiscoverySection = {
@@ -19,6 +19,8 @@ export type DiscoverySection = {
 type DiscoveryOptions = {
   dateFilter?: DateFilter;
   category?: EventCategory | "Wszystkie";
+  /** Database categories, to turn the category name into its slug. */
+  categoryOptions?: readonly { name: string; slug: string }[];
   priceMode?: PriceFilterMode;
   now?: Date;
   locationLabel?: string;
@@ -34,7 +36,7 @@ export function buildDiscoverySections(items: EventWithDistance[], options: Disc
   const sections: DiscoverySection[] = [];
   const shown = new Set(options.shownEventIds ?? []);
   const categorySlug = options.category && options.category !== "Wszystkie"
-    ? toPluralCategorySlug(toSlug(options.category))
+    ? categorySlugForName(options.category, options.categoryOptions)
     : undefined;
 
   function add(id: string, title: string, matches: (item: EventWithDistance) => boolean,

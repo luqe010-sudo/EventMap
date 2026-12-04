@@ -29,6 +29,20 @@ export function eventPath(event: Pick<EventItem, "categorySlug" | "category" | "
   return `/${categorySlug}/${citySlug}/${eventSlug}`;
 }
 
+/**
+ * Public URL slug of a category given by its display name. The name is looked up in the database
+ * categories first: names no longer follow slugs ("Teatr i spektakle" is /teatr, "Stand-up i kabaret"
+ * is /stand-up). Slugifying the name is only the fallback for a name missing from the list.
+ */
+export function categorySlugForName(
+  name: string,
+  options: readonly { name: string; slug: string }[] = []
+): string {
+  const wanted = name.trim().toLowerCase();
+  const option = options.find((item) => item.name.trim().toLowerCase() === wanted);
+  return toPluralCategorySlug(option?.slug || toSlug(name));
+}
+
 export function categoryPath(category: string): string {
   return `/${toPluralCategorySlug(toSlug(category))}`;
 }
