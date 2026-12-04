@@ -2,6 +2,7 @@ import type { EventCategory, EventItem } from "./events";
 import type { DateFilter, PriceFilterMode } from "./filters";
 import { slugify } from "./slugify";
 import { cityLocative } from "./city-locative";
+import { pluralCategorySlug } from "./category-taxonomy";
 
 export function toSlug(text: string): string {
   return slugify(text);
@@ -46,17 +47,13 @@ export function toPluralCategoryName(name: string): string {
   return n;
 }
 
+/**
+ * Public URL slug of a category (shared with the engine: engine/src/category-taxonomy.ts).
+ * Old merged slugs (kabaret, mecze, dozynki) are not rewritten here: before the migration they are
+ * still real categories. Their 308 redirects run only once the database lacks them (lib/category-taxonomy.ts).
+ */
 export function toPluralCategorySlug(slug: string): string {
-  const s = slug.trim().toLowerCase();
-  if (s === "koncert") return "koncerty";
-  if (s === "festyn") return "festyny";
-  if (s === "dozynki" || s === "dożynki") return "dozynki";
-  if (s === "rodzina") return "rodzinne";
-  if (s === "motoryzacja") return "motoryzacja";
-  if (s === "kultura") return "kultura";
-  if (s === "festiwal") return "festiwale";
-  if (s === "kabaret") return "kabarety";
-  return s;
+  return pluralCategorySlug(slug);
 }
 
 export function formatInCity(city: string): string {

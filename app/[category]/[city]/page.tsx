@@ -1,7 +1,7 @@
 import { listPublicCategories } from "@/lib/category-popularity";
 import { listingMetadata } from "@/lib/listing-metadata";
 import { cityTimeListingSeo } from "@/lib/listing-seo";
-import { redirectLowercasePath } from "@/lib/canonical-path";
+import { redirectLegacyCategoryPath, redirectLowercasePath } from "@/lib/canonical-path";
 import { serializeJsonLd } from "@/lib/json-ld";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
@@ -136,6 +136,7 @@ export default async function CategoryCityPage({
   if (citySlug === "lokalizacja") {
     const category = await getCategoryBySlugFromDb(categorySlug);
     if (!category) {
+      redirectLegacyCategoryPath([categorySlug, citySlug], resolvedSearchParams);
       notFound();
     }
 
@@ -286,6 +287,9 @@ export default async function CategoryCityPage({
       </>
     );
   }
+
+  // Old category slugs (merged or turned into tags), including /dzis, /weekend and /ten-tydzien.
+  redirectLegacyCategoryPath([categorySlug, citySlug], resolvedSearchParams);
 
   const theme = findDiscoveryTheme(citySlug);
   const place = theme ? await getDiscoveryPlace(categorySlug) : null;

@@ -1,7 +1,7 @@
 import { listPublicCategories } from "@/lib/category-popularity";
 import { listingMetadata } from "@/lib/listing-metadata";
 import { cityListingSeo } from "@/lib/listing-seo";
-import { redirectLowercasePath } from "@/lib/canonical-path";
+import { redirectLegacyCategoryPath, redirectLowercasePath } from "@/lib/canonical-path";
 import { serializeJsonLd } from "@/lib/json-ld";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -127,6 +127,9 @@ export default async function CategoryPage({
       </>
     );
   }
+
+  // Old category slugs (merged or turned into tags) once the database no longer has them.
+  redirectLegacyCategoryPath([categorySlug], rawSearchParams);
 
   // 2. Try to resolve as city
   const cityLocation = await resolveCityLocation(categorySlug);

@@ -472,6 +472,7 @@ URL z kategorią:
 - `/robots.txt` wskazuje `sitemap.xml` i blokuje indeksowanie paneli, API oraz stron logowania/rejestracji.
 - Typowe skany WordPress (`/wp-admin/*`, `/wp-login.php`, `/xmlrpc.php`) dostają szybkie 404 z `X-Robots-Tag: noindex, nofollow`, zamiast wpadać w publiczne trasy wydarzeń.
 - Plik indeksu sitemapy `sitemap.xml` zawiera znacznik `<lastmod>` dla każdego z sub-sitemapów, aby wskazać Google kiedy uległy one zmianie.
+- Strona wydarzenia pod nieaktualnym adresem (inna kategoria lub miasto niż obecne) przekierowuje trwale (308) na adres kanoniczny z zachowaniem filtrów. Stare adresy kategorii usuniętych w reorganizacji kategorii (`/kabarety`, `/mecze`, `/dozynki`, później `/rodzinne`, `/charytatywne`) przekierowują trwale (308) na nową kategorię albo stronę tagu, gdy tych kategorii nie będzie już w bazie (`docs/category-taxonomy-plan.md`).
 - Adresy URL generowane przez `eventPath()` są zawsze sprowadzane do małych liter (`.toLowerCase()`). Dynamiczna strona szczegółów wydarzenia ma wbudowany redirect (HTTP 307) ze ścieżek z wielkimi literami na ich kanoniczny odpowiednik z małymi literami, co eliminuje problem duplikatów URL-i.
 - Strona główna posiada kanoniczny link `/` w głównym layoucie, aby zabezpieczyć ją przed powstawaniem duplikatów z parametrami UTM lub parametrami wyszukiwania.
 - Zaimplementowano skrypty strukturyzowanych danych `BreadcrumbList` w formacie JSON-LD dla stron wydarzenia, kategorii oraz miast, aby ułatwić wyszukiwarce prezentację ścieżki w wynikach wyszukiwania.

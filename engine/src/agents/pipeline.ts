@@ -11,6 +11,7 @@ import { factsForWriter, SOURCE_NOTE, writeDescriptions } from "../content.ts";
 import { type Db, json, nowIso } from "../db.ts";
 import { classifyEventForDiscovery } from "../event-classification.ts";
 import { type EventFacts, normalizeText, sha256 } from "../facts.ts";
+import { assignableCategorySlugs, resolveAssignableCategory } from "../category-taxonomy.ts";
 import { assessQuality, classifyCategory, type EventRef, fallbackCategory, fallbackStrength, inPoland, isCollapsedStart, isSameEvent, type QualityIssue } from "../quality.ts";
 import { getSource, updateSource } from "../sources.ts";
 import { ensureOwnerPolicyDecision, ownerPolicies, sourceContext } from "../owner-policy.ts";
@@ -338,17 +339,21 @@ export const qualityAgent: AgentDefinition = {
       }
       const catalog = await ctx.services.catalog();
       if (!catalog) throw new DeferError("Brak katalogu kategorii.", HOUR);
-      const available = new Set(catalog.categories.keys());
+      // Parent and old to-be-tag categories are never given once the target taxonomy exists (category-taxonomy.ts).
+      const available = assignableCategorySlugs(new Set(catalog.categories.keys()));
       let categorySlug = classifyCategory(facts, available);
       let categoryFromFallback: false | "strong" | "weak" = false;
       let categoryFromAi = false;
       if (categorySlug === "inne" || !categorySlug) {
         // Rules found nothing: a cached AI answer (title only) wins over the source fallback.
         const cached = recall<{ slug: string | null; confidence: string } | null>(ctx.db, "ai_category", normalizeText(facts.title), null);
-        if (cached?.slug && cached.confidence === "high" && cached.slug !== "inne" && available.has(cached.slug)) {
-          categorySlug = cached.slug;
+        const cachedSlug = resolveAssignableCategory(cached?.slug, available);
+        // An answer from the old category set that no longer applies (e.g. "kultura") is asked again once.
+        const outdated = Boolean(cached?.slug) && !cachedSlug;
+        if (cachedSlug && cached?.confidence === "high" && cachedSlug !== "inne") {
+          categorySlug = cachedSlug;
           categoryFromAi = true;
-        } else if (!cached && !job.payload.skipAi && aiTaskEnabled(ctx.db, ctx.config, "categorize")) {
+        } else if ((!cached || outdated) && !job.payload.skipAi && aiTaskEnabled(ctx.db, ctx.config, "categorize")) {
           setCandidate(ctx.db, row.id, { status: "ai_category_pending" });
           ctx.enqueue("ai.categorize_batch", {}, { dedupeKey: "ai:categorize", priority: 60, runAfter: new Date(ctx.now().getTime() + 2 * 60_000) });
           return { awaitingAi: "categorize" };
@@ -356,7 +361,8 @@ export const qualityAgent: AgentDefinition = {
       }
       if (!categoryFromAi && (categorySlug === "inne" || !categorySlug)) {
         const source = getSource(ctx.db, row.source_id);
-        const sourceDefault = recall<string | null>(ctx.db, "default_category", String(row.source_id), null);
+        // Remembered from curated history, possibly an old slug: follows its merge or is skipped.
+        const sourceDefault = resolveAssignableCategory(recall<string | null>(ctx.db, "default_category", String(row.source_id), null), available);
         const fallback = fallbackCategory(facts, sourceDefault, source?.name ?? null, available);
         if (fallback) {
           categorySlug = fallback;

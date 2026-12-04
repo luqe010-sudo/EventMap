@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/HomePage", () => ({ default: () => null }));
 vi.mock("@/components/EventDetailView", () => ({ default: () => null }));
-vi.mock("next/navigation", () => ({ redirect: vi.fn(), notFound: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect: vi.fn(), permanentRedirect: vi.fn(), notFound: vi.fn() }));
 vi.mock("@/lib/geocoding", () => ({ searchAddress: vi.fn() }));
 vi.mock("@/lib/events", () => ({
   getCategoryBySlugFromDb: vi.fn(), listCategories: vi.fn(), listPublicCategoryCityRoutes: vi.fn(),
@@ -16,7 +16,7 @@ import CategoryCityPage from "../app/[category]/[city]/page";
 import EventOrTimePage from "../app/[category]/[city]/[event]/page";
 import LocationPage from "../app/lokalizacja/page";
 import HomePage from "../components/HomePage";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { searchAddress } from "../lib/geocoding";
 import {
   getActiveCityLocations, getCategoryBySlugFromDb, getEventBySlug, listCategories, listEvents,
@@ -46,6 +46,7 @@ const geocoded = { displayName: "Małe Miasto", latitude: 51.12345, longitude: 2
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(redirect).mockImplementation((url) => { throw new RouteRedirect(url); });
+  vi.mocked(permanentRedirect).mockImplementation((url) => { throw new RouteRedirect(url); });
   vi.mocked(notFound).mockImplementation(() => { throw new Error("NEXT_NOT_FOUND"); });
   vi.mocked(getCategoryBySlugFromDb).mockImplementation(async (slug) => slug.toLowerCase().startsWith("koncert") ? category : null);
   vi.mocked(resolveCityLocation).mockImplementation(async (slug) => slug.toLowerCase() === "warszawa" ? city : null);
@@ -133,10 +134,12 @@ describe("public route redirects", () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
-  it("retains filters in a canonical direct-event redirect", async () => {
+  it("retains filters in a permanent canonical direct-event redirect", async () => {
     vi.mocked(getEventBySlug).mockResolvedValue({ id: "one", title: "Koncert", slug: "Koncert", category: "Koncerty", categorySlug: "koncerty", city: "warszawa", citySlug: "warszawa" } as EventItem);
     await expect(EventOrTimePage({ params: Promise.resolve({ category: "koncert", city: "warszawa", event: "koncert" }), searchParams: Promise.resolve({ kiedy: "today", cena: "free" }) })).rejects.toThrow(RouteRedirect);
-    const url = new URL(vi.mocked(redirect).mock.calls[0][0], "https://example.invalid");
+    // Permanent: reclassification moves event URLs for good (docs/category-taxonomy-plan.md).
+    expect(redirect).not.toHaveBeenCalled();
+    const url = new URL(vi.mocked(permanentRedirect).mock.calls[0][0], "https://example.invalid");
     expect(url.searchParams.get("kiedy")).toBe("today");
     expect(url.searchParams.get("cena")).toBe("free");
   });
@@ -163,5 +166,33 @@ describe("point search first render", () => {
     await expect(LocationPage({ searchParams: Promise.resolve({ ...point, kiedy: "tomorrow", radius: "30", sort: "nearest" }) })).rejects.toThrow(RouteRedirect);
     expect(searchPublicEvents).not.toHaveBeenCalled();
     expect(redirect).toHaveBeenCalledWith("/?kiedy=tomorrow");
+  });
+});
+
+describe("old category slugs once the database no longer has them", () => {
+  const target = async (page: Promise<unknown>) => {
+    await expect(page).rejects.toThrow(RouteRedirect);
+    expect(redirect).not.toHaveBeenCalled();
+    return vi.mocked(permanentRedirect).mock.calls[0][0];
+  };
+
+  it("redirect permanently to the merged category, keeping the filters", async () => {
+    expect(await target(CategoryPage({ params: Promise.resolve({ category: "kabarety" }), searchParams: Promise.resolve({ cena: "free" }) })))
+      .toBe("/stand-up?cena=free");
+  });
+
+  it("redirect a category and city page to the tag page", async () => {
+    expect(await target(CategoryCityPage({ params: Promise.resolve({ category: "rodzinne", city: "warszawa" }), searchParams: Promise.resolve({}) })))
+      .toBe("/tag/dla-dzieci/warszawa");
+  });
+
+  it("redirect category, city and time pages under the event route", async () => {
+    expect(await target(EventOrTimePage({ params: Promise.resolve({ category: "mecze", city: "warszawa", event: "dzis" }), searchParams: Promise.resolve({}) })))
+      .toBe("/sport/warszawa/dzis");
+  });
+
+  it("leave kept categories alone", async () => {
+    await CategoryPage({ params: Promise.resolve({ category: "koncerty" }), searchParams: Promise.resolve({}) });
+    expect(permanentRedirect).not.toHaveBeenCalled();
   });
 });

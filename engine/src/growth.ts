@@ -44,11 +44,14 @@ export function setEventWeights(db: Db, weights: Partial<EventWeights>): EventWe
  */
 const CATEGORY_DEMAND: Record<string, number> = {
   koncerty: 1, "stand-up": 0.95, kabaret: 0.85, festiwale: 0.95, mecze: 0.85, imprezy: 0.75, targi: 0.6, motoryzacja: 0.6,
-  sport: 0.55, rodzinne: 0.6, kultura: 0.5, charytatywne: 0.4, inne: 0.25
+  sport: 0.55, rodzinne: 0.6, kultura: 0.5, charytatywne: 0.4, inne: 0.25,
+  // Target categories (docs/category-taxonomy-plan.md), same heuristic.
+  teatr: 0.8, wystawy: 0.45, kino: 0.55, warsztaty: 0.45, turystyka: 0.45, festyny: 0.6, kulinaria: 0.6, gry: 0.5
 };
 const CATEGORY_MONETIZATION: Record<string, number> = {
   koncerty: 1, "stand-up": 1, kabaret: 0.9, festiwale: 0.9, mecze: 0.8, imprezy: 0.7, targi: 0.6, motoryzacja: 0.5,
-  sport: 0.5, rodzinne: 0.5, kultura: 0.45, charytatywne: 0.2, inne: 0.2
+  sport: 0.5, rodzinne: 0.5, kultura: 0.45, charytatywne: 0.2, inne: 0.2,
+  teatr: 0.85, wystawy: 0.4, kino: 0.55, warsztaty: 0.4, turystyka: 0.35, festyny: 0.4, kulinaria: 0.5, gry: 0.5
 };
 /** Cities with over ~250k inhabitants (GUS order of magnitude), then regional capitals. Audience-size proxy. */
 const BIG_CITIES = new Set(["warszawa", "krakow", "wroclaw", "lodz", "poznan", "gdansk", "szczecin", "bydgoszcz", "lublin", "bialystok", "katowice", "gdynia"]);

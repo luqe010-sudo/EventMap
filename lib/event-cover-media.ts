@@ -29,8 +29,10 @@ export function getEventCoverPhoto(event: { title: string; categorySlug?: string
 const categoryPhotos: Readonly<Record<string, string>> = {
   koncerty: "concert-crowd", kultura: "cinema", rodzinne: "blocks", sport: "stadium", mecze: "stadium",
   targi: "craft", festyny: "craft", dozynki: "craft", charytatywne: "education",
-  imprezy: "concert-crowd", festiwale: "concert-crowd", "stand-up": "cinema", kabarety: "cinema",
-  motoryzacja: "stadium", inne: "education"
+  imprezy: "concert-crowd", festiwale: "concert-crowd", "stand-up": "cinema", kabaret: "cinema", kabarety: "cinema",
+  motoryzacja: "stadium", inne: "education",
+  teatr: "cinema", wystawy: "craft", kino: "cinema", warsztaty: "education", turystyka: "birds",
+  kulinaria: "craft", gry: "blocks"
 };
 
 export function getEventCategoryCoverPhoto(event: { title: string; categorySlug?: string }) {

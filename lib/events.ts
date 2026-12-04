@@ -12,6 +12,7 @@ import { comparePublicSearchItems, distanceBetweenCoordinates, hasLocationCoordi
 import { PUBLIC_DISCOVERY_TAG_SELECT, readDiscoveryTagSlugs, type DiscoveryTagJoin } from "./discovery-tags";
 import { LISTED_OCCURRENCES_LIMIT, groupOccurrences, occurrenceGroupKey, type EventOccurrence, type OccurrenceGroup } from "./event-occurrences";
 import { eventPath } from "./slugs";
+import { NEW_CATEGORY_SLUGS, TARGET_CATEGORIES } from "./category-taxonomy";
 export { hasLocationCoordinates } from "./event-search";
 export type { EventOccurrence } from "./event-occurrences";
 
@@ -360,40 +361,32 @@ const PUBLIC_SEARCH_SELECT_WITH_INNER_LOCATION = `
   location:locations!inner(id, name, address, city_id, latitude, longitude, city:cities(name, slug))
 `;
 
-export const categories: EventCategory[] = [
-  "Koncert",
-  "Festyn",
-  "Dozynki",
-  "Sport",
-  "Rodzina",
-  "Targi",
-  "Motoryzacja",
-  "Kultura",
-  "Inne"
-];
+/**
+ * Fallback when the categories table cannot be read: the target categories whose slugs exist both
+ * before and after the taxonomy migration (docs/category-taxonomy-plan.md), so every link works.
+ */
+const FALLBACK_CATEGORIES = TARGET_CATEGORIES.filter((category) => !NEW_CATEGORY_SLUGS.includes(category.slug));
+
+export const categories: EventCategory[] = FALLBACK_CATEGORIES.map((category) => category.name);
 
 export const categoryColors: Record<EventCategory, string> = {
-  Koncert: "#8b5cf6",
-  Festyn: "#f59e0b",
-  Dozynki: "#22c55e",
+  Koncerty: "#8b5cf6",
+  Festiwale: "#a855f7",
+  "Imprezy klubowe": "#ec4899",
+  "Teatr i spektakle": "#e0567a",
+  "Stand-up i kabaret": "#84cc16",
+  "Wystawy i sztuka": "#14b8a6",
+  "Kino i film": "#f43f5e",
+  "Warsztaty i edukacja": "#0ea5e9",
   Sport: "#3b82f6",
-  Rodzina: "#ec4899",
-  Targi: "#f97316",
+  "Turystyka i rekreacja": "#16a34a",
+  "Festyny i pikniki": "#f59e0b",
+  "Targi i jarmarki": "#f97316",
+  Kulinaria: "#ea580c",
+  "Gry i konwenty": "#a855f7",
   Motoryzacja: "#6366f1",
   Kultura: "#14b8a6",
   Inne: DEFAULT_CATEGORY_COLOR
-};
-
-export const categoryEmojis: Record<EventCategory, string> = {
-  Koncert: "Muzyka",
-  Festyn: "Festyn",
-  Dozynki: "Dozynki",
-  Sport: "Sport",
-  Rodzina: "Rodzina",
-  Targi: "Targi",
-  Motoryzacja: "Moto",
-  Kultura: "Kultura",
-  Inne: "Inne"
 };
 
 export const knownLocations: KnownLocation[] = [
@@ -1248,10 +1241,10 @@ async function getHomeCategories() {
 }
 
 function getFallbackCategoryOptions(): CategoryOption[] {
-  return categories.map((name) => ({
-    id: name,
+  return FALLBACK_CATEGORIES.map(({ name, slug }) => ({
+    id: slug,
     name,
-    slug: createSlug(name),
+    slug,
     icon: null,
     color: categoryColors[name] ?? DEFAULT_CATEGORY_COLOR
   }));

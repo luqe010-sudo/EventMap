@@ -8,7 +8,10 @@ import { type EventFacts, normalizeText } from "./facts.ts";
 const CATEGORY_NOUN: Record<string, string> = {
   koncerty: "Koncert", kultura: "Wydarzenie kulturalne", rodzinne: "Wydarzenie rodzinne", targi: "Targi / jarmark",
   sport: "Wydarzenie sportowe", mecze: "Mecz", imprezy: "Impreza", festiwale: "Festiwal", charytatywne: "Wydarzenie charytatywne",
-  "stand-up": "Stand-up", kabaret: "Kabaret", motoryzacja: "Wydarzenie motoryzacyjne", inne: "Wydarzenie"
+  "stand-up": "Stand-up", kabaret: "Kabaret", motoryzacja: "Wydarzenie motoryzacyjne", inne: "Wydarzenie",
+  // Target categories (docs/category-taxonomy-plan.md); singular nouns, the template says "odbędzie się".
+  teatr: "Spektakl", wystawy: "Wystawa", kino: "Seans filmowy", warsztaty: "Wydarzenie edukacyjne",
+  turystyka: "Wydarzenie turystyczne", festyny: "Festyn", kulinaria: "Wydarzenie kulinarne", gry: "Wydarzenie dla graczy"
 };
 
 const WEEKDAY_ACCUSATIVE: Record<string, string> = {

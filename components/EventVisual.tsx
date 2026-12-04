@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { CalendarDays, CarFront, HeartHandshake, MicVocal, Music2, PartyPopper, Sprout, Store, Theater, Trophy, UsersRound } from "lucide-react";
+import { CalendarDays, CarFront, Clapperboard, Dices, Drama, GraduationCap, HeartHandshake, MicVocal, Mountain, Music2, Palette, PartyPopper, Sprout, Store, Theater, Trophy, UsersRound, UtensilsCrossed } from "lucide-react";
 import type { EventItem } from "@/lib/events";
 import { formatPolishDate } from "@/lib/date-format";
 import { getEventCategoryCoverPhoto, getEventCoverPhoto } from "@/lib/event-cover-media";
@@ -31,6 +31,14 @@ const categories = {
   festyny: { Icon: PartyPopper, accent: "#f7d598", tint: "#7d4c2d" },
   "stand-up": { Icon: MicVocal, accent: "#f0c0b0", tint: "#703c40" },
   kabaret: { Icon: MicVocal, accent: "#f0c0b0", tint: "#703c40" },
+  kabarety: { Icon: MicVocal, accent: "#f0c0b0", tint: "#703c40" },
+  teatr: { Icon: Drama, accent: "#f3b5c4", tint: "#6a2a3e" },
+  wystawy: { Icon: Palette, accent: "#a8d7c5", tint: "#174a4c" },
+  kino: { Icon: Clapperboard, accent: "#f5b3b8", tint: "#5e2430" },
+  warsztaty: { Icon: GraduationCap, accent: "#a9d8ee", tint: "#1f4a63" },
+  turystyka: { Icon: Mountain, accent: "#b8dfb0", tint: "#2c5530" },
+  kulinaria: { Icon: UtensilsCrossed, accent: "#f6c79e", tint: "#6e3a1e" },
+  gry: { Icon: Dices, accent: "#d6c2f5", tint: "#46306a" },
   charytatywne: { Icon: HeartHandshake, accent: "#d4dcb4", tint: "#4e6240" },
   motoryzacja: { Icon: CarFront, accent: "#b9d5e7", tint: "#344c64" },
   dozynki: { Icon: Sprout, accent: "#e8d3a3", tint: "#5c6034" },
