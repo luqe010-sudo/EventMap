@@ -1,6 +1,6 @@
 # Nowe kategorie i hasztagi — plan wdrożenia
 
-Status 2026-12-04: **etap 0 zaimplementowany na gałęzi `claude/category-taxonomy` (bez commita i bez wdrożenia); SQL NIE wykonany.** Decyzje z sekcji „Do potwierdzenia” zatwierdzone 2026-12-04 (punkty 1–3), czeka wynik inwentaryzacji. Właściciel zatwierdził model 2026-12-04:
+Status 2026-12-04: **etap 0 na produkcji (PR #20, merge `c0af2e0`); etap 1 wykonany przez właściciela 2026-12-04 w Supabase SQL Editor; etap 2 zastosowany 2026-12-04 (1654 zmiany, raport `category-taxonomy-runs/2026-12-04-applied.json`); etap 3 — część publiczna na gałęzi `claude/category-stage3`, panele przed nami; etap 4 przed nami.** Decyzje z sekcji „Do potwierdzenia” zatwierdzone 2026-12-04 (punkty 1–3), czeka wynik inwentaryzacji. Właściciel zatwierdził model 2026-12-04:
 
 - **kategoria** mówi, jakiego rodzaju jest wydarzenie, i każde wydarzenie ma dokładnie jedną (`events.category_id`);
 - **odbiorcy, cel, sezon, miejsce i gatunek** są tagami (`tags`, `event_tags`) pokazywanymi na stronie jak hasztagi (`#DlaDzieci`).
@@ -153,13 +153,14 @@ Formularze admina i organizatora czytają kategorie z bazy, więc nowe pokażą 
 
 ### Etap 1 — migracja SQL (ręcznie)
 
-[`category-taxonomy-proposal.sql`](category-taxonomy-proposal.sql) robi w jednej transakcji pięć rzeczy:
+[`category-taxonomy-proposal.sql`](category-taxonomy-proposal.sql) robi w jednej transakcji sześć rzeczy:
 
 1. dodaje 7 kategorii;
 2. zmienia nazwy 4 kategorii i ustawia `sort_order`;
 3. zakłada 24 tagi;
 4. taguje wydarzenia z `rodzinne`, `charytatywne`, `dozynki`, `kabaret` i `mecze`;
 5. łączy `kabaret` → `stand-up`, `mecze` → `sport`, `dozynki` → `festyny` i usuwa te trzy kategorie.
+6. dodaje polityki RLS tylko do odczytu dla `tags` i `event_tags` (dziś RLS jest włączony bez polityk, więc strona nie widzi tagów).
 
 Preflight przerywa migrację, jeśli brakuje oczekiwanej kategorii, nowy slug jest zajęty albo któryś tag już istnieje. Post-check sprawdza, że żadne wydarzenie nie straciło kategorii, a sumy po połączeniach się zgadzają.
 
@@ -171,7 +172,7 @@ SQL nie przeniesie sensownie wydarzeń z `kultura`, `inne`, `rodzinne`, `charyta
 
 1. `--dry-run` (domyślnie). Używa reguł z etapu 0 (tytuł, słowa kluczowe, nazwa źródła) i zapisuje raport `docs/category-taxonomy-runs/<data>.md` + `.json`. Raport zawiera wydarzenie, kategorię obecną i proponowaną, regułę, która zadziałała, oraz listę „do przeglądu”.
 2. Przegląd raportu i poprawki reguł.
-3. `--apply`. Zapisuje w porcjach po 100. Webhook unieważnia cache przy każdym wierszu, więc porcje ograniczają falę odświeżeń. Zapisuje raport zmian `od → do`.
+3. `--apply`. Zapisuje w porcjach po 100 (inwentaryzacja nie pokazała triggera webhooka na `events`, więc porcje służą głównie temu, by błąd przerwał zapis w przewidywalnym miejscu). Zapisuje raport zmian `od → do`.
 4. `--revert <raport>`. Cofa dokładnie zmiany z raportu.
 
 | Obecna kategoria | Główne przeniesienia | Gdy nic nie pasuje |
@@ -186,6 +187,18 @@ SQL nie przeniesie sensownie wydarzeń z `kultura`, `inne`, `rodzinne`, `charyta
 Listę do przeglądu admin rozstrzyga w panelu wydarzeń. Przy okazji skrypt może proponować tagi gatunków (`#Jazz`, `#Rock`…) z tytułu, ale zapisuje je tylko z flagą `--with-tags`.
 
 ### Etap 3 — hasztagi w aplikacji
+
+**Część publiczna zrobiona 2026-12-04** (gałąź `claude/category-stage3`). Odstępstwa i doprecyzowania względem opisu niżej:
+
+- Tag przechodzi przez istniejące kontrolki kategorii jako slug `tag/<slug>` (opcja kategorii „Dla dzieci” ma slug `tag/dla-dzieci`). Dzięki temu `/${slug}` i `/${slug}/<miasto>` same prowadzą na strony tagów, a `categorySlug=tag/<slug>` w API filtruje po tagu. API przyjmuje też `tag=<slug>`.
+- Przekierowania 308 `rodzinne`/`charytatywne` → `/tag/…` działają od razu, gdy w bazie jest docelowa taksonomia, a nie dopiero po etapie 4 (`redirectRetiredCategoryPath` w `lib/canonical-path.ts`). Po etapie 2 te kategorie są puste, więc ich listy pokazywały 0 wydarzeń.
+- `/kultura` filtruje po kategoriach podrzędnych z `PARENT_CATEGORIES`, nie po `categories.parent_id` (ten ustawi dopiero etap 4). Wynik jest ten sam.
+- Ukrywanie pustych przycisków działa na razie w skali całej Polski (liczniki z cache 1 h), nie wybranego miasta i terminu.
+- `#Bezpłatne` nie jest pokazywany jako hasztag, bo karta ma cenę, a strona wydarzenia etykietę „Bezpłatne”.
+- Tagi wydarzeń czyta osobne zapytanie do `event_tags`, a nie złączenie w `EVENT_SELECT`. Projekt bez uprawnień do `event_tags` pokazuje wtedy wydarzenia bez hasztagów zamiast błędu (tak jak już działało rankingowe wyszukiwanie).
+- **Nie zrobione:** punkt 7 (panele organizatora i admina, lista tagów w panelu admina). Wymaga polityk RLS zapisu dla `event_tags` — osobna propozycja SQL. Punkt 8 w wersji „miasto i termin” — wymaga liczników z bieżących filtrów.
+
+Opis z planu:
 
 1. **`lib/event-tags.ts`**:
    - grupy tagów;
@@ -252,15 +265,22 @@ Preflight odmawia, dopóki którakolwiek z tych trzech kategorii ma jeszcze wyda
 1. ✅ **`kultura` jako kategoria nadrzędna** — zatwierdzone 2026-12-04. Zachowuje 900+ zaindeksowanych adresów `/kultura/<miasto>`.
 2. ✅ **Slug `imprezy` zostaje** przy nowej nazwie „Imprezy klubowe” — zatwierdzone 2026-12-04.
 3. ✅ **Adres stron tagów `/tag/<slug>`** — zatwierdzone 2026-12-04.
-4. ⏳ **Wynik inwentaryzacji**: szkice i moderacja, ograniczenia unikalności, `ON DELETE` klucza `events_category_id_fkey`, RLS `tags`/`event_tags`. Właściciel uruchamia `category-taxonomy-inventory.sql` w Supabase SQL Editor (odczyt kluczem service_role z tego środowiska jest zablokowany).
+4. ✅ **Wynik inwentaryzacji** (2026-12-04, sekcja 7 `category-taxonomy-inventory.sql`):
+   - wszystkie wydarzenia (w tym szkice i moderacja): kultura 1092 (89 w moderacji), koncerty 1090 (17), inne 440 (67), rodzinne 318 (5), targi 124, sport 109, imprezy 88, festiwale 65, stand-up 54, kabaret 50, mecze 36 (5), charytatywne 29, motoryzacja 20, dozynki 2, festyny 0; brak wydarzeń bez kategorii;
+   - `tags` i `event_tags` puste, nowe slugi kategorii i tagów wolne — preflight przejdzie;
+   - `categories.slug` i `tags.slug` unikalne; `events_category_id_fkey` bez `ON DELETE` (kategorii z wydarzeniami nie da się usunąć); `event_tags` kasuje się kaskadowo z wydarzeniem i tagiem; do `categories` odwołują się tylko `events.category_id` i `categories.parent_id`;
+   - jedyny trigger na `events` to `guard_organizer_event_write` (BEFORE INSERT/UPDATE), który dla `postgres` i `service_role` od razu przepuszcza zapis. **Na `events` i `categories` nie ma triggera webhooka** — publiczne cache odświeżą się same w swoim limicie świeżości (pakiet mapy najwyżej 5 min);
+   - RLS włączony na `categories`, `tags`, `event_tags`. `categories`: odczyt dla wszystkich, INSERT/UPDATE dla admina. **`tags` i `event_tags` nie mają żadnej polityki**, więc klucz publiczny nie widzi tagów. Migracja etapu 1 dostała krok 6: polityki tylko do odczytu (wszystkie tagi; tagi opublikowanych publicznych wydarzeń), z preflightem, post-checkiem i usunięciem w rollbacku. Polityki zapisu dla paneli — osobna propozycja w etapie 3.
 5. Otwarte, niewymagane do etapu 1: czy przyciski kategorii mają pokazywać krótkie etykiety („Teatr”, „Warsztaty”) zamiast pełnych nazw z bazy („Teatr i spektakle”, „Warsztaty i edukacja”). Dziś `components/CategoryLook.tsx` nadpisuje etykietę tylko dla `rodzinne` („Dla dzieci”).
 
 ## Wykonanie SQL (ręcznie, po przeglądzie)
 
-1. `category-taxonomy-inventory.sql` → wynik dołączyć do notatek wdrożenia.
-2. Wdrożyć kod etapu 0 na produkcję (merge do `main`).
+> **Edytor SQL Supabase zatwierdza każdą instrukcję osobno**, mimo `begin`/`commit` w skrypcie (sprawdzone przy etapie 1: tabela tymczasowa `on commit drop` znikła od razu, post-check padł, a kroki 1–6 były już zapisane). Skrypty zmieniające dane piszemy więc jako jeden blok `DO` — wtedy wykonują się w całości albo wcale. Tak są napisane rollback etapu 1 i etap 4.
+
+1. ✅ `category-taxonomy-inventory.sql` → wynik w sekcji „Do potwierdzenia”, punkt 4.
+2. ✅ Wdrożyć kod etapu 0 na produkcję (merge do `main`) — PR #20, 2026-12-04.
 3. Kopia zapasowa albo punkt przywracania w Supabase.
-4. `category-taxonomy-proposal.sql` jako `postgres`, jedna transakcja. Oczekiwany komunikat: `category taxonomy stage 1: PASS`.
+4. ✅ `category-taxonomy-proposal.sql` — wykonane 2026-12-04. Post-check nie zadziałał (zob. uwaga wyżej); sprawdzenie zastępcze: [`category-taxonomy-stage1-verify.sql`](category-taxonomy-stage1-verify.sql) oraz publiczne API (19 kategorii, 24 tagi, 409 tagów opublikowanych wydarzeń = 302 + 26 + 2 + 48 + 31; publicznie stand-up 98 = 50 + 48, sport 129 = 98 + 31, festyny 2). Produkcja: `/kabarety` → 308 `/stand-up`, `/mecze/warszawa` → 308 `/sport/warszawa`, `/dozynki/dzis` → 308 `/festyny/dzis`, `/teatr` 200. Event Engine wymaga restartu, żeby wczytał reguły etapu 0.
 5. Etap 2: dry-run → przegląd → `--apply`.
 6. Po wdrożeniu etapu 3: `category-taxonomy-cleanup-proposal.sql`. Oczekiwany komunikat: `category taxonomy stage 4: PASS`.
 7. Opcjonalnie przenieść wykonane pliki do `supabase/migrations/` z datą wykonania.

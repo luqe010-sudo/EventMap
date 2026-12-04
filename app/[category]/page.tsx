@@ -1,7 +1,7 @@
 import { listPublicCategories } from "@/lib/category-popularity";
 import { listingMetadata } from "@/lib/listing-metadata";
 import { cityListingSeo } from "@/lib/listing-seo";
-import { redirectLegacyCategoryPath, redirectLowercasePath } from "@/lib/canonical-path";
+import { redirectLegacyCategoryPath, redirectLowercasePath, redirectRetiredCategoryPath } from "@/lib/canonical-path";
 import { serializeJsonLd } from "@/lib/json-ld";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -62,6 +62,7 @@ export default async function CategoryPage({
   const { category: categorySlug } = await params;
   const rawSearchParams = await searchParams;
   redirectLowercasePath([categorySlug], rawSearchParams);
+  await redirectRetiredCategoryPath([categorySlug], rawSearchParams);
   const requestedFilters = parsePublicFilterParams(rawSearchParams);
   
   // 1. Try to resolve as category

@@ -6,6 +6,7 @@ import { formatEventCardDate, formatEventCardDistance, formatEventCardLocation, 
 import { formatMoreOccurrences } from "@/lib/event-occurrences";
 import EventVisual from "./EventVisual";
 import CategoryIcon from "./CategoryIcon";
+import EventHashtags from "./EventHashtags";
 
 type EventCardContentProps = {
   event: EventItem;
@@ -56,6 +57,7 @@ export default function EventCardContent({ event, distanceKm, decorative = false
         </div>
         <h3 className="eventCardHTitle">{event.title}</h3>
         <p className="eventCardHDesc">{event.short_description ?? event.description}</p>
+        <EventHashtags event={event} variant="card" limit={3} className="eventCardHHashtags" />
         <div className="eventCardHBottom">
           <span className="eventCardHLocation">
             <MapPin size={14} aria-hidden="true" />

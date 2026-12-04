@@ -1,5 +1,7 @@
 import { unstable_cache } from "next/cache";
-import { listCategories, type CategoryOption } from "@/lib/events";
+import { countUpcomingPublicEventsWithTag, getPublicTagBySlug, listCategories, type CategoryOption } from "@/lib/events";
+import { CATEGORY_TAG_SLUGS, hasTargetTaxonomy, PARENT_CATEGORIES } from "@/lib/category-taxonomy";
+import { parseTagFilterSlug, TAG_FILTER_BUTTONS, tagFilterSlug } from "@/lib/event-tags";
 import { publicDateLowerBoundExpression } from "@/lib/event-dates";
 import { toPluralCategorySlug } from "@/lib/slugs";
 import { createSupabaseServerClient } from "@/lib/supabase";
@@ -31,25 +33,67 @@ const getUpcomingEventCountsByCategory = unstable_cache(async (): Promise<Record
   return Object.fromEntries(counts);
 }, ["public-category-popularity-v1", supabaseUrl ?? ""], { revalidate: POPULARITY_MAX_AGE_SECONDS });
 
+const getUpcomingEventCountsByTag = unstable_cache(async (tagSlugs: string[]): Promise<Record<string, number>> => {
+  const counts = await Promise.all(tagSlugs.map(async (slug) => {
+    const tag = await getPublicTagBySlug(slug);
+    return [slug, tag ? await countUpcomingPublicEventsWithTag(tag.id) : 0] as const;
+  }));
+  return Object.fromEntries(counts);
+}, ["public-tag-popularity-v1", supabaseUrl ?? ""], { revalidate: POPULARITY_MAX_AGE_SECONDS });
+
 /**
- * Most upcoming events first; ties keep the database `sort_order`. "Inne" always closes the list.
- * On any error the original order is returned, so public pages never fail on it.
+ * The category buttons of the public pages (docs/category-taxonomy-plan.md, stage 3):
+ * - once the target taxonomy exists, parent categories ("kultura", its page lists the children) and
+ *   old categories that became tags ("rodzinne", "charytatywne") are no buttons; the tag buttons
+ *   "Dla dzieci" and "Charytatywne" take their place;
+ * - categories and tags without upcoming events are hidden;
+ * - most upcoming events first; ties keep the database `sort_order`; "Inne" always closes the list.
+ * On any error the categories are returned as they are, so public pages never fail on it.
  */
-export async function sortCategoriesByPopularity(categories: CategoryOption[]): Promise<CategoryOption[]> {
+export async function publicCategoryOptions(categories: CategoryOption[]): Promise<CategoryOption[]> {
   try {
-    const counts = await getUpcomingEventCountsByCategory();
+    const slugs = new Set(categories.map((option) => toPluralCategorySlug(option.slug)));
+    const target = hasTargetTaxonomy(slugs);
+    const tagButtons = target ? TAG_FILTER_BUTTONS : [];
+    const [counts, tagCounts] = await Promise.all([
+      getUpcomingEventCountsByCategory(),
+      tagButtons.length ? getUpcomingEventCountsByTag(tagButtons.map((button) => button.tag)) : Promise.resolve({} as Record<string, number>)
+    ]);
+    const countOf = (option: CategoryOption) => {
+      const tag = parseTagFilterSlug(option.slug);
+      return tag ? tagCounts[tag] ?? 0 : counts[option.id] ?? 0;
+    };
+    const kept = categories.filter((option) => {
+      const slug = toPluralCategorySlug(option.slug);
+      return !(target && (slug in PARENT_CATEGORIES || slug in CATEGORY_TAG_SLUGS));
+    });
+    const options = [
+      ...kept,
+      ...tagButtons.map((button) => ({
+        id: `tag:${button.tag}`,
+        name: button.name,
+        slug: tagFilterSlug(button.tag),
+        icon: null,
+        color: null
+      }))
+    ].filter((option) => countOf(option) > 0);
     const isOther = (option: CategoryOption) => toPluralCategorySlug(option.slug) === "inne";
-    return [...categories].sort((first, second) =>
-      Number(isOther(first)) - Number(isOther(second)) || (counts[second.id] ?? 0) - (counts[first.id] ?? 0));
+    return options
+      .map((option, index) => ({ option, index }))
+      .sort((first, second) =>
+        Number(isOther(first.option)) - Number(isOther(second.option)) ||
+        countOf(second.option) - countOf(first.option) ||
+        first.index - second.index)
+      .map(({ option }) => option);
   } catch (error) {
-    console.error("[category-popularity] Falling back to the database order", error);
+    console.error("[category-popularity] Falling back to the database categories", error);
     return categories;
   }
 }
 
-/** Public category list ordered by popularity (see `sortCategoriesByPopularity`). */
+/** Public category buttons (see `publicCategoryOptions`). */
 export async function listPublicCategories(): Promise<CategoryOption[]> {
-  return sortCategoriesByPopularity(await listCategories());
+  return publicCategoryOptions(await listCategories());
 }
 
 /** Categories for the wide desktop side menu. A failed query only hides that menu section, never the page. */

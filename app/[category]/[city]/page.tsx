@@ -1,7 +1,7 @@
 import { listPublicCategories } from "@/lib/category-popularity";
 import { listingMetadata } from "@/lib/listing-metadata";
 import { cityTimeListingSeo } from "@/lib/listing-seo";
-import { redirectLegacyCategoryPath, redirectLowercasePath } from "@/lib/canonical-path";
+import { redirectLegacyCategoryPath, redirectLowercasePath, redirectRetiredCategoryPath } from "@/lib/canonical-path";
 import { serializeJsonLd } from "@/lib/json-ld";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
@@ -130,6 +130,7 @@ export default async function CategoryCityPage({
   const { category: categorySlug, city: citySlug } = await params;
   const resolvedSearchParams = await searchParams;
   redirectLowercasePath([categorySlug, citySlug], resolvedSearchParams);
+  await redirectRetiredCategoryPath([categorySlug, citySlug], resolvedSearchParams);
   const requestedFilters = parsePublicFilterParams(resolvedSearchParams);
 
   // Handle /{category}/lokalizacja?lat=...&lng=...&radius=...

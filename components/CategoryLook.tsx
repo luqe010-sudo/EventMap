@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { Clapperboard, Dices, Drama, GraduationCap, Mountain, Music, Palette, Smile, Tent, UtensilsCrossed, Wheat } from "lucide-react";
+import { Clapperboard, Dices, Drama, GraduationCap, HeartHandshake, Mountain, Music, Palette, Smile, Tent, UtensilsCrossed, Wheat } from "lucide-react";
 import CategoryIcon from "@/components/CategoryIcon";
 import type { CategoryOption } from "@/lib/events";
 import { toPluralCategoryName, toPluralCategorySlug, toSlug } from "@/lib/slugs";
@@ -25,7 +25,11 @@ export const CATEGORY_LOOK: Look[] = [
   { slug: "warsztaty", icon: GraduationCap, color: "#0ea5e9" },
   { slug: "turystyka", icon: Mountain, color: "#16a34a" },
   { slug: "kulinaria", icon: UtensilsCrossed, color: "#ea580c" },
-  { slug: "gry", icon: Dices, color: "#a855f7" }
+  { slug: "gry", icon: Dices, color: "#a855f7" },
+  // Tag buttons (lib/event-tags.ts): their slug is "tag/<tag>".
+  { slug: "tag/dla-dzieci", icon: Smile, color: "#ffd34a" },
+  { slug: "tag/charytatywne", icon: HeartHandshake, color: "#ef4444" },
+  { slug: "charytatywne", icon: HeartHandshake, color: "#ef4444" }
 ];
 
 export function categoryOptionSlug(option: Pick<CategoryOption, "slug" | "name">) {

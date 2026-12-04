@@ -41,7 +41,8 @@ it("prefers an exact public slug and keeps the original imported slug", async ()
   expect(await getEventBySlug(event.slug)).toMatchObject({ id: event.id, slug: event.slug });
   expect(exact.eq).toHaveBeenCalledWith("slug", event.slug);
   expectPublicQuery(exact);
-  expect(from).toHaveBeenCalledExactlyOnceWith("events");
+  // One events query (no fallback lookup); event tags are read apart from the event.
+  expect(from.mock.calls.filter(([table]) => table === "events")).toHaveLength(1);
   expect(exact.ilike).not.toHaveBeenCalled();
 });
 

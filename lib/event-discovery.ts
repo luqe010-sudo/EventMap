@@ -6,7 +6,8 @@ import { resolveDateRange } from "./date-range";
 import { eventOverlapsWindow } from "./event-dates";
 import { listSeasons, resolveSeasonEdition } from "./seasons";
 import { categorySlugForName, toPluralCategorySlug } from "./slugs";
-import { isFamilyEvent } from "./category-taxonomy";
+import { FAMILY_TAG_SLUG, isFamilyEvent } from "./category-taxonomy";
+import { tagFilterSlug } from "./event-tags";
 
 export type DiscoverySection = {
   id: string;
@@ -94,9 +95,12 @@ export function buildDiscoverySections(items: EventWithDistance[], options: Disc
   if (options.priceMode !== "free") {
     add("free", "Wydarzenia za darmo", ({ event }) => isFreeEvent(event), { filters: { priceMode: "free" } });
   }
-  if (categorySlug !== "rodzinne") {
+  if (categorySlug !== "rodzinne" && categorySlug !== tagFilterSlug(FAMILY_TAG_SLUG)) {
     // The "rodzinne" category becomes the #DlaDzieci tag (docs/category-taxonomy-plan.md): read both.
-    add("family", "Gdzie wybrać się z dziećmi?", ({ event }) => isFamilyEvent(event), { filters: { category: "Rodzinne" } });
+    // "See all" selects the "Dla dzieci" tag button when it exists, otherwise the old category.
+    const familyOption = options.categoryOptions?.find(option => option.slug === tagFilterSlug(FAMILY_TAG_SLUG))
+      ?? options.categoryOptions?.find(option => toPluralCategorySlug(option.slug) === "rodzinne");
+    add("family", "Gdzie wybrać się z dziećmi?", ({ event }) => isFamilyEvent(event), { filters: { category: familyOption?.name ?? "Rodzinne" } });
   }
 
   return sections;

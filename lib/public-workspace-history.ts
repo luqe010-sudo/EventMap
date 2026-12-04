@@ -1,3 +1,4 @@
+import { TAG_PATH_SEGMENT, tagFilterSlug } from "./event-tags";
 import type { CategoryOption, EventCategory, KnownLocation } from "./events";
 import { hasLocationCoordinates } from "./event-search";
 import { DEFAULT_MAX_PRICE, parsePublicFilterParams, type DateFilter, type PriceFilterMode } from "./filters";
@@ -53,7 +54,13 @@ export function restorePublicWorkspaceSearch(
     if (url.origin !== origin) return null;
     const segments = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     let category: PublicWorkspaceSearchState["category"] = "Wszystkie";
-    if (segments[0] && segments[0] !== "lokalizacja") {
+    if (segments[0] === TAG_PATH_SEGMENT && segments[1]) {
+      // Tag pages: /tag/<tag>[/<city>|/lokalizacja].
+      const option = categories.find(item => item.slug === tagFilterSlug(segments[1]));
+      if (!option) return null;
+      category = option.name;
+      segments.splice(0, 2);
+    } else if (segments[0] && segments[0] !== "lokalizacja") {
       const option = categories.find(item =>
         toPluralCategorySlug(item.slug) === segments[0] || toPluralCategorySlug(toSlug(item.name)) === segments[0]);
       if (option) { category = option.name; segments.shift(); }
