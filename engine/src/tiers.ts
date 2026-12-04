@@ -13,7 +13,7 @@
 import type { EventFacts } from "./facts.ts";
 import { normalizeText } from "./facts.ts";
 import { BIG_VENUE, cityTier, TOUR } from "./growth.ts";
-import type { QualityIssue } from "./quality.ts";
+import { MATCH_TITLE, type QualityIssue } from "./quality.ts";
 
 export type PublicationTier = "A" | "B" | "C";
 
@@ -55,7 +55,7 @@ export type TierDecision = {
 };
 
 /** Categories where a start time matters (all-day is fine for exhibitions and fairs). */
-const TIMED = new Set(["koncerty", "stand-up", "kabaret", "mecze", "imprezy"]);
+const TIMED = new Set(["koncerty", "stand-up", "kabaret", "mecze", "imprezy", "teatr", "kino"]);
 /** A title that names only the kind of meeting, not what it is. */
 const GENERIC_TITLE = /^(spotkanie|spotkania|zajecia|warsztaty|warsztat|wyklad|prelekcja|koncert|wystawa|impreza|wydarzenie|seans|projekcja|spektakl|przedstawienie|konkurs|turniej|zebranie|klub \w+|kolko \w+|dyskusyjny klub \w+|spotkanie (autorskie|klubu|grupy|czlonkow|seniorow)|wieczor \w+|czytanie|gry planszowe|szachy|bajki|robotyka|lego)$/;
 const DATE_UNCONFIRMED = new Set(["html_unconfirmed", "year_inferred"]);
@@ -94,7 +94,9 @@ export function potentialSignals(input: TierInput): string[] {
   if (BIG_VENUE.test(text)) signals.push("duży obiekt (arena, stadion, filharmonia, opera)");
   if (categorySlug === "festiwale" || /\b(festiwal|festival)\b/.test(text) || facts.details?.festival) signals.push("festiwal");
   else if (TOUR.test(text)) signals.push("trasa, gala, premiera, finał");
-  if (categorySlug === "mecze" && tier >= 0.65) signals.push("mecz w dużym mieście");
+  // Matches are "sport" once the target taxonomy merged "mecze" (docs/category-taxonomy-plan.md).
+  const isMatch = categorySlug === "mecze" || (categorySlug === "sport" && MATCH_TITLE.test(text));
+  if (isMatch && tier >= 0.65) signals.push("mecz w dużym mieście");
   if (input.otherSources > 0) signals.push(`ogłoszone w ${input.otherSources + 1} źródłach (pomiar)`);
   if (tier === 1) signals.push("duże miasto");
   return signals;

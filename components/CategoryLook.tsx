@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { Music, Smile, Tent, Wheat } from "lucide-react";
+import { Clapperboard, Dices, Drama, GraduationCap, Mountain, Music, Palette, Smile, Tent, UtensilsCrossed, Wheat } from "lucide-react";
 import CategoryIcon from "@/components/CategoryIcon";
 import type { CategoryOption } from "@/lib/events";
 import { toPluralCategoryName, toPluralCategorySlug, toSlug } from "@/lib/slugs";
@@ -7,6 +7,8 @@ import { toPluralCategoryName, toPluralCategorySlug, toSlug } from "@/lib/slugs"
 /**
  * One look per category for every public category control (search chips, side menu, map filters):
  * hand-drawn icons, colours and short labels for some categories, the database icon and colour for the rest.
+ * The categories added by the taxonomy migration (docs/category-taxonomy-plan.md) use the same icons
+ * and colours as their database rows, so they look the same before the rows carry an icon.
  */
 type Look = { slug: string; icon: ComponentType<{ size?: number }>; color: string; label?: string };
 
@@ -16,7 +18,14 @@ export const CATEGORY_LOOK: Look[] = [
   { slug: "dozynki", icon: Wheat, color: "#ffb619" },
   { slug: "sport", icon: RunningIcon, color: "#00a5ff" },
   { slug: "kultura", icon: TheaterMaskIcon, color: "#dc59f7" },
-  { slug: "rodzinne", icon: Smile, color: "#ffd34a", label: "Dla dzieci" }
+  { slug: "rodzinne", icon: Smile, color: "#ffd34a", label: "Dla dzieci" },
+  { slug: "teatr", icon: Drama, color: "#e0567a" },
+  { slug: "wystawy", icon: Palette, color: "#14b8a6" },
+  { slug: "kino", icon: Clapperboard, color: "#f43f5e" },
+  { slug: "warsztaty", icon: GraduationCap, color: "#0ea5e9" },
+  { slug: "turystyka", icon: Mountain, color: "#16a34a" },
+  { slug: "kulinaria", icon: UtensilsCrossed, color: "#ea580c" },
+  { slug: "gry", icon: Dices, color: "#a855f7" }
 ];
 
 export function categoryOptionSlug(option: Pick<CategoryOption, "slug" | "name">) {

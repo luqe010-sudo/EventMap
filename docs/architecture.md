@@ -202,6 +202,7 @@ Route'y w `app/` są server components tam, gdzie pobierają dane z Supabase:
 - `app/api/events/images/route.ts` (`GET ?ids=a,b`) zwraca `{ images: { id: main_image_url } }` dla maks. 60 identyfikatorów UUID przez `listPublicEventImages` (filtry published / public / nieanulowane, `no-store`). Lista obok mapy na desktopie pobiera nim miniatury, bo punkty mapy nie niosą zdjęć.
 - `app/lokalizacja/page.tsx` renderuje stronę geolokalizacji z `lat`, `lng`, `radius` w query params; ma `noindex, nofollow`.
 - `app/[category]/[city]/page.tsx` rozpoznaje `city === "lokalizacja"` jako specjalny przypadek geolokalizacji z kategorią.
+- Stare slugi kategorii (połączone albo zamienione na tagi) dostają 308 przez `redirectLegacyCategoryPath()` (`lib/canonical-path.ts`) w `app/[category]/page.tsx`, `app/[category]/[city]/page.tsx` i w gałęzi terminu `app/[category]/[city]/[event]/page.tsx` — tylko gdy kategorii nie ma w bazie, więc przed migracją nic się nie zmienia. Połączone kategorie zachowują resztę ścieżki (`/mecze/krakow/dzis` → `/sport/krakow/dzis`); tagi trafiają na `/tag/<slug>[/<miasto>]`, a słowo czasu staje się filtrem `kiedy`. Strona wydarzenia przekierowuje na kanoniczny adres przez `permanentRedirect()` (308), bo zmiana kategorii zmienia adres na stałe.
 - `app/[category]/[city]/page.tsx` renderuje kategorię w istniejącym mieście, także z pustym wynikiem filtrów; kanoniczne przekierowania zachowują dozwolone filtry. Obsługuje też miasto z terminem `dzis`, `weekend` lub `ten-tydzien`.
 - `app/robots.ts` wystawia prawdziwy `/robots.txt` z linkiem do indeksu sitemap i blokada paneli, API oraz stron logowania/rejestracji.
 - Legacy route handlery `/wydarzenie/[slug]` i `/wydarzenia/[slug]` przekierowuja istniejace wydarzenia na kanoniczny adres `/{kategoria}/{miasto}/{wydarzenie}`, a dla brakujacych slugow zwracaja HTTP 404 z `X-Robots-Tag: noindex, nofollow`.
@@ -254,7 +255,8 @@ Zapytania Supabase są wydzielone poza UI:
 - `lib/event-search.ts` i `lib/public-search-params.ts` - poprawność współrzędnych, odległość, sortowanie i wspólna interpretacja parametrów publicznych wyszukiwań.
 - `lib/event-directions.ts` - wspólny wybór rzeczywistego punktu lub tekstowego adresu dla linków Google Maps.
 - `lib/event-presentation.ts` - wspólne formatowanie daty, ceny, lokalizacji i odległości dla zwykłych kart wydarzeń oraz karuzel.
-- `lib/slugs.ts` - budowanie slugów i ścieżek.
+- `lib/slugs.ts` - budowanie slugów i ścieżek; forma URL kategorii pochodzi z `lib/category-taxonomy.ts`.
+- `lib/category-taxonomy.ts` - taksonomia kategorii i hasztagów (`docs/category-taxonomy-plan.md`): re-eksport danych z `engine/src/category-taxonomy.ts` (16 kategorii docelowych, kategoria nadrzędna `kultura`, połączenia `kabaret`/`kabarety` → `stand-up`, `mecze` → `sport`, `dozynki` → `festyny`, kategorie zamieniane na tagi `rodzinne` → `dla-dzieci`, `charytatywne` → `charytatywne`) oraz `legacyCategoryRedirectPath()` i `isFamilyEvent()`. Dane leżą w silniku, bo silnik jest wdrażany bez `lib/`.
 - `lib/supabase-config.ts` - wspólna konfiguracja publicznego URL i klucza Supabase; normalizuje `NEXT_PUBLIC_SUPABASE_URL` do samego originu.
 
 ## Klienci Supabase

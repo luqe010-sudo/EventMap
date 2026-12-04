@@ -3,6 +3,7 @@
 // Model output is never trusted: tasks.ts verifies every value before it is used, and
 // events read by AI from plain page text are never auto-published.
 
+import { assignableCategorySlugs } from "../category-taxonomy.ts";
 import { factsForWriter, SOURCE_NOTE, writeDescriptions } from "../content.ts";
 import { json, nowIso } from "../db.ts";
 import { type EventFacts, normalizeText, sha256 } from "../facts.ts";
@@ -326,7 +327,7 @@ export const aiAgent: AgentDefinition = {
       if (!rows.length) return { pending: 0 };
       const catalog = await ctx.services.catalog();
       if (!catalog) throw new DeferError("Brak katalogu kategorii.", HOUR);
-      const slugs = [...catalog.categories.keys()].sort();
+      const slugs = [...assignableCategorySlugs(new Set(catalog.categories.keys()))].sort();
       const byTitle = new Map<string, { title: string; ids: number[] }>();
       for (const row of rows) {
         const title = json<EventFacts | null>(row.facts, null)?.title ?? "";

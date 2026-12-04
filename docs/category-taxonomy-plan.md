@@ -1,0 +1,266 @@
+# Nowe kategorie i hasztagi — plan wdrożenia
+
+Status 2026-12-04: **etap 0 zaimplementowany na gałęzi `claude/category-taxonomy` (bez commita i bez wdrożenia); SQL NIE wykonany.** Decyzje z sekcji „Do potwierdzenia” zatwierdzone 2026-12-04 (punkty 1–3), czeka wynik inwentaryzacji. Właściciel zatwierdził model 2026-12-04:
+
+- **kategoria** mówi, jakiego rodzaju jest wydarzenie, i każde wydarzenie ma dokładnie jedną (`events.category_id`);
+- **odbiorcy, cel, sezon, miejsce i gatunek** są tagami (`tags`, `event_tags`) pokazywanymi na stronie jak hasztagi (`#DlaDzieci`).
+
+Lista kategorii powstała z porównania trzech propozycji (Claude, Gemini, ChatGPT). Plan nie tworzy nowych tabel i nie zmienia kolumn, korzysta z istniejących `categories.parent_id`, `tags` i `event_tags`.
+
+Pliki:
+
+- [inwentaryzacja](category-taxonomy-inventory.sql) — tylko odczyt, uruchomić przed wszystkim innym;
+- [migracja etapu 1](category-taxonomy-proposal.sql) — jedna transakcja, preflight i post-check;
+- [rollback etapu 1](category-taxonomy-rollback.sql);
+- [sprzątanie, etap 4](category-taxonomy-cleanup-proposal.sql) — z rollbackiem w komentarzu na końcu.
+
+## Stan na 2026-12-04
+
+Odczyt publicznym kluczem (tylko opublikowane, publiczne, nieanulowane):
+
+| Kategoria (slug) | Nazwa | Publiczne | Nadchodzące |
+|---|---|---:|---:|
+| `koncerty` | Koncerty | 1008 | 601 |
+| `kultura` | Kultura | 903 | 646 |
+| `rodzinne` | Rodzinne (w UI „Dla dzieci”) | 302 | 228 |
+| `inne` | Inne | 245 | 231 |
+| `targi` | Targi | 115 | 84 |
+| `imprezy` | Imprezy | 85 | 57 |
+| `sport` | Sport | 98 | 65 |
+| `stand-up` | Stand-Up | 50 | 45 |
+| `kabaret` | Kabaret | 48 | 43 |
+| `festiwale` | Festiwale | 62 | 21 |
+| `mecze` | Mecze | 31 | 21 |
+| `charytatywne` | Charytatywne | 26 | 21 |
+| `motoryzacja` | Motoryzacja | 16 | 12 |
+| `dozynki` | Dozynki | 2 | 0 |
+| `festyny` | Festyny | 0 | 0 |
+
+Wnioski:
+
+- **Kultura** (646 nadchodzących) i **Inne** (231) to razem prawie 40% oferty, a nie mówią użytkownikowi nic konkretnego. Najwięcej da ich rozbicie na nowe kategorie.
+- **Festyny** są puste, bo Event Engine kieruje festyny, dożynki i pikniki do „Imprez” (`engine/src/quality.ts`, reguła `imprezy`).
+- Tabela `tags` jest dla klienta anonimowego pusta. Czy jest pusta naprawdę, czy blokuje ją RLS, pokaże inwentaryzacja.
+- Liczb dla szkiców i wydarzeń w moderacji nie widać publicznym kluczem. Też pokaże je inwentaryzacja.
+
+## Docelowe kategorie
+
+Zachowane kategorie trzymają dotychczasowe slugi, więc ich adresy się nie zmieniają.
+
+| Slug | Nazwa | Skąd | Co obejmuje |
+|---|---|---|---|
+| `koncerty` | Koncerty | bez zmian | muzyka na żywo, recitale, filharmonie |
+| `festiwale` | Festiwale | bez zmian | wielodniowe, wielu wykonawców, dowolny temat |
+| `imprezy` | Imprezy klubowe | nowa nazwa | kluby, DJ, dyskoteki, potańcówki, bale, sylwester |
+| `teatr` | Teatr i spektakle | nowa | teatr, opera, balet, musical, teatrzyki dla dzieci |
+| `stand-up` | Stand-up i kabaret | + `kabaret` | stand-up, kabaret, impro |
+| `wystawy` | Wystawy i sztuka | nowa | wystawy, wernisaże, muzea, oprowadzania |
+| `kino` | Kino i film | nowa | seanse, kino plenerowe, przeglądy, maratony |
+| `warsztaty` | Warsztaty i edukacja | nowa | warsztaty, wykłady, spotkania autorskie, konkursy |
+| `sport` | Sport | + `mecze` | mecze, biegi, turnieje, zawody (z wynikami) |
+| `turystyka` | Turystyka i rekreacja | nowa | wycieczki, spacery z przewodnikiem, rajdy, spływy (bez rywalizacji) |
+| `festyny` | Festyny i pikniki | nowa nazwa, + `dozynki` | dni miasta, dożynki, pikniki, odpusty, mikołajki plenerowe |
+| `targi` | Targi i jarmarki | nowa nazwa | targi, jarmarki, kiermasze, giełdy |
+| `kulinaria` | Kulinaria | nowa | food trucki, degustacje, festiwale smaków |
+| `gry` | Gry i konwenty | nowa | planszówki, e-sport, konwenty fantastyki |
+| `motoryzacja` | Motoryzacja | bez zmian | zloty, pokazy, rajdy samochodowe |
+| `inne` | Inne | bez zmian | tylko gdy nic nie pasuje |
+| `kultura` | Kultura | staje się nadrzędna | nie ma własnych wydarzeń; `/kultura` pokazuje teatr, wystawy, kino i warsztaty |
+
+**Znikają:** `kabaret`, `mecze`, `dozynki` (etap 1, połączone) oraz `rodzinne`, `charytatywne` (etap 4, zostają jako tagi).
+
+**Reguły pierwszeństwa** (dla organizatorów, Event Engine i skryptu reklasyfikacji):
+
+1. Festiwale tylko dla wydarzeń wielodniowych z wieloma wykonawcami. Jednodniowy zlot food trucków to Kulinaria, przegląd filmów to Kino.
+2. Sport to rywalizacja z wynikami. Rekreacja bez wyników to Turystyka.
+3. Spektakl dla dzieci to Teatr z tagiem `#DlaDzieci`. Odbiorcy nigdy nie decydują o kategorii.
+4. Charytatywny koncert to Koncerty z tagiem `#Charytatywne`.
+
+## Hasztagi
+
+Tagi tworzy tylko admin. Organizator wybiera z listy (najwyżej 5) i może zaproponować nowy. Event Engine przypisuje tylko tagi z listy. Swobodne wpisywanie hasztagów odpada, bo po kilku tygodniach daje duplikaty (`#dladzieci`, `#dla_dzieci`, `#rodzinne`) i rozbija filtry.
+
+Etap 1 zakłada 24 tagi:
+
+| Grupa | Tagi (slug) |
+|---|---|
+| Dla kogo | `dla-dzieci`, `rodzinne`, `dla-mlodziezy`, `dla-seniorow`, `dla-par`, `z-psem` |
+| Miejsce | `plener`, `pod-dachem` |
+| Cel i sezon | `charytatywne`, `wosp`, `dozynki` |
+| Forma w połączonej kategorii | `kabaret`, `mecze` |
+| Gatunek i temat | `jazz`, `rock`, `metal`, `rap`, `muzyka-klasyczna`, `disco-polo`, `elektronika`, `folk`, `koledy`, `planszowki`, `food-trucki` |
+
+Slugi grup „Dla kogo” i „Miejsce” odpowiadają etykietom, które już czyta `engine/src/event-classification.ts` (np. `dla-dzieci` → „dla dzieci” → odbiorca `children`). Zapisany tag od razu wzmacnia więc obecne odkrywanie i rekomendacje.
+
+Tabela `tags` nie ma kolumny na grupę. Grupy trzyma kod (`lib/event-tags.ts`, etap 3). Kolumnę można dodać później osobną migracją, jeśli lista urośnie.
+
+**Hasztagi wyliczane, nie zapisywane:**
+
+- `#Bezpłatne` z ceny (`isFreeEvent()`);
+- sezonowe (`#Święta`, `#Sylwester`, `#Mikołajki`, `#NocMuzeów`…) z `lib/seasons.ts`.
+
+Na stronie pokazuje się suma tagów zapisanych i wyliczonych.
+
+**Wygląd:**
+
+- na stronie wielkie litery na początku słów i polskie znaki (`#DlaDzieci`, `#Dożynki`), bo czytniki ekranu czytają to lepiej;
+- w adresie slug (`/tag/dla-dzieci`);
+- na karcie 2–3 hasztagi, na stronie wydarzenia wszystkie, klikalne.
+
+## Etapy
+
+Kolejność jest ważna. Kod z etapu 0 działa zarówno ze starymi, jak i z nowymi kategoriami, więc wdraża się go przed jakimkolwiek SQL.
+
+### Etap 0 — kod zgodny wstecz (przed SQL)
+
+**Zrobione 2026-12-04** (gałąź `claude/category-taxonomy`). Odstępstwa i doprecyzowania względem opisu niżej:
+
+- Dane taksonomii są w `engine/src/category-taxonomy.ts`, a `lib/category-taxonomy.ts` je re-eksportuje (jak `lib/event-classification.ts`), bo silnik jest wdrażany bez `lib/`. Strona dokłada `legacyCategoryRedirectPath()` i `isFamilyEvent()`.
+- `toPluralCategorySlug` korzysta ze wspólnej mapy form URL (`koncert` → `koncerty`, `kabaret` → `kabarety`…), ale **nie** z mapy połączeń: przed migracją `kabaret` i `mecze` są nadal prawdziwymi kategoriami, a przepisanie ich slugów zderzyłoby je ze `stand-up` i `sport`. Połączenia działają tylko w przekierowaniach 308, gdy bazie brakuje kategorii.
+- Przekierowania tagów: `/rodzinne` → `/tag/dla-dzieci`, `/rodzinne/<miasto>` → `/tag/dla-dzieci/<miasto>`, słowo czasu (`/dzis`, `/weekend`, `/ten-tydzien`) → parametr `kiedy` (`today`, `weekend`, `week`), `/lokalizacja` → `/tag/<slug>` z zachowanym zapytaniem. Strony tagów z etapu 3 muszą więc obsłużyć tylko `/tag/<slug>` i `/tag/<slug>/<miasto>` z filtrami w zapytaniu. Przekierowania połączonych kategorii zachowują resztę ścieżki.
+- Silnik ma dwa zestawy reguł: obecny (`LEGACY_CATEGORY_RULES`, bez zmian) i docelowy (`CATEGORY_RULES`). Przełącza się sam, gdy w katalogu są wszystkie dzieci `kultura` (`hasTargetTaxonomy`), więc przed migracją klasyfikuje dokładnie jak dotąd.
+- Po migracji `assignableCategorySlugs()` wyklucza `kultura`, `rodzinne` i `charytatywne` z reguł, podpowiedzi AI i odpowiedzi AI, choć kategorie jeszcze istnieją. Bez tego silnik dalej dopisywałby wydarzenia do `rodzinne`/`charytatywne`, a preflight etapu 4 nigdy by nie przeszedł.
+- Pamięci SQLite ze starymi slugami nie trzeba przemapowywać jednorazowo: `default_category` jest tłumaczone przy odczycie (`mecze` → `sport`, `kultura` → pomijane, wtedy decyduje nazwa źródła), a zapamiętana odpowiedź AI spoza nowego zestawu jest zadawana ponownie raz. `category_shares` liczy się co przebieg od nowa z Supabase.
+- Ikona `wystawy` w migracji: `Palette` zamiast `Frame` (w Lucide `Frame` to znacznik kadrowania, nie rama obrazu).
+- Zapasowa lista kategorii w `lib/events.ts` to docelowe kategorie, których slugi istnieją przed i po migracji (bez 7 nowych), więc każdy link z fallbacku działa.
+- Sekcja „Gdzie wybrać się z dziećmi?” i `classifyEventForDiscovery` czytają kategorię `rodzinne` albo tag `dla-dzieci` (tag daje odbiorców `family` i `children`). Link „zobacz wszystkie” tej sekcji nadal filtruje kategorię `Rodzinne` — do zmiany na filtr tagu w etapie 3.
+- Testy: `tests/category-taxonomy.test.ts`, `engine/test/category-taxonomy.test.ts`, rozszerzone `tests/public-route-search.test.ts` (308 dla starych slugów i strony wydarzenia).
+
+Opis z planu:
+
+1. **`lib/category-taxonomy.ts`**: jedno źródło prawdy, które zawiera:
+   - slugi i nazwy kategorii, reguły pierwszeństwa, kategorię nadrzędną `kultura`;
+   - mapę starych slugów: `kabaret`/`kabarety` → `stand-up`, `mecze` → `sport`, `dozynki` → `festyny`, `rodzinne` → `/tag/dla-dzieci`, `charytatywne` → `/tag/charytatywne`.
+
+   `toPluralCategorySlug`/`toPluralCategoryName` w `lib/slugs.ts` korzystają z tej mapy.
+2. **Przekierowania 308** w `app/[category]/page.tsx` i `app/[category]/[city]/page.tsx`, łącznie z wariantami `/dzis`, `/weekend`, `/ten-tydzien`. Uruchamiają się tylko wtedy, gdy kategorii nie ma w bazie, więc przed migracją nic nie zmieniają.
+3. **Strona wydarzenia** (`app/[category]/[city]/[event]/page.tsx:203`) przekierowuje na kanoniczny adres przez `redirect()`, czyli tymczasowo (307). Po reklasyfikacji zmieni się adres ponad tysiąca wydarzeń (kategoria jest w URL), dlatego trzeba to zmienić na `permanentRedirect()`, żeby Google przeniósł indeks.
+4. **Wygląd nowych slugów**:
+   - ikony i etykiety w `components/CategoryLook.tsx`;
+   - kolory pinezek w `lib/map-category-palette.ts`;
+   - `components/EventVisual.tsx`, `lib/event-cover-media.ts`, `components/EventCarousel.tsx`, `components/EventDetailView.tsx`.
+5. **Event Engine**. Reguły odpalają się tylko dla kategorii, które istnieją w katalogu (`classifyCategory(facts, available)`), więc wdrożenie przed migracją jest bezpieczne:
+   - `engine/src/quality.ts` `CATEGORY_RULES`: nowe reguły przed obecną regułą `kultura`; `kabaret` dopisany do reguły `stand-up`; `festyn|dozynk|piknik|dni miasta` przeniesione do `festyny`; `SOURCE_NAME_RULES` (muzeum, galeria → `wystawy`; teatr → `teatr`; biblioteka → `warsztaty`); `TIMED_CATEGORIES`;
+   - `engine/src/ai/tasks.ts` `CATEGORY_HINTS`, `engine/src/content.ts` `CATEGORY_NOUN`, `tiers.ts`, `growth.ts`, `lead-time.ts`, `media.ts`, `agents/ai.ts`, `agents/ops.ts`;
+   - pamięć SQLite ze starymi slugami (`default_category`, `category_shares`, `ai_category`) — rozwiązane przy odczycie, bez jednorazowej migracji (zob. wyżej);
+   - zaktualizować `docs/event-engine/STATE.md`.
+6. **Pozostałe miejsca**:
+   - zapasowa lista kategorii w `lib/events.ts` (nieaktualna już dziś);
+   - `lib/event-discovery.ts` (filtr `rodzinne`) i `classifyEventForDiscovery` (`category === "rodzinne"`) mają czytać też tag `dla-dzieci`.
+7. Testy jednostkowe dla mapy aliasów i nowych reguł Event Engine.
+
+Formularze admina i organizatora czytają kategorie z bazy, więc nowe pokażą się w nich same.
+
+### Etap 1 — migracja SQL (ręcznie)
+
+[`category-taxonomy-proposal.sql`](category-taxonomy-proposal.sql) robi w jednej transakcji pięć rzeczy:
+
+1. dodaje 7 kategorii;
+2. zmienia nazwy 4 kategorii i ustawia `sort_order`;
+3. zakłada 24 tagi;
+4. taguje wydarzenia z `rodzinne`, `charytatywne`, `dozynki`, `kabaret` i `mecze`;
+5. łączy `kabaret` → `stand-up`, `mecze` → `sport`, `dozynki` → `festyny` i usuwa te trzy kategorie.
+
+Preflight przerywa migrację, jeśli brakuje oczekiwanej kategorii, nowy slug jest zajęty albo któryś tag już istnieje. Post-check sprawdza, że żadne wydarzenie nie straciło kategorii, a sumy po połączeniach się zgadzają.
+
+Event Engine zaczyna od razu używać nowych kategorii dla nowych importów. Do czasu etapu 2 nowe przyciski mogą być prawie puste. Etap 1 i 2 warto więc przeprowadzić tego samego dnia.
+
+### Etap 2 — reklasyfikacja istniejących wydarzeń
+
+SQL nie przeniesie sensownie wydarzeń z `kultura`, `inne`, `rodzinne`, `charytatywne`, `imprezy` i części `festiwale`, bo wymaga to czytania tytułów. Robi to skrypt `scripts/reclassify-categories.mjs`, wzorowany na `scripts/import-curated-events.mjs` (klucz `service_role` tylko lokalnie, nigdy w `NEXT_PUBLIC_*`):
+
+1. `--dry-run` (domyślnie). Używa reguł z etapu 0 (tytuł, słowa kluczowe, nazwa źródła) i zapisuje raport `docs/category-taxonomy-runs/<data>.md` + `.json`. Raport zawiera wydarzenie, kategorię obecną i proponowaną, regułę, która zadziałała, oraz listę „do przeglądu”.
+2. Przegląd raportu i poprawki reguł.
+3. `--apply`. Zapisuje w porcjach po 100. Webhook unieważnia cache przy każdym wierszu, więc porcje ograniczają falę odświeżeń. Zapisuje raport zmian `od → do`.
+4. `--revert <raport>`. Cofa dokładnie zmiany z raportu.
+
+| Obecna kategoria | Główne przeniesienia | Gdy nic nie pasuje |
+|---|---|---|
+| `kultura` | teatr, wystawy, kino, warsztaty, turystyka, gry | nazwa źródła (teatr → teatr, muzeum/galeria → wystawy, biblioteka/dom kultury → warsztaty), potem lista do przeglądu |
+| `inne` | kulinaria, gry, turystyka, warsztaty, pozostałe kategorie | zostaje w `inne` |
+| `rodzinne` | teatr (teatrzyki, spektakle), warsztaty, kino, festyny (pikniki, mikołajki), koncerty | lista do przeglądu; tag `#DlaDzieci` już nadany |
+| `charytatywne` | koncerty, sport (biegi), festyny (finały WOŚP) | aukcje i zbiórki → `inne`; tag `#Charytatywne` już nadany |
+| `imprezy` | festyny (festyn, dożynki, piknik) | zostaje |
+| `festiwale` | festyny (dni miasta, jednodniowe) | zostaje |
+
+Listę do przeglądu admin rozstrzyga w panelu wydarzeń. Przy okazji skrypt może proponować tagi gatunków (`#Jazz`, `#Rock`…) z tytułu, ale zapisuje je tylko z flagą `--with-tags`.
+
+### Etap 3 — hasztagi w aplikacji
+
+1. **`lib/event-tags.ts`**:
+   - grupy tagów;
+   - formatowanie `#DlaDzieci`;
+   - wyliczanie `#Bezpłatne` i tagów sezonowych;
+   - odczyt tagów przez funkcje w `lib/`, nie w komponentach.
+2. **Filtry**:
+   - parametr `tag` w wyszukiwaniu, mapie i inwentarzu `lib/public-read-cache.ts` (tagi są już w projekcji publicznej, `PUBLIC_DISCOVERY_TAG_SELECT`);
+   - przyciski „Dla dzieci” i „Charytatywne” obok kategorii, filtrujące po tagu.
+3. **Strony tagów**:
+   - `app/tag/[tag]/page.tsx` i `app/tag/[tag]/[city]/page.tsx` (statyczny segment `tag` ma pierwszeństwo przed `[category]`; żaden slug kategorii ani miasta nie może brzmieć `tag`);
+   - indeksowanie tylko przy co najmniej 3 wydarzeniach, jak w stronach tematycznych (`docs/discovery.md`);
+   - sitemap `sitemap-tags.xml`.
+4. **Strona `/kultura`**: lista wydarzeń z kategorii podrzędnych (`parent_id`). `kultura` nie pokazuje się jako przycisk.
+5. **Przekierowania 308**:
+   - `/rodzinne` → `/tag/dla-dzieci`, `/rodzinne/<miasto>` → `/tag/dla-dzieci/<miasto>`;
+   - to samo dla `charytatywne`.
+6. **Hasztagi na stronie**: karta (2–3), strona wydarzenia (wszystkie, klikalne).
+7. **Panele**:
+   - formularz organizatora: wybór do 5 tagów z listy, zapis w `event_tags` przez funkcje w `lib/organizer-events.ts`, ze sprawdzeniem właściciela wydarzenia po stronie serwera;
+   - formularz admina: to samo bez limitu;
+   - prosta lista tagów w panelu admina (dodawanie, zmiana nazwy).
+
+   Przed tym trzeba potwierdzić w Supabase RLS dla `event_tags` (zapis organizatora tylko dla własnych wydarzeń). Jeśli wymaga to nowych polityk, będzie osobna propozycja SQL.
+
+   Silnik nie zapisuje dziś `event_tags` (niezmiennik 6 w `docs/event-engine/AGENTS.md`: zapis tylko do `events`, `locations`, `event_sources`). Po etapie 1 wydarzenie dla dzieci bez formatu w tytule trafi do `inne`, a sygnał „dla dzieci” zostanie tylko w regułach tytułu `classifyEventForDiscovery`. Nadawanie tagów przez silnik wymaga zgody właściciela na zapis do `event_tags`.
+8. **Przyciski kategorii**:
+   - ukrywanie kategorii bez nadchodzących wydarzeń w wybranym mieście i terminie;
+   - kolejność według popularności (`lib/category-popularity.ts` już to liczy).
+
+### Etap 4 — sprzątanie (ręcznie)
+
+[`category-taxonomy-cleanup-proposal.sql`](category-taxonomy-cleanup-proposal.sql):
+
+- ustawia `parent_id = kultura` dla teatru, wystaw, kina i warsztatów;
+- usuwa `rodzinne` i `charytatywne`.
+
+Preflight odmawia, dopóki którakolwiek z tych trzech kategorii ma jeszcze wydarzenia.
+
+### Etap 5 — dokumentacja i pomiar
+
+- Ponownie wygenerować `database.types.ts` (struktura się nie zmienia, ale typ się nie zestarzeje).
+- Zaktualizować:
+  - `docs/business-rules.md` (kategorie, reguły pierwszeństwa, tagi);
+  - `docs/current-features.md` (hasztagi, strony tagów);
+  - `docs/database.md`;
+  - `docs/architecture.md` (`lib/category-taxonomy.ts`, `lib/event-tags.ts`).
+- Po 2 i 4 tygodniach porównać w Search Console adresy starych kategorii i nowych stron (`npm run seo:gsc -- --page-regex ...`).
+- W GA4 sprawdzić `discovery_no_results` dla nowych kategorii i tagów.
+
+## Ryzyka
+
+| Ryzyko | Zabezpieczenie |
+|---|---|
+| Spadek w Google po zmianie adresów | slugi zachowanych kategorii bez zmian; 308 ze starych adresów; `permanentRedirect` dla stron wydarzeń; `/kultura` zostaje jako strona zbiorcza |
+| Puste nowe przyciski między etapem 1 i 2 | oba etapy jednego dnia; ukrywanie pustych kategorii z etapu 3 |
+| Fala odświeżeń cache przy masowej zmianie | porcje po 100 w skrypcie; zapasowa świeżość 60 s działa nawet przy wstrzymanym webhooku |
+| Błędne przypisania z reguł | najpierw próba bez zapisu i przegląd; `--revert` z raportu |
+| Event Engine przypisuje stare slugi | etap 0 przed SQL; reguły zależne od dostępnych kategorii |
+| Organizator w trakcie edycji ma wybraną usuniętą kategorię | etap 1 usuwa tylko kategorie po połączeniu; formularz odświeży listę z bazy; zapis ze starym `category_id` odrzuci klucz obcy z czytelnym błędem |
+
+## Do potwierdzenia przed etapem 1
+
+1. ✅ **`kultura` jako kategoria nadrzędna** — zatwierdzone 2026-12-04. Zachowuje 900+ zaindeksowanych adresów `/kultura/<miasto>`.
+2. ✅ **Slug `imprezy` zostaje** przy nowej nazwie „Imprezy klubowe” — zatwierdzone 2026-12-04.
+3. ✅ **Adres stron tagów `/tag/<slug>`** — zatwierdzone 2026-12-04.
+4. ⏳ **Wynik inwentaryzacji**: szkice i moderacja, ograniczenia unikalności, `ON DELETE` klucza `events_category_id_fkey`, RLS `tags`/`event_tags`. Właściciel uruchamia `category-taxonomy-inventory.sql` w Supabase SQL Editor (odczyt kluczem service_role z tego środowiska jest zablokowany).
+5. Otwarte, niewymagane do etapu 1: czy przyciski kategorii mają pokazywać krótkie etykiety („Teatr”, „Warsztaty”) zamiast pełnych nazw z bazy („Teatr i spektakle”, „Warsztaty i edukacja”). Dziś `components/CategoryLook.tsx` nadpisuje etykietę tylko dla `rodzinne` („Dla dzieci”).
+
+## Wykonanie SQL (ręcznie, po przeglądzie)
+
+1. `category-taxonomy-inventory.sql` → wynik dołączyć do notatek wdrożenia.
+2. Wdrożyć kod etapu 0 na produkcję (merge do `main`).
+3. Kopia zapasowa albo punkt przywracania w Supabase.
+4. `category-taxonomy-proposal.sql` jako `postgres`, jedna transakcja. Oczekiwany komunikat: `category taxonomy stage 1: PASS`.
+5. Etap 2: dry-run → przegląd → `--apply`.
+6. Po wdrożeniu etapu 3: `category-taxonomy-cleanup-proposal.sql`. Oczekiwany komunikat: `category taxonomy stage 4: PASS`.
+7. Opcjonalnie przenieść wykonane pliki do `supabase/migrations/` z datą wykonania.

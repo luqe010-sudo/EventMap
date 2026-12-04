@@ -3,6 +3,7 @@
 // extracted facts must be literally present in the page text, categories must be
 // known slugs, descriptions may use only numbers that appear in the facts.
 
+import { hasTargetTaxonomy } from "../category-taxonomy.ts";
 import { extractLinks, priceFromText, sameSite } from "../extract/common.ts";
 import { decodeEntities, type EventFacts, normalizeText, sha256, titleSimilarity, warsawLocalToIso } from "../facts.ts";
 import { isBlockedDomain } from "../legal/policy.ts";
@@ -180,17 +181,47 @@ export function categorizeSchema(slugs: string[]) {
   };
 }
 
-export const CATEGORY_HINTS: Record<string, string> = {
+/** Hints for the old category set (before stage 1 of docs/category-taxonomy-plan.md). Remove with stage 4. */
+export const LEGACY_CATEGORY_HINTS: Record<string, string> = {
   koncerty: "koncerty i występy muzyczne (także sam wykonawca/zespół)", kultura: "teatr, wystawy, kino, spotkania, wykłady, burleska, taniec",
   rodzinne: "wydarzenia dla dzieci i rodzin", targi: "targi, jarmarki, kiermasze", sport: "zawody i aktywność sportowa", mecze: "mecze drużynowe",
   imprezy: "imprezy taneczne, kluby, potańcówki, festyny", festiwale: "festiwale", charytatywne: "zbiórki i wydarzenia charytatywne",
   "stand-up": "stand-up", kabaret: "kabaret", motoryzacja: "zloty i wydarzenia motoryzacyjne", inne: "nie pasuje do żadnej"
 };
 
+/** Hints for the target categories (docs/category-taxonomy-plan.md). */
+export const CATEGORY_HINTS: Record<string, string> = {
+  koncerty: "koncerty i występy muzyczne (także sam wykonawca/zespół), recitale, filharmonie",
+  festiwale: "nazwane festiwale: wielodniowe, z wieloma wykonawcami, dowolny temat",
+  imprezy: "imprezy klubowe, DJ, dyskoteki, potańcówki, bale, sylwester",
+  teatr: "teatr, opera, balet, musical, spektakle (także dla dzieci)",
+  "stand-up": "stand-up, kabaret, impro",
+  wystawy: "wystawy, wernisaże, muzea, oprowadzania",
+  kino: "seanse, kino plenerowe, przeglądy filmów",
+  warsztaty: "warsztaty, wykłady, spotkania autorskie, konkursy",
+  sport: "zawody z wynikami: mecze, biegi, turnieje",
+  turystyka: "wycieczki, spacery z przewodnikiem, rajdy, spływy, rekreacja bez rywalizacji",
+  festyny: "festyny, pikniki, dożynki, dni miasta, odpusty",
+  targi: "targi, jarmarki, kiermasze, giełdy",
+  kulinaria: "food trucki, degustacje, festiwale smaków",
+  gry: "planszówki, e-sport, konwenty fantastyki",
+  motoryzacja: "zloty i wydarzenia motoryzacyjne",
+  inne: "nie pasuje do żadnej"
+};
+
+const CATEGORY_PRECEDENCE = [
+  "Kategoria mówi, czym jest wydarzenie, nie dla kogo ani na jaki cel: spektakl dla dzieci → teatr, koncert charytatywny → koncerty.",
+  "festiwale tylko dla nazwanych festiwali; jednodniowy zlot food trucków → kulinaria, przegląd filmów → kino.",
+  "sport tylko z rywalizacją i wynikami; rekreacja bez wyników → turystyka."
+];
+
 export function categorizeInstructions(slugs: string[]): string {
+  const target = hasTargetTaxonomy(new Set(slugs));
+  const hints = target ? CATEGORY_HINTS : LEGACY_CATEGORY_HINTS;
   return [
     "Przypisz każdemu tytułowi polskiego wydarzenia jedną kategorię z listy. Masz tylko tytuł.",
-    ...slugs.map(slug => `- ${slug}: ${CATEGORY_HINTS[slug] ?? slug}`),
+    ...slugs.map(slug => `- ${slug}: ${hints[slug] ?? slug}`),
+    ...(target ? CATEGORY_PRECEDENCE : []),
     "confidence=high tylko gdy kategoria jest oczywista z tytułu (np. znany wykonawca muzyczny → koncerty). W razie wątpliwości: inne + low."
   ].join("\n");
 }

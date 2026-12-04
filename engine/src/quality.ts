@@ -1,6 +1,7 @@
 // Quality Agent core: deterministic validation, scoring and category
 // classification. No language model is involved.
 
+import { assignableCategorySlugs, hasTargetTaxonomy, resolveAssignableCategory } from "./category-taxonomy.ts";
 import { type EventFacts, localDay, normalizeText } from "./facts.ts";
 
 export type QualityIssue = { code: string; blocking: boolean; message: string };
@@ -77,7 +78,7 @@ export function isCollapsedStart(sameStartTitles: number, sourceTitles: number):
 }
 
 /** Categories where a start time matters: a date without time is not publishable automatically. */
-const TIMED_CATEGORIES = new Set(["koncerty", "stand-up", "kabaret", "mecze", "imprezy"]);
+const TIMED_CATEGORIES = new Set(["koncerty", "stand-up", "kabaret", "mecze", "imprezy", "teatr", "kino"]);
 
 export function assessQuality(facts: EventFacts, context: QualityContext): { score: number; issues: QualityIssue[] } {
   const now = context.now ?? new Date();
@@ -156,7 +157,17 @@ export function assessQuality(facts: EventFacts, context: QualityContext): { sco
   return { score: Math.max(0, Math.min(1, Number(score.toFixed(3)))), issues };
 }
 
-const CATEGORY_RULES: Array<{ slug: string; re: RegExp }> = [
+type CategoryRule = { slug: string; re: RegExp };
+
+/** Team matches; a sport category signal in both rule sets and in tiers.ts. */
+export const MATCH_TITLE = /\b(mecz|liga\b|ekstraklas|derby|vs\b|puchar polski|siatkowk|koszykowk|pilka nozna|pilki recznej)/;
+
+/**
+ * Rules for the old category set (before the stage 1 migration of docs/category-taxonomy-plan.md),
+ * kept unchanged so the engine behaves exactly as before until the new categories exist.
+ * Remove with stage 4.
+ */
+const LEGACY_CATEGORY_RULES: CategoryRule[] = [
   { slug: "mecze", re: /\b(mecz|liga\b|ekstraklas|derby|vs\b|puchar polski|siatkowk|koszykowk|pilka nozna|pilki recznej)/ },
   { slug: "stand-up", re: /\b(stand[\s-]?up|open mic)\b/ },
   { slug: "kabaret", re: /\bkabaret/ },
@@ -173,32 +184,77 @@ const CATEGORY_RULES: Array<{ slug: string; re: RegExp }> = [
   { slug: "kultura", re: /\b(spektakl|teatr|theaterevent|wystaw|exhibitionevent|wernisa[zż]|muzeum|kino|film|screeningevent|seans|spotkan|literaryevent|wyk[lł]ad|prelekcj|opera|balet|musical|danceevent|visualartsevent|konkurs|warsztat|retro|impro|komedi|przedstawien|gra miejska|spacer)/ }
 ];
 
+/**
+ * Rules for the target categories (docs/category-taxonomy-plan.md). First match wins. Precedence:
+ * festivals only by name (one-day food truck meet-ups are Kulinaria, film reviews are Kino), sport
+ * means competition (recreation is Turystyka), audience and cause never decide (a children's play is
+ * Teatr, a charity concert is Koncerty — both become tags, not categories).
+ */
+const CATEGORY_RULES: CategoryRule[] = [
+  { slug: "sport", re: MATCH_TITLE },
+  { slug: "stand-up", re: /\b(stand[\s-]?up|open mic|kabaret|impro\b|comedy)/ },
+  { slug: "kulinaria", re: /\b(food ?truck|street food|degustac|kulinar|smakow|winobrani|gastronom|festiwal (piwa|wina|czekolady|pierog))/ },
+  { slug: "festyny", re: /\b(festyn|dozynk|piknik|dni (miasta|gminy)|swieto (miasta|gminy|plonow)|odpust|mikolajki\b|final (wosp|wielkiej orkiestry))/ },
+  { slug: "festiwale", re: /\b(festiwal|festival|fest\b|juwenalia)/ },
+  { slug: "targi", re: /\b(targi|targ\b|jarmark|kiermasz|gield|bazar|expo\b|fair\b|market\b)/ },
+  { slug: "turystyka", re: /\b(wycieczk|spacer|zwiedzan|wedrowk|rajd (piesz|rowerow|turystyczn|na orientacje)|splyw|kajak|szlakiem|gra miejska|nordic|joga|yoga|pilates|zumba|fitness)/ },
+  { slug: "motoryzacja", re: /\b(moto|samochod|zlot|rajd|auto\s?show|tuning)/ },
+  { slug: "gry", re: /\b(planszow|gry planszowe|e ?sport|konwent|fantastyk|cosplay|lan party|gier (komputerowych|wideo|bitewnych)|rpg\b|larp|escape room|warhammer|board ?game)/ },
+  { slug: "sport", re: /\b(bieg|maraton|polmaraton|parkrun|turniej|zawody|rower|triathlon|sportsevent|regaty|wyscig|mistrzostw)/ },
+  // A concert word wins over the venue ("Koncert w teatrze", "Muzyka filmowa — koncert").
+  { slug: "koncerty", re: /\b(koncert|recital|musicevent)/ },
+  { slug: "teatr", re: /\b(spektakl|teatr|theaterevent|przedstawien|opera|operetk|balet|musical|monodram|komedi|danceevent)/ },
+  { slug: "kino", re: /\b(kino|kinow|film|seans|screeningevent|projekcj|dkf\b)/ },
+  { slug: "wystawy", re: /\b(wystaw|exhibitionevent|wernisa[zż]|finisa[zż]|muze(um|aln)|galeri|oprowadzan|ekspozycj|visualartsevent)/ },
+  { slug: "warsztaty", re: /\b(warsztat|wyk[lł]ad|prelekcj|spotkan|literaryevent|educationevent|konkurs|lekcj|kurs\b|zajeci|dyskusj|debat|seminari|czytani|dkk\b)/ },
+  { slug: "koncerty", re: /\b(orkiestr|orchest|filharmoni|symfoni|kameraln|kwartet|jazz|rock|metal|hip[\s-]?hop|rap\b|disco polo|chor\b|chorow|tour\b|trasa|tenor|przeboj|piosen|wokal|koled|pastoral|gospel|muzyk)/ },
+  { slug: "imprezy", re: /\b(impreza|party|dj\b|potanc|dyskotek|bal\b|sylwester|andrzejk|karaoke|clubbing)/ }
+];
+
 /** Words that make an event something other than its venue's usual programme (no default category). */
 const NON_PROGRAMME = /\b(gala|konferencj|ferencja|szkoleni|webinar|msza|uroczystosc|zebrani|sesja|dyzur|forum|kongres|spotkanie biznes)/;
 
 /** Category signals a source name gives when its events lack them (e.g. a philharmonic's artist-only titles). */
-const SOURCE_NAME_RULES: Array<{ slug: string; re: RegExp }> = [
+const LEGACY_SOURCE_NAME_RULES: CategoryRule[] = [
   { slug: "koncerty", re: /\b(filharmoni|orkiestr|opera|klub muzyczny|jazz club)/ },
   { slug: "kultura", re: /\b(teatr|muzeum|galeria|bibliotek)/ }
 ];
 
+/** Source-name signals for the target categories: museum or gallery → Wystawy, theatre → Teatr, library → Warsztaty. */
+const SOURCE_NAME_RULES: CategoryRule[] = [
+  { slug: "koncerty", re: /\b(filharmoni|orkiestr|klub muzyczny|jazz club)/ },
+  { slug: "teatr", re: /\b(teatr|opera|operetk)/ },
+  { slug: "wystawy", re: /\b(muzeum|galeri|bwa\b)/ },
+  { slug: "warsztaty", re: /\b(bibliotek|dom kultury|domu kultury|osrodek kultury|centrum kultury)/ }
+];
+
+/**
+ * Category from the title and keywords. Rules fire only for categories the catalogue has; with the
+ * target taxonomy present the target rules apply and parent or old to-be-tag categories are never given.
+ */
 export function classifyCategory(facts: EventFacts, available: ReadonlySet<string>): string | null {
+  const assignable = assignableCategorySlugs(available);
+  const rules = hasTargetTaxonomy(assignable) ? CATEGORY_RULES : LEGACY_CATEGORY_RULES;
   const text = ` ${normalizeText([facts.title, ...facts.keywords].join(" "))} `;
-  for (const rule of CATEGORY_RULES) {
-    if (available.has(rule.slug) && rule.re.test(text)) return rule.slug;
+  for (const rule of rules) {
+    if (assignable.has(rule.slug) && rule.re.test(text)) return rule.slug;
   }
-  return available.has("inne") ? "inne" : null;
+  return assignable.has("inne") ? "inne" : null;
 }
 
 /**
  * Category when the event text says nothing specific: the source's dominant category from
  * curated history, else a hint from the source name. Never for conferences, galas etc.
+ * A remembered default from the old category set follows its merge (mecze → sport) or is skipped.
  */
 export function fallbackCategory(facts: EventFacts, sourceDefault: string | null, sourceName: string | null, available: ReadonlySet<string>): string | null {
   if (NON_PROGRAMME.test(` ${normalizeText(facts.title)} `)) return null;
-  if (sourceDefault && available.has(sourceDefault)) return sourceDefault;
+  const assignable = assignableCategorySlugs(available);
+  const resolvedDefault = resolveAssignableCategory(sourceDefault, assignable);
+  if (resolvedDefault) return resolvedDefault;
   const name = ` ${normalizeText(sourceName ?? "")} `;
-  return SOURCE_NAME_RULES.find(rule => available.has(rule.slug) && rule.re.test(name))?.slug ?? null;
+  const rules = hasTargetTaxonomy(assignable) ? SOURCE_NAME_RULES : LEGACY_SOURCE_NAME_RULES;
+  return rules.find(rule => assignable.has(rule.slug) && rule.re.test(name))?.slug ?? null;
 }
 
 /** A source default is "strong" when ≥85% of the source's curated history had that category. */

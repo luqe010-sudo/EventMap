@@ -1,4 +1,5 @@
 // Shared discovery rules used by the importer and by public event queries.
+import { FAMILY_TAG_SLUG } from "./category-taxonomy.ts";
 export type DiscoveryAudience = "solo" | "couple" | "children" | "friends" | "family" | "seniors" | "youth";
 export type DiscoveryMood = "romantic" | "active" | "music" | "culture" | "party" | "educational" | "calm" | "outdoor" | "indoor";
 export type DiscoveryFeature = "with-dog" | "accessible" | "day-trip" | "social" | "dance";
@@ -57,6 +58,8 @@ function normalizeEvidence(value: string) {
     .replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+const FAMILY_TAG = normalizeEvidence(FAMILY_TAG_SLUG);
+
 function applyRules<T>(rules: readonly Rule<T>[], title: string, labels: ReadonlySet<string>, values: Set<T>) {
   for (const rule of rules) {
     if (rule.exclude?.test(title)) {
@@ -76,9 +79,11 @@ export function classifyEventForDiscovery(input: DiscoveryEvidence): EventDiscov
   const moods = new Set<DiscoveryMood>();
   const features = new Set<DiscoveryFeature>();
 
-  if (category === "rodzinne" || category === "rodzina") audiences.add("family");
+  // The "rodzinne" category becomes the #DlaDzieci tag (docs/category-taxonomy-plan.md): both mean family.
+  if (category === "rodzinne" || category === "rodzina" || labels.has(FAMILY_TAG)) audiences.add("family");
   if (category === "koncerty" || category === "koncert") moods.add("music");
-  if (["kultura", "koncerty", "koncert", "teatr", "kabaret", "kabarety", "stand up"].includes(category)) moods.add("culture");
+  if (["kultura", "koncerty", "koncert", "teatr", "kabaret", "kabarety", "stand up", "wystawy", "kino"].includes(category)) moods.add("culture");
+  if (category === "warsztaty") moods.add("educational");
   if (category === "imprezy") moods.add("party");
 
   applyRules(AUDIENCE_RULES, title, labels, audiences);

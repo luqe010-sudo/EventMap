@@ -6,6 +6,7 @@ import { resolveDateRange } from "./date-range";
 import { eventOverlapsWindow } from "./event-dates";
 import { listSeasons, resolveSeasonEdition } from "./seasons";
 import { toPluralCategorySlug, toSlug } from "./slugs";
+import { isFamilyEvent } from "./category-taxonomy";
 
 export type DiscoverySection = {
   id: string;
@@ -92,8 +93,8 @@ export function buildDiscoverySections(items: EventWithDistance[], options: Disc
     add("free", "Wydarzenia za darmo", ({ event }) => isFreeEvent(event), { filters: { priceMode: "free" } });
   }
   if (categorySlug !== "rodzinne") {
-    add("family", "Gdzie wybrać się z dziećmi?", ({ event }) =>
-      toPluralCategorySlug(event.categorySlug) === "rodzinne", { filters: { category: "Rodzinne" } });
+    // The "rodzinne" category becomes the #DlaDzieci tag (docs/category-taxonomy-plan.md): read both.
+    add("family", "Gdzie wybrać się z dziećmi?", ({ event }) => isFamilyEvent(event), { filters: { category: "Rodzinne" } });
   }
 
   return sections;

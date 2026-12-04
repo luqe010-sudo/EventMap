@@ -1,10 +1,10 @@
 import { listPublicCategories, listRailCategories } from "@/lib/category-popularity";
 import { listingMetadata } from "@/lib/listing-metadata";
 import { buildEventSeoDescription, buildEventSeoTitle } from "@/lib/event-metadata";
-import { redirectLowercasePath } from "@/lib/canonical-path";
+import { redirectLegacyCategoryPath, redirectLowercasePath } from "@/lib/canonical-path";
 import { serializeJsonLd } from "@/lib/json-ld";
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import HomePage from "@/components/HomePage";
 import EventDetailView from "@/components/EventDetailView";
 import {
@@ -109,6 +109,7 @@ export default async function EventOrTimePage({
     ]);
 
     if (!category) {
+      redirectLegacyCategoryPath([categorySlug, citySlug, eventOrTime], rawSearchParams);
       notFound();
     }
     const pluralCategorySlug = toPluralCategorySlug(category.slug);
@@ -202,7 +203,8 @@ export default async function EventOrTimePage({
   const canonPath = eventPath(event);
   const currentPath = `/${categorySlug}/${citySlug}/${eventOrTime}`;
   if (currentPath !== canonPath) {
-    redirect(appendPublicFilters(canonPath, requestedFilters));
+    // Permanent: a category change (reclassification) moves the event's URL for good.
+    permanentRedirect(appendPublicFilters(canonPath, requestedFilters));
   }
 
   const today = new Date();

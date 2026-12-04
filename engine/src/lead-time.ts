@@ -8,6 +8,7 @@
 import type { Db } from "./db.ts";
 import type { EventFacts } from "./facts.ts";
 import { getMeta, setMeta } from "./store.ts";
+import { pluralCategorySlug } from "./category-taxonomy.ts";
 
 /** Category + city time pages (app/[category]/[city]/[event]). */
 const TIME_PAGES = ["dzis", "weekend", "ten-tydzien"];
@@ -18,12 +19,8 @@ export const INDEXED_PAGES_MAX_AGE_MS = 14 * 86400_000;
 
 export type IndexedPages = { fetchedAt: string; site: string; days: number; paths: string[] };
 
-/** Same mapping as `toPluralCategorySlug` in lib/slugs.ts (public URLs use the plural form). */
-export function pluralCategorySlug(slug: string): string {
-  const s = slug.trim().toLowerCase();
-  const plural: Record<string, string> = { koncert: "koncerty", festyn: "festyny", "dożynki": "dozynki", rodzina: "rodzinne", festiwal: "festiwale", kabaret: "kabarety" };
-  return plural[s] ?? s;
-}
+/** Public URLs use the plural form; one mapping for the site and the engine (category-taxonomy.ts). */
+export { pluralCategorySlug };
 
 /** Normalised path for comparison: lowercase, no query, no trailing slash. */
 export function normalizePath(pathOrUrl: string): string {
