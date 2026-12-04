@@ -141,7 +141,7 @@ Kolejność na karcie: tagi zapisane (według grup), sezonowe, z dat, `#Bezpłat
 
 **Przypisanie istniejącym wydarzeniom.** Słowa kluczowe przetestowane na 2 991 opublikowanych wydarzeniach (2026-12-04, publiczny klucz, przegląd próbek ręcznie; po poprawkach 1 552 tagi na 1 205 wydarzeniach). Reguły czytają tytuł i własny krótki opis; szablonowy krótki opis („Koncert: sobota, 12 grudnia…, ul. …”) jest pomijany, a nazwy ulic i miejsc wycinane — inaczej `al. Niepodległości` dawała `#ŚwiętoNiepodległości`, „Dom Muzyki i Tańca” `#Taniec`, „Łódź Fabryczna” `#NaWodzie`. `zapisy` i `bez-barier` czytają też pełny opis (silnik pisze tam „Obowiązują wcześniejsze zapisy” na podstawie faktów ze źródła). Okazje mają okno miesiąca startu (np. `boze-narodzenie` XI–I, `wielkanoc` III–IV, bo „świąteczny” znaczy co innego w kwietniu i w grudniu). Migracja nie rusza tagów etapu 1 (`dla-dzieci`, `charytatywne`, `dozynki`, `kabaret`, `mecze`), bo rollback nie odróżniłby ich od nowych.
 
-**Ograniczenie:** Event Engine nie zapisuje `event_tags` (niezmiennik 6 w `docs/event-engine/AGENTS.md`), więc nowe importy po migracji dostaną tagi słownikowe tylko z formularzy. Żeby tagowanie działało na bieżąco, reguły trzeba przenieść do silnika (np. `engine/src/`) — wymaga zgody właściciela na zapis do `event_tags`. Hasztagi wyliczane z dat działają od razu dla wszystkich wydarzeń.
+**Event Engine taguje na bieżąco** (zgoda właściciela 2026-12-04, niezmiennik 6 w `docs/event-engine/AGENTS.md`): te reguły są przeniesione do `engine/src/event-tags.ts` (w postaci dla tekstu bez polskich znaków, z kilkoma poprawkami z żywych danych — opis w `docs/event-engine/STATE.md`). Nowe importy dostają tagi przed publikacją, a zadanie `publish.tag_backfill` uzupełnia nadchodzące wydarzenia silnika po każdej zmianie reguł. Hasztagi wyliczane z dat działają od razu dla wszystkich wydarzeń.
 
 **Wygląd:**
 
@@ -272,7 +272,7 @@ Opis z planu:
 
    Przed tym trzeba potwierdzić w Supabase RLS dla `event_tags` (zapis organizatora tylko dla własnych wydarzeń). Jeśli wymaga to nowych polityk, będzie osobna propozycja SQL.
 
-   Silnik nie zapisuje dziś `event_tags` (niezmiennik 6 w `docs/event-engine/AGENTS.md`: zapis tylko do `events`, `locations`, `event_sources`). Po etapie 1 wydarzenie dla dzieci bez formatu w tytule trafi do `inne`, a sygnał „dla dzieci” zostanie tylko w regułach tytułu `classifyEventForDiscovery`. Nadawanie tagów przez silnik wymaga zgody właściciela na zapis do `event_tags`.
+   **Silnik taguje od 2026-12-04** (zgoda właściciela: „przystosuj Event Engine do tagowania wydarzeń”; niezmiennik 6 w `docs/event-engine/AGENTS.md`): reguły w `engine/src/event-tags.ts`, tylko dodawanie, tylko tagi z `tags`, maks. 5. Szczegóły i pomiar: `docs/event-engine/STATE.md`.
 8. **Przyciski kategorii**:
    - ukrywanie kategorii bez nadchodzących wydarzeń w wybranym mieście i terminie;
    - kolejność według popularności (`lib/category-popularity.ts` już to liczy).

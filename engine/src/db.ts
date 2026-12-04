@@ -323,6 +323,12 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE candidates ADD COLUMN tier TEXT;
   ALTER TABLE candidates ADD COLUMN tier_note TEXT;
+  `,
+  // v8 — hashtags (owner 2026-12-04, event-tags.ts): tag slugs the engine gave the Supabase record
+  // and the rules version that gave them (publish.tag_backfill runs again after a rules change).
+  `
+  ALTER TABLE candidates ADD COLUMN tags TEXT;
+  ALTER TABLE candidates ADD COLUMN tags_version INTEGER;
   `
 ];
 
