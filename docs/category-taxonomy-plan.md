@@ -1,6 +1,6 @@
 # Nowe kategorie i hasztagi — plan wdrożenia
 
-Status 2026-12-04: **etap 0 na produkcji (PR #20, merge `c0af2e0`); etap 1 wykonany przez właściciela 2026-12-04 w Supabase SQL Editor; etap 2 zastosowany 2026-12-04 (1654 zmiany, raport `category-taxonomy-runs/2026-12-04-applied.json`); etap 3 — część publiczna na produkcji (PR #22), panele na gałęzi `claude/tag-panels-1b1b07` (czekają na SQL [`category-taxonomy-tag-write-policies.sql`](category-taxonomy-tag-write-policies.sql)); etap 4 przed nami.** Decyzje z sekcji „Do potwierdzenia” zatwierdzone 2026-12-04 (punkty 1–3), czeka wynik inwentaryzacji. Właściciel zatwierdził model 2026-12-04:
+Status 2026-12-04: **etap 0 na produkcji (PR #20, merge `c0af2e0`); etap 1 wykonany przez właściciela 2026-12-04 w Supabase SQL Editor; etap 2 zastosowany 2026-12-04 (1654 zmiany, raport `category-taxonomy-runs/2026-12-04-applied.json`); etap 3 — część publiczna na produkcji (PR #22), panele na gałęzi `claude/tag-panels-1b1b07` (SQL [`category-taxonomy-tag-write-policies.sql`](category-taxonomy-tag-write-policies.sql) wykonany przez właściciela 2026-12-04); etap 4 przed nami.** Decyzje z sekcji „Do potwierdzenia” zatwierdzone 2026-12-04 (punkty 1–3), czeka wynik inwentaryzacji. Właściciel zatwierdził model 2026-12-04:
 
 - **kategoria** mówi, jakiego rodzaju jest wydarzenie, i każde wydarzenie ma dokładnie jedną (`events.category_id`);
 - **odbiorcy, cel, sezon, miejsce i gatunek** są tagami (`tags`, `event_tags`) pokazywanymi na stronie jak hasztagi (`#DlaDzieci`).
@@ -194,7 +194,7 @@ Listę do przeglądu admin rozstrzyga w panelu wydarzeń. Przy okazji skrypt mo�
 - Tag przechodzi przez istniejące kontrolki kategorii jako slug `tag/<slug>` (opcja kategorii „Dla dzieci” ma slug `tag/dla-dzieci`). Dzięki temu `/${slug}` i `/${slug}/<miasto>` same prowadzą na strony tagów, a `categorySlug=tag/<slug>` w API filtruje po tagu. API przyjmuje też `tag=<slug>`.
 - Przekierowania 308 `rodzinne`/`charytatywne` → `/tag/…` działają od razu, gdy w bazie jest docelowa taksonomia, a nie dopiero po etapie 4 (`redirectRetiredCategoryPath` w `lib/canonical-path.ts`). Po etapie 2 te kategorie są puste, więc ich listy pokazywały 0 wydarzeń.
 - `/kultura` filtruje po kategoriach podrzędnych z `PARENT_CATEGORIES`, nie po `categories.parent_id` (ten ustawi dopiero etap 4). Wynik jest ten sam.
-- Ukrywanie pustych przycisków działa na razie w skali całej Polski (liczniki z cache 1 h), nie wybranego miasta i terminu.
+- Ukrywanie pustych przycisków działa w dwóch warstwach. `publicCategoryOptions` usuwa kategorie bez nadchodzących wydarzeń w całej Polsce (liczniki z cache 1 h) i ustala kolejność. Na tej liście strona ukrywa przyciski bez wydarzeń przy bieżących filtrach (punkt 8, zrobiony 2026-12-04, gałąź `claude/empty-categories-e3a7a8`): miejscowość lub punkt z promieniem, termin, cena, fraza. Liczniki: `searchPublicCategoryButtonCounts` w `lib/events.ts` (te same reguły co lista, bez filtra kategorii, terminy jednego wydarzenia w jednym miejscu liczone raz; klucze to slugi przycisków, także `kultura` i `tag/…`), endpoint `GET /api/events/category-counts`, widoczność `lib/category-buttons.ts`. Wybrana kategoria zawsze zostaje. Strony z `HomePage` podają liczniki do pierwszego renderowania (`initialCategoryButtonCounts`).
 - `#Bezpłatne` nie jest pokazywany jako hasztag, bo karta ma cenę, a strona wydarzenia etykietę „Bezpłatne”.
 - Tagi wydarzeń czyta osobne zapytanie do `event_tags`, a nie złączenie w `EVENT_SELECT`. Projekt bez uprawnień do `event_tags` pokazuje wtedy wydarzenia bez hasztagów zamiast błędu (tak jak już działało rankingowe wyszukiwanie).
 - **Punkt 7 (panele) zrobiony 2026-12-04** (gałąź `claude/tag-panels-1b1b07`), działa po wykonaniu [`category-taxonomy-tag-write-policies.sql`](category-taxonomy-tag-write-policies.sql):
@@ -204,7 +204,6 @@ Listę do przeglądu admin rozstrzyga w panelu wydarzeń. Przy okazji skrypt mo�
   - lista tagów: `/admin/tags` (`lib/admin-tags.ts`) — dodawanie i zmiana nazwy; slug stały, bo jest w adresie i w `lib/event-tags.ts`;
   - odstępstwo: „organizator może zaproponować nowy tag” nie jest zrobione (wymagałoby miejsca na propozycje w bazie);
   - ograniczenie: strona bierze nazwy 24 znanych tagów z `lib/event-tags.ts`, więc zmiana nazwy w panelu nie zmienia ich hasztagów na stronie (nowe tagi spoza listy dostają nazwę ze sluga).
-- **Nie zrobione:** punkt 8 w wersji „miasto i termin” — wymaga liczników z bieżących filtrów.
 
 Opis z planu:
 
@@ -290,6 +289,6 @@ Preflight odmawia, dopóki którakolwiek z tych trzech kategorii ma jeszcze wyda
 3. Kopia zapasowa albo punkt przywracania w Supabase.
 4. ✅ `category-taxonomy-proposal.sql` — wykonane 2026-12-04. Post-check nie zadziałał (zob. uwaga wyżej); sprawdzenie zastępcze: [`category-taxonomy-stage1-verify.sql`](category-taxonomy-stage1-verify.sql) oraz publiczne API (19 kategorii, 24 tagi, 409 tagów opublikowanych wydarzeń = 302 + 26 + 2 + 48 + 31; publicznie stand-up 98 = 50 + 48, sport 129 = 98 + 31, festyny 2). Produkcja: `/kabarety` → 308 `/stand-up`, `/mecze/warszawa` → 308 `/sport/warszawa`, `/dozynki/dzis` → 308 `/festyny/dzis`, `/teatr` 200. Event Engine wymaga restartu, żeby wczytał reguły etapu 0.
 5. Etap 2: dry-run → przegląd → `--apply`.
-6. Przed wdrożeniem paneli etapu 3: `category-taxonomy-tag-write-policies.sql`. Oczekiwany komunikat: `tag write policies: PASS`.
+6. ✅ Przed wdrożeniem paneli etapu 3: `category-taxonomy-tag-write-policies.sql` — według właściciela wykonane 2026-12-04. Oczekiwany komunikat: `tag write policies: PASS`.
 7. Po wdrożeniu etapu 3: `category-taxonomy-cleanup-proposal.sql`. Oczekiwany komunikat: `category taxonomy stage 4: PASS`.
 8. Opcjonalnie przenieść wykonane pliki do `supabase/migrations/` z datą wykonania.

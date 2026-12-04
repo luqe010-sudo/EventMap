@@ -13,7 +13,7 @@ import { PUBLIC_DISCOVERY_TAG_SELECT, readDiscoveryTagSlugs, type DiscoveryTagJo
 import { LISTED_OCCURRENCES_LIMIT, groupOccurrences, occurrenceGroupKey, type EventOccurrence, type OccurrenceGroup } from "./event-occurrences";
 import { eventPath } from "./slugs";
 import { CATEGORY_TAG_SLUGS, hasTargetTaxonomy, NEW_CATEGORY_SLUGS, PARENT_CATEGORIES, TARGET_CATEGORIES } from "./category-taxonomy";
-import { parseTagFilterSlug } from "./event-tags";
+import { parseTagFilterSlug, TAG_FILTER_BUTTONS, tagFilterSlug } from "./event-tags";
 export { hasLocationCoordinates } from "./event-search";
 export type { EventOccurrence } from "./event-occurrences";
 
@@ -192,11 +192,8 @@ export type EventMapMarker = {
   otherOccurrenceDates?: Array<Pick<EventOccurrence, "startDate" | "isAllDay">>;
 };
 
-export type PublicCategoryCount = {
-  category: EventCategory;
-  count: number;
-  color?: string | null;
-};
+/** Events per category button slug for the current filters (see `searchPublicCategoryButtonCounts`). */
+export type PublicCategoryButtonCounts = Record<string, number>;
 
 type SupabaseEventRecord = EventRow & {
   category: Pick<CategoryRow, "id" | "name" | "slug" | "icon" | "color"> | null;
@@ -562,27 +559,79 @@ export async function searchPublicEventMarkers(
   return markers;
 }
 
-export async function searchPublicEventCategoryCounts(options: PublicEventSearchOptions = {}): Promise<PublicCategoryCount[]> {
-  const context = await resolvePublicSearchContext(options);
-  if (!context) return [];
-  const records = await collectPublicSearchRecords(context);
-  const counts = new Map<EventCategory, PublicCategoryCount>();
-  // Counts match the cards: several dates of one event at one venue count once.
-  for (const { representative: record } of groupPublicSearchRecords(records)) {
-    const category = toPluralCategoryName(record.category?.name ?? "Inne");
-    const existing = counts.get(category);
-    if (existing) {
-      existing.count += 1;
-    } else {
-      counts.set(category, {
-        category,
-        count: 1,
-        color: record.category?.color ?? categoryColors[category] ?? DEFAULT_CATEGORY_COLOR
-      });
+/**
+ * Events per category button for the current filters (place and radius, dates, price, phrase), without
+ * the category or tag filter itself: what each button would show if picked. Keys are button slugs:
+ * category slugs ("koncerty"), parent categories ("kultura", counting their children) and tag buttons
+ * ("tag/dla-dzieci"). A category without events has no key, i.e. 0. A tag button has no key when its
+ * events could not be read (unknown, not 0): `lib/category-buttons.ts` then keeps it visible.
+ * Counts match the cards: several dates of one event at one venue count once.
+ */
+export async function searchPublicCategoryButtonCounts(
+  options: PublicEventSearchOptions = {},
+  readInventory?: () => Promise<PublicMarkerInventory | null>
+): Promise<PublicCategoryButtonCounts> {
+  const filters = withoutCategoryFilter(options);
+  const context = await resolvePublicSearchContext(filters);
+  // An unknown city matches no event: every button is empty, tag buttons included.
+  if (!context) return Object.fromEntries(TAG_FILTER_BUTTONS.map((button) => [tagFilterSlug(button.tag), 0]));
+  // The cached inventory holds only events with coordinates, like a radius search, so it is exact only there.
+  const cachedRecords = context.radiusKm != null && readInventory ? await filterPublicMarkerInventory(context, readInventory) : null;
+  const records: PublicSearchRecord[] = cachedRecords ?? await collectPublicSearchRecords(context);
+  const taggedEvents = await readTagButtonEventIds();
+  const counts: PublicCategoryButtonCounts = {};
+  const add = (slug: string) => { counts[slug] = (counts[slug] ?? 0) + 1; };
+  for (const tag of taggedEvents?.keys() ?? []) counts[tagFilterSlug(tag)] = 0;
+  for (const { representative, others } of groupPublicSearchRecords(records)) {
+    const categorySlug = toPluralCategorySlug(representative.category?.slug ?? "inne");
+    add(categorySlug);
+    for (const parent of PARENT_OF_CATEGORY.get(categorySlug) ?? []) add(parent);
+    for (const [tag, eventIds] of taggedEvents ?? []) {
+      if (eventIds.has(representative.id) || others.some((other) => eventIds.has(other.id))) add(tagFilterSlug(tag));
     }
   }
+  return counts;
+}
 
-  return Array.from(counts.values()).sort((first, second) => second.count - first.count);
+function withoutCategoryFilter(options: PublicEventSearchOptions): PublicEventSearchOptions {
+  const filters = { ...options };
+  delete filters.categoryId;
+  delete filters.categorySlug;
+  delete filters.tagSlug;
+  return filters;
+}
+
+/**
+ * Event ids per tag button (`TAG_FILTER_BUTTONS`), read from event_tags by tag rather than by event, so
+ * one small query serves any filter. Null when tags cannot be read (no public access to event_tags).
+ */
+async function readTagButtonEventIds(): Promise<Map<string, Set<string>> | null> {
+  try {
+    const supabase = createSupabaseServerClient();
+    const buttonTags = TAG_FILTER_BUTTONS.map((button) => button.tag);
+    const { data: tags, error } = await supabase.from("tags").select("id, slug").in("slug", buttonTags)
+      .returns<Array<{ id: string; slug: string }>>();
+    if (error) throw error;
+    const slugById = new Map((tags ?? []).map((tag) => [tag.id, tag.slug]));
+    const eventIds = new Map(buttonTags.map((tag) => [tag, new Set<string>()]));
+    if (!slugById.size) return eventIds;
+    // Advance by the rows received: the server's max_rows may be lower than the requested page.
+    for (let read = 0; ;) {
+      const { data, error: rowsError, count } = await supabase.from("event_tags")
+        .select("event_id, tag_id", { count: "exact" })
+        .in("tag_id", [...slugById.keys()])
+        .order("event_id", { ascending: true }).order("tag_id", { ascending: true })
+        .range(read, read + PUBLIC_EVENT_FETCH_BATCH_SIZE - 1)
+        .returns<Array<{ event_id: string; tag_id: string }>>();
+      if (rowsError) throw rowsError;
+      for (const row of data ?? []) eventIds.get(slugById.get(row.tag_id)!)?.add(row.event_id);
+      read += data?.length ?? 0;
+      if (!data?.length || count == null || read >= count) return eventIds;
+    }
+  } catch (error) {
+    console.error("[events] Tag button counts unavailable; tag buttons stay visible", error);
+    return null;
+  }
 }
 
 export async function listPublicEventsByIds(eventIds: string[]): Promise<EventItem[]> {

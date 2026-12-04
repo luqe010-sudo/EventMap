@@ -4,7 +4,7 @@ import Link from "next/link";
 import { PHONE_LAYOUT_QUERY } from "@/lib/breakpoints";
 import { Map as MapIcon, Compass, Heart, ChevronRight, Search, RotateCcw, ArrowRight, UserRound, CalendarDays, ArrowDownUp, BookOpenText, CalendarRange, ChevronDown, House, Layers, MapPin, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PUBLIC_EVENTS_MAX_RESULTS, PUBLIC_EVENTS_PAGE_SIZE, type CategoryCityRoute, type CategoryOption, type EventCategory, type EventItem, type EventMapMarker, type KnownLocation, type PublicEventSearchResult, getDefaultLocation, knownLocations } from "@/lib/events";
+import { PUBLIC_EVENTS_MAX_RESULTS, PUBLIC_EVENTS_PAGE_SIZE, type CategoryCityRoute, type CategoryOption, type EventCategory, type EventItem, type EventMapMarker, type KnownLocation, type PublicCategoryButtonCounts, type PublicEventSearchResult, getDefaultLocation, knownLocations } from "@/lib/events";
 import {
   DEFAULT_MAX_PRICE,
   MAX_RADIUS_FILTER_LIMIT,
@@ -30,6 +30,7 @@ import { addDaysToDateKey, formatPolishDate, getDateKeyInAppTimeZone } from "@/l
 import ValueProps from "@/components/ValueProps";
 import { toSlug, toPluralCategoryName, toPluralCategorySlug, categorySlugForName, formatInCity, buildSearchUrl, eventPath } from "@/lib/slugs";
 import { formatHashtag, parseTagFilterSlug } from "@/lib/event-tags";
+import { categoryButtonCountsQuery, visibleCategoryButtons } from "@/lib/category-buttons";
 import { generateSeoText } from "@/lib/seo-texts";
 import { hasLocationCoordinates, PUBLIC_EVENT_QUERY_MAX_LENGTH } from "@/lib/event-search";
 import { WORKSPACE_RETURN_STORAGE_KEY, restorePublicWorkspaceSearch, storeWorkspaceReturn } from "@/lib/public-workspace-history";
@@ -40,6 +41,8 @@ type HomePageProps = {
   initialFeaturedEvents?: EventItem[];
   initialEventSearch?: PublicEventSearchResult;
   categoryOptions: CategoryOption[];
+  /** Events per category button for the initial filters, so the first paint hides empty buttons. */
+  initialCategoryCounts?: PublicCategoryButtonCounts | null;
   initialLocation?: KnownLocation;
   initialCategory?: EventCategory;
   initialDateFilter?: DateFilter;
@@ -75,6 +78,7 @@ export default function HomePage({
   initialFeaturedEvents,
   initialEventSearch,
   categoryOptions,
+  initialCategoryCounts,
   initialLocation,
   initialCategory,
   initialDateFilter,
@@ -645,6 +649,10 @@ export default function HomePage({
     return params.toString();
   }, [eventsSearchKey]);
   const initialMarkerSearchKey = useRef(markerSearchKey);
+  // Category buttons without events for the current filters are hidden (lib/category-buttons.ts).
+  const categoryCountsKey = useMemo(() => categoryButtonCountsQuery(markerSearchKey), [markerSearchKey]);
+  const initialCategoryCountsKey = useRef(categoryCountsKey);
+  const [categoryCounts, setCategoryCounts] = useState(initialCategoryCounts ?? null);
   const lastSearchIdentity = useRef(`0:${eventsSearchKey}`);
   // Results belong to the filters they were fetched for. Until the new search answers,
   // the list shows its loading state instead of an empty state with the previous count.
@@ -671,6 +679,31 @@ export default function HomePage({
       });
     return () => controller.abort();
   }, [initialFeaturedEvents, markerSearchKey]);
+
+  useEffect(() => {
+    if (initialCategoryCounts && categoryCountsKey === initialCategoryCountsKey.current) {
+      setCategoryCounts(initialCategoryCounts);
+      return;
+    }
+    // Until the new counts arrive the current buttons stay; a failure shows every button.
+    const controller = new AbortController();
+    void fetch(`/api/events/category-counts?${categoryCountsKey}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Category counts request failed");
+        const result = await response.json() as { counts: PublicCategoryButtonCounts };
+        if (!controller.signal.aborted) setCategoryCounts(result.counts);
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        console.error("[home] Failed to load category counts", error);
+        setCategoryCounts(null);
+      });
+    return () => controller.abort();
+  }, [categoryCountsKey, initialCategoryCounts]);
+  const categoryButtons = useMemo(
+    () => visibleCategoryButtons(categoryOptions, categoryCounts, category),
+    [categoryOptions, categoryCounts, category]
+  );
 
   const loadEventsPage = useCallback(async (page: number, mode: "replace" | "append") => {
     const requestId = ++searchRequestRef.current;
@@ -1372,7 +1405,7 @@ export default function HomePage({
       }}
       onClickCapture={handleClickCapture}
     >
-      <WideRail categories={categoryOptions} activeCategory={category} onCategorySelect={setCategory}>
+      <WideRail categories={categoryButtons} activeCategory={category} onCategorySelect={setCategory}>
         {isListingPage ? (
           <>
             <WideRailSection title="Kiedy" id="wide-rail-when">
@@ -1512,7 +1545,7 @@ export default function HomePage({
         onRadiusChange={handleRadiusChange}
         onAllPolandSelect={handleAllPolandSelect}
         category={category}
-        categories={categoryOptions}
+        categories={categoryButtons}
         onCategoryChange={setCategory}
         priceMode={priceMode}
         maxPrice={maxPrice}
@@ -1795,7 +1828,7 @@ export default function HomePage({
           locationLabel={isAllPoland ? undefined : `${getPublicLocationLabel(location.label)}${effectiveRadius ? ` + ${effectiveRadius} km` : ""}`}
           onClearLocation={handleAllPolandSelect}
           category={category}
-          categories={categoryOptions}
+          categories={categoryButtons}
           onCategoryChange={setCategory}
         />
       ) : null}

@@ -108,7 +108,7 @@ Przy tworzeniu/edycji admina:
 - Limit 5 tagów organizatora sprawdza serwer przed zapisem wydarzenia i ponownie przy zapisie tagów; baza go nie wymusza.
 - Zapis tagów organizatora (`saveOrganizerEventTags` w `lib/organizer-events.ts`) sprawdza na serwerze, że wydarzenie zostało zgłoszone przez organizatora powiązanego z kontem (`organizer_users` → `submitted_by_organizer_id`) i nie jest opublikowane. Edycja opublikowanego wydarzenia najpierw cofa je do `pending_review`, dopiero potem zapisuje tagi.
 - Formularz bez listy tagów (błąd odczytu) nie zmienia zapisanych tagów; pusty wybór przy dostępnej liście usuwa tagi wydarzenia.
-- Zapis do `tags` i `event_tags` z paneli wymaga polityk RLS z `docs/category-taxonomy-tag-write-policies.sql` (propozycja, wykonywana ręcznie). Bez nich wydarzenie się zapisuje, a formularz zgłasza niepotwierdzony zapis tagów.
+- Zapis do `tags` i `event_tags` z paneli wymaga polityk RLS z `docs/category-taxonomy-tag-write-policies.sql` (wykonane przez właściciela 2026-12-04 w Supabase SQL Editor). Bez nich wydarzenie się zapisuje, a formularz zgłasza niepotwierdzony zapis tagów.
 - Event Engine nie zapisuje `event_tags`.
 - Strona pokazuje nazwy 24 tagów z listy w `lib/event-tags.ts` (nie z bazy), więc zmiana nazwy jednego z nich w panelu nie zmienia hasztagu na stronie.
 

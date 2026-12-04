@@ -8,7 +8,7 @@ Stan lokalny 2026-10-06. Route handlers aplikacji i Server Actions korzystają z
 | --- | --- |
 | GET /api/events/search | Publiczne wydarzenia i totalCount; wspólny model miasta/promienia/dat/ceny/kategorii/sortowania. |
 | GET /api/events/markers | Markery tej samej pełnej puli; brak współrzędnych nie usuwa karty z listy. |
-| GET /api/events/category-counts | Liczniki kategorii dla wyszukiwania. |
+| GET /api/events/category-counts | `{ counts }`: liczba wydarzeń (kart) na przycisk kategorii dla bieżących filtrów bez samej kategorii. Klucze: slug kategorii, kategoria nadrzędna (`kultura`) i przyciski tagów (`tag/dla-dzieci`). Kategoria bez klucza ma 0; przycisk tagu bez klucza ma liczbę nieznaną. |
 | GET /api/events/{id} | Szczegóły opublikowanego, publicznego, nieanulowanego wydarzenia albo 404. |
 | POST /api/events/{id}/analytics | Interakcja po deklaracji zgody, same-origin/UUID/dokładny JSON do 1024 B/public-only/limiter. [Kontrakt i ograniczenia](event-analytics.md). |
 | GET /api/account/navbar | Menu bieżącej sesji; anonimowy fallback po awarii Auth/profilu. |
