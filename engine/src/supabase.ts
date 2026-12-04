@@ -1,5 +1,5 @@
 // Gateway to the existing MapaImprez Supabase. Uses only existing tables and
-// columns (events, locations, event_sources, categories, cities); no schema
+// columns (events, locations, event_sources, event_tags, categories, cities, tags); no schema
 // change is needed. Reads use the publishable key; writes need the service key,
 // which is only present in the `publisher` container.
 
@@ -10,7 +10,8 @@ import { type EventFacts, eventKey, localDay, normalizeText } from "./facts.ts";
 
 export type Client = SupabaseClient<Database>;
 export type City = { id: string; name: string; slug: string; voivodeship: string | null; county: string | null; latitude: number | null; longitude: number | null };
-export type Catalog = { categories: Map<string, string>; cities: City[]; loadedAt: number };
+/** Tags: slug → id from the admin's list (`tags`); empty when the table cannot be read. Optional for older fixtures. */
+export type Catalog = { categories: Map<string, string>; cities: City[]; tags?: Map<string, string>; loadedAt: number };
 
 export const ENGINE_MARKER_PREFIX = "EventMap engine v1;";
 
@@ -40,7 +41,26 @@ export async function loadCatalog(client: Client): Promise<Catalog> {
     readAll((from, to) => client.from("categories").select("id,slug").order("id").range(from, to)),
     readAll((from, to) => client.from("cities").select("id,name,slug,voivodeship,county,latitude,longitude").eq("is_active", true).order("id").range(from, to))
   ]);
-  return { categories: new Map(categories.map(row => [row.slug, row.id])), cities: cities as City[], loadedAt: Date.now() };
+  // Tags are optional: a project without the read policy still gets categories and cities.
+  const tags = await readAll((from, to) => client.from("tags").select("id,slug").order("id").range(from, to)).catch(() => [] as Array<{ id: string; slug: string }>);
+  return { categories: new Map(categories.map(row => [row.slug, row.id])), cities: cities as City[], tags: new Map(tags.map(row => [row.slug, row.id])), loadedAt: Date.now() };
+}
+
+/**
+ * Adds hashtags to an event (owner 2026-12-04). Only adds, never removes: a tag set by the admin or
+ * organiser stays, and a tag the engine gave once is not taken back. Returns how many were new.
+ */
+export async function addEventTags(client: Client, eventId: string, tagIds: readonly string[]): Promise<number> {
+  const wanted = [...new Set(tagIds)];
+  if (!wanted.length) return 0;
+  const { data: existing, error } = await client.from("event_tags").select("tag_id").eq("event_id", eventId);
+  if (error) throw new Error(`Odczyt tagów wydarzenia: ${error.message}`);
+  const have = new Set((existing ?? []).map(row => row.tag_id));
+  const missing = wanted.filter(id => !have.has(id));
+  if (!missing.length) return 0;
+  const inserted = await client.from("event_tags").upsert(missing.map(tag_id => ({ event_id: eventId, tag_id })), { onConflict: "event_id,tag_id", ignoreDuplicates: true });
+  if (inserted.error) throw new Error(`Zapis tagów wydarzenia: ${inserted.error.message}`);
+  return missing.length;
 }
 
 /**
@@ -130,9 +150,11 @@ export type PublishInput = {
   shortDescription: string; description: string; publish: boolean; checkedAt: string; confidenceScore: number | null;
   /** Image with a reusable licence, credit in the URL fragment (media.ts); null = licensed EventVisual cover. */
   mainImageUrl?: string | null;
+  /** Tag ids (event-tags.ts, only from the tags table); written before publication, a failure never blocks the event. */
+  tagIds?: readonly string[];
 };
 
-export type PublishResult = { eventId: string; status: "published" | "pending_review"; updatedAt: string | null; slug: string };
+export type PublishResult = { eventId: string; status: "published" | "pending_review"; updatedAt: string | null; slug: string; tagsWritten?: number; tagError?: string };
 
 /**
  * Same safe order as scripts/import-curated-events.mjs: insert as pending_review,
@@ -162,15 +184,21 @@ export async function insertEvent(client: Client, input: PublishInput): Promise<
     scraped_at: input.checkedAt, last_seen_at: input.checkedAt, is_active: true
   }).select("id").single();
   if (source.error || !source.data) throw new Error(`Zapis źródła (wydarzenie ${eventId} pozostaje pending_review): ${source.error?.message ?? "brak ID"}`);
-  if (!input.publish) return { eventId, status: "pending_review", updatedAt: created.data.updated_at, slug };
+  // Hashtags before publication, so the first public render has them. event_tags has no updated_at guard to break.
+  let tagsWritten = 0;
+  let tagError: string | undefined;
+  try { tagsWritten = await addEventTags(client, eventId, input.tagIds ?? []); }
+  catch (error) { tagError = error instanceof Error ? error.message : String(error); }
+  const tagged = { tagsWritten, ...(tagError ? { tagError } : {}) };
+  if (!input.publish) return { eventId, status: "pending_review", updatedAt: created.data.updated_at, slug, ...tagged };
   let publication = client.from("events").update({ status: "published", published_at: new Date().toISOString() })
     .eq("id", eventId).eq("status", "pending_review").eq("review_note", marker).is("submitted_by_organizer_id", null);
   publication = created.data.updated_at ? publication.eq("updated_at", created.data.updated_at) : publication.is("updated_at", null);
   const published = await publication.select("id,status,updated_at").maybeSingle();
   if (published.error || !published.data || published.data.status !== "published") {
-    return { eventId, status: "pending_review", updatedAt: created.data.updated_at, slug };
+    return { eventId, status: "pending_review", updatedAt: created.data.updated_at, slug, ...tagged };
   }
-  return { eventId, status: "published", updatedAt: published.data.updated_at, slug };
+  return { eventId, status: "published", updatedAt: published.data.updated_at, slug, ...tagged };
 }
 
 /**
@@ -198,6 +226,40 @@ export async function promoteOwnedEvent(client: Client, eventId: string, expecte
   const { data, error } = await query.select("id,status,updated_at").maybeSingle();
   if (error) throw new Error(`Publikacja wydarzenia z moderacji: ${error.message}`);
   return { applied: data?.status === "published", updatedAt: data?.updated_at ?? null };
+}
+
+/**
+ * Backfill of engine hashtags on records already in Supabase: only events that still carry our
+ * marker and are published or waiting in moderation (never rejected, archived or organiser records).
+ * Adds missing tags only. Reads existing tags in one query per chunk and writes in one upsert.
+ */
+export async function addTagsToOwnedEvents(client: Client, entries: ReadonlyArray<{ eventId: string; tagIds: readonly string[] }>): Promise<{ eligible: Set<string>; written: number }> {
+  const ids = [...new Set(entries.filter(entry => entry.tagIds.length).map(entry => entry.eventId))];
+  const eligible = new Set<string>();
+  if (!ids.length) return { eligible, written: 0 };
+  const owned = await client.from("events").select("id,status,review_note,submitted_by_organizer_id").in("id", ids);
+  if (owned.error) throw new Error(`Odczyt wydarzeń do tagowania: ${owned.error.message}`);
+  for (const row of owned.data ?? []) {
+    if (row.review_note?.startsWith(ENGINE_MARKER_PREFIX) && !row.submitted_by_organizer_id && (row.status === "published" || row.status === "pending_review")) eligible.add(row.id);
+  }
+  if (!eligible.size) return { eligible, written: 0 };
+  const existing = await client.from("event_tags").select("event_id,tag_id").in("event_id", [...eligible]);
+  if (existing.error) throw new Error(`Odczyt tagów wydarzeń: ${existing.error.message}`);
+  const have = new Set((existing.data ?? []).map(row => `${row.event_id}|${row.tag_id}`));
+  const rows: Array<{ event_id: string; tag_id: string }> = [];
+  for (const entry of entries) {
+    if (!eligible.has(entry.eventId)) continue;
+    for (const tagId of new Set(entry.tagIds)) {
+      const key = `${entry.eventId}|${tagId}`;
+      if (have.has(key)) continue;
+      have.add(key);
+      rows.push({ event_id: entry.eventId, tag_id: tagId });
+    }
+  }
+  if (!rows.length) return { eligible, written: 0 };
+  const inserted = await client.from("event_tags").upsert(rows, { onConflict: "event_id,tag_id", ignoreDuplicates: true });
+  if (inserted.error) throw new Error(`Zapis tagów wydarzeń: ${inserted.error.message}`);
+  return { eligible, written: rows.length };
 }
 
 /** Retraction (per source): archive, never delete — reversible by the admin. */

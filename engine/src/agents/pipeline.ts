@@ -10,6 +10,7 @@ import { eventGoesLive, sourcesReadyForAutopublish } from "../autopublish.ts";
 import { factsForWriter, SOURCE_NOTE, writeDescriptions } from "../content.ts";
 import { type Db, json, nowIso } from "../db.ts";
 import { classifyEventForDiscovery } from "../event-classification.ts";
+import { ENGINE_TAG_RULES_VERSION, suggestTags } from "../event-tags.ts";
 import { type EventFacts, normalizeText, sha256 } from "../facts.ts";
 import { assignableCategorySlugs, resolveAssignableCategory } from "../category-taxonomy.ts";
 import { assessQuality, classifyCategory, type EventRef, fallbackCategory, fallbackStrength, inPoland, isCollapsedStart, isSameEvent, type QualityIssue } from "../quality.ts";
@@ -25,7 +26,7 @@ import type { EngineConfig } from "../config.ts";
 import type { DefaultVenue } from "./discovery.ts";
 import { audit, bumpMetric, metricsForDay, recall, remember, warsawDay } from "../store.ts";
 import { CITY_DAILY_CAP, CITY_MIN_WAITING_EVENTS, citySlug, pickCity, plausibleCityName, type VerifiedCity } from "../cities.ts";
-import { archiveOwnedEvent, insertCity, insertEvent, matchCity, promoteOwnedEvent, sameDayEvents, updateOwnedEvent } from "../supabase.ts";
+import { addEventTags, addTagsToOwnedEvents, archiveOwnedEvent, insertCity, insertEvent, matchCity, promoteOwnedEvent, sameDayEvents, updateOwnedEvent } from "../supabase.ts";
 import { type AgentDefinition, DAY, DeferError, HOUR, type JobHandler, PermanentError } from "./types.ts";
 
 type CandidateRow = {
@@ -65,6 +66,17 @@ function setCandidate(db: Db, id: number, patch: Record<string, string | number 
   const keys = Object.keys(patch);
   db.prepare(`UPDATE candidates SET ${keys.map(key => `${key} = ?`).join(", ")}, updated_at = ? WHERE id = ?`).run(...keys.map(key => patch[key]), nowIso(), id);
 }
+
+/** Engine hashtags for a candidate (event-tags.ts): slugs present in the tags table and their ids. */
+export function candidateTags(facts: EventFacts, categorySlug: string | null, catalog: Catalog | null): { slugs: string[]; ids: string[] } {
+  const tags = catalog?.tags ?? new Map<string, string>();
+  const slugs = suggestTags({ title: facts.title, keywords: facts.keywords, startAt: facts.startAt, details: facts.details, categorySlug }, new Set(tags.keys()));
+  return { slugs, ids: slugs.map(slug => tags.get(slug)).filter((id): id is string => Boolean(id)) };
+}
+
+/** Candidates whose Supabase record needs the current engine tags (written or backfilled). */
+const TAG_BACKFILL_BATCH = 100;
+const TAG_BACKFILL_PER_RUN = 500;
 
 function localTime(iso: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
@@ -420,8 +432,9 @@ export const qualityAgent: AgentDefinition = {
       const tier = tierCandidate(ctx.db, ctx.config, row.id);
       ctx.db.prepare("UPDATE sources SET events_valid_total = events_valid_total + ? WHERE id = ?").run(row.supabase_event_id ? 0 : 1, row.source_id);
       ctx.enqueue("content.enrich", { candidateId: row.id }, { dedupeKey: `enrich:${row.id}`, priority: tier?.tier === "A" ? 35 : 43 });
-      const classification = classifyEventForDiscovery({ title: facts.title, categorySlug: categoryFromFallback ? null : categorySlug, keywords: facts.keywords });
-      return { score, category: categorySlug, tier: tier?.tier ?? null, discovery: {
+      const tags = candidateTags(facts, categorySlug, catalog).slugs;
+      const classification = classifyEventForDiscovery({ title: facts.title, categorySlug: categoryFromFallback ? null : categorySlug, keywords: facts.keywords, tags });
+      return { score, category: categorySlug, tier: tier?.tier ?? null, tags, discovery: {
         audiences: [...classification.audiences], moods: [...classification.moods], features: [...classification.features]
       } };
     }
@@ -565,7 +578,7 @@ export const publisherAgent: AgentDefinition = {
   title: "Publisher",
   description: "Zapisuje gotowe wydarzenia do Supabase (pending_review lub publikacja wg trybu i progu jakości), aktualizuje zmiany, odwołania i wycofuje rekordy źródła.",
   role: "publisher",
-  schedules: [{ jobType: "publish.sweep", everyMs: 15 * 60_000 }, { jobType: "publish.promote", everyMs: 15 * 60_000 }, { jobType: "publish.enable_autopublish", everyMs: 30 * 60_000 }, { jobType: "publish.sync_indexed_pages", everyMs: 12 * HOUR }],
+  schedules: [{ jobType: "publish.sweep", everyMs: 15 * 60_000 }, { jobType: "publish.promote", everyMs: 15 * 60_000 }, { jobType: "publish.enable_autopublish", everyMs: 30 * 60_000 }, { jobType: "publish.sync_indexed_pages", everyMs: 12 * HOUR }, { jobType: "publish.tag_backfill", everyMs: 6 * HOUR }],
   handlers: {
     /**
      * Pages Google already shows (Search Console impressions, last 28 days) for the lead-time rule.
@@ -641,7 +654,20 @@ export const publisherAgent: AgentDefinition = {
         const supabaseStatus = (ctx.db.prepare("SELECT published_at FROM candidates WHERE id = ?").get(row.id) as { published_at: string | null }).published_at ? "published" : "pending_review";
         setCandidate(ctx.db, row.id, { status: result.applied ? supabaseStatus : "update_conflict", supabase_updated_at: result.updatedAt ?? row.supabase_updated_at });
         bumpMetric(ctx.db, result.applied ? "events_updated" : "update_conflicts");
-        return { updated: result.applied };
+        // Tags only on an untouched record (manual edits win); added, never removed.
+        let tagsWritten = 0;
+        if (result.applied) {
+          const tags = candidateTags(facts, row.category_slug, catalog);
+          try {
+            tagsWritten = await addEventTags(client, row.supabase_event_id, tags.ids);
+            setCandidate(ctx.db, row.id, { tags: JSON.stringify(tags.slugs), tags_version: ENGINE_TAG_RULES_VERSION });
+            if (tagsWritten) bumpMetric(ctx.db, "tags_written", tagsWritten);
+          } catch (error) {
+            bumpMetric(ctx.db, "tag_errors");
+            ctx.log("warn", `Tagi wydarzenia ${row.supabase_event_id}: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        }
+        return { updated: result.applied, tagsWritten };
       }
 
       // Cap check, duplicate check and insert run one at a time, so parallel jobs can
@@ -669,19 +695,70 @@ export const publisherAgent: AgentDefinition = {
         bumpMetric(ctx.db, "dry_run_ready");
         return { dryRun: true, autopublish, tier };
       }
+      const tags = candidateTags(facts, row.category_slug, catalog);
       const result = await insertEvent(client, {
         sourceId: source.id, sourceName: source.name ?? source.domain, facts, cityId: row.city_id, cityName: row.city_name, categoryId,
         shortDescription: row.short_description ?? "", description: row.description ?? "", publish: autopublish,
-        checkedAt: row.last_seen_at, confidenceScore: row.quality_score, mainImageUrl: image ? imageUrlWithCredit(image) : null
+        checkedAt: row.last_seen_at, confidenceScore: row.quality_score, mainImageUrl: image ? imageUrlWithCredit(image) : null, tagIds: tags.ids
       });
-      setCandidate(ctx.db, row.id, { status: result.status, supabase_event_id: result.eventId, supabase_updated_at: result.updatedAt, published_at: result.status === "published" ? nowIso() : null });
+      setCandidate(ctx.db, row.id, { status: result.status, supabase_event_id: result.eventId, supabase_updated_at: result.updatedAt, published_at: result.status === "published" ? nowIso() : null,
+        // A failed tag write leaves tags_version empty, so the backfill retries it.
+        ...(result.tagError ? {} : { tags: JSON.stringify(tags.slugs), tags_version: ENGINE_TAG_RULES_VERSION }) });
+      if (result.tagsWritten) bumpMetric(ctx.db, "tags_written", result.tagsWritten);
+      if (result.tagError) {
+        bumpMetric(ctx.db, "tag_errors");
+        ctx.log("warn", `Tagi nowego wydarzenia ${result.eventId}: ${result.tagError}`);
+      }
       if (result.status === "published") {
         ctx.db.prepare("UPDATE sources SET events_published_total = events_published_total + 1 WHERE id = ?").run(source.id);
         bumpMetric(ctx.db, "events_published");
       } else bumpMetric(ctx.db, "events_pending_review");
       if (tier) bumpMetric(ctx.db, `tier_${tier.toLowerCase()}_${result.status === "published" ? "published" : "pending"}`);
-      return { eventId: result.eventId, status: result.status, tier };
+      return { eventId: result.eventId, status: result.status, tier, tags: tags.slugs };
       });
+    },
+
+    /**
+     * Hashtags for records the engine wrote before tagging existed, or under older rules
+     * (ENGINE_TAG_RULES_VERSION). Upcoming events only; additive; only our own published or
+     * pending records (addTagsToOwnedEvents). Runs in chunks and re-queues itself until done.
+     */
+    async "publish.tag_backfill"(job, ctx) {
+      const mode = ctx.config.publishMode;
+      if (mode === "off" || mode === "dry_run") return { mode };
+      const client = ctx.services.serviceDb;
+      if (!client) throw new DeferError("Brak klucza serwisowego.", 6 * HOUR);
+      const catalog = await ctx.services.catalog();
+      if (!catalog?.tags?.size) return { skipped: "no_tags" };
+      const nowMs = ctx.now().getTime();
+      const rows = ctx.db.prepare(`SELECT id, facts, category_slug, supabase_event_id FROM candidates
+        WHERE supabase_event_id IS NOT NULL AND status NOT IN ('retracted','cancelled') AND COALESCE(tags_version, 0) < ?
+          AND COALESCE(json_extract(facts, '$.endAt'), json_extract(facts, '$.startAt')) >= ?
+        ORDER BY id ASC LIMIT ?`).all(ENGINE_TAG_RULES_VERSION, new Date(nowMs).toISOString(), TAG_BACKFILL_PER_RUN + 1) as Array<{ id: number; facts: string; category_slug: string | null; supabase_event_id: string }>;
+      const more = rows.length > TAG_BACKFILL_PER_RUN;
+      let written = 0;
+      let tagged = 0;
+      let skipped = 0;
+      for (let from = 0; from < Math.min(rows.length, TAG_BACKFILL_PER_RUN); from += TAG_BACKFILL_BATCH) {
+        const chunk = rows.slice(from, Math.min(from + TAG_BACKFILL_BATCH, TAG_BACKFILL_PER_RUN)).map(row => {
+          const facts = json<EventFacts | null>(row.facts, null);
+          return { row, tags: facts ? candidateTags(facts, row.category_slug, catalog) : { slugs: [], ids: [] } };
+        });
+        const result = await addTagsToOwnedEvents(client, chunk.map(({ row, tags }) => ({ eventId: row.supabase_event_id, tagIds: tags.ids })));
+        written += result.written;
+        for (const { row, tags } of chunk) {
+          // Not ours any more (rejected, archived, organiser) or nothing to add: remembered as done for this version.
+          const done = !tags.ids.length || result.eligible.has(row.supabase_event_id);
+          if (tags.ids.length && done) tagged += 1;
+          if (tags.ids.length && !done) skipped += 1;
+          setCandidate(ctx.db, row.id, { tags: done ? JSON.stringify(tags.slugs) : JSON.stringify([]), tags_version: ENGINE_TAG_RULES_VERSION });
+        }
+      }
+      if (written) bumpMetric(ctx.db, "tags_written", written);
+      // The running job still holds its dedupe key (jobs_dedupe_active covers 'running'): the next chunk takes the other key.
+      if (more) ctx.enqueue("publish.tag_backfill", {}, { dedupeKey: job.dedupe_key === "tag_backfill:more:a" ? "tag_backfill:more:b" : "tag_backfill:more:a", priority: 55, runAfter: new Date(nowMs + 60_000) });
+      if (written) ctx.log("info", `Hasztagi: dopisano ${written} tagów do ${tagged} wydarzeń (uzupełnienie).`);
+      return { candidates: Math.min(rows.length, TAG_BACKFILL_PER_RUN), tagged, written, skipped, more };
     },
 
     /**

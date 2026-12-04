@@ -15,7 +15,8 @@ Autonomiczne, całodobowe pozyskiwanie legalnych, aktualnych wydarzeń z całej 
  internet ◄────► │ worker   — Supervisor + agenci pobierający niezaufane treści           │
  (strony,        │            (brak klucza serwisowego)                                    │
   Wikidata,      │ publisher — zapis do Supabase (klucz serwisowy), nie pobiera stron     │──► Supabase (events,
-  Nominatim)     │ control  — API sterujące (token), bez klucza serwisowego               │    locations, event_sources)
+  Nominatim)     │ control  — API sterujące (token), bez klucza serwisowego               │    locations, event_sources,
+                 │                                                                        │    event_tags — tylko dodawanie)
                  │ caddy    — TLS, wystawia tylko /api/* i /healthz                         │
                  │ wolumen engine-data: engine.sqlite (WAL)   wolumen engine-backups      │
                  └───────────────────────────────▲─────────────────────────────────────────┘

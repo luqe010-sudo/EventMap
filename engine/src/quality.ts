@@ -159,8 +159,8 @@ export function assessQuality(facts: EventFacts, context: QualityContext): { sco
 
 type CategoryRule = { slug: string; re: RegExp };
 
-/** Team matches; a sport category signal in both rule sets and in tiers.ts. */
-export const MATCH_TITLE = /\b(mecz|liga\b|ekstraklas|derby|vs\b|puchar polski|siatkowk|koszykowk|pilka nozna|pilki recznej)/;
+/** Team matches; a sport signal in the target rules, in tiers.ts and for the #Mecze tag. "Męczących" is not a match. */
+export const MATCH_TITLE = /\b(mecz(u|e|ow|em|ach|ami)?\b|liga\b|ekstraklas|derby|vs\b|puchar polski|siatkowk|koszykowk|pilka nozna|pilki recznej)/;
 
 /**
  * Rules for the old category set (before the stage 1 migration of docs/category-taxonomy-plan.md),
