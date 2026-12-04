@@ -237,7 +237,7 @@ html:root .seasonalPage { padding-top: 28px; }
 .seasonalPage .seasonalTips { margin-top: 28px; padding: 26px; border-radius: 20px; background: var(--subpage-surface); }
 .seasonalPage .seasonalTips summary { min-height: 30px; font-size: .9375rem; }
 
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   html:root :is(.managementShell, .legalPage) { width: calc(100% - 36px); padding-top: 24px; }
   .managementShell .managementHeader { flex-wrap: wrap; }
   .managementShell .adminSectionNav { display: block; }
@@ -546,17 +546,17 @@ html:root .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0; gap: 8
   .edRelatedSection .eventCarouselBody :is(h3, .eventCarouselDate) { grid-column: 1 / -1; }
   .edRelatedSection .eventCarouselCard--promoted .eventCarouselLocation { grid-column: 1 / -1; }
 }
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   html:root .edShell .edGoogleMapsLink { min-height: 36px; }
 }
-@media (min-width: 761px) and (max-width: 1050px) {
+@media (min-width: 1024px) and (max-width: 1050px) {
   .eventDetailPage .edHero { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .eventDetailPage .edInfoBar { grid-column: 1 / -1; }
   .eventDetailPage .edContentGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .eventDetailPage .edOrganizerColumn { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .edRelatedSection .eventCarousel--featured .eventCarouselCard { flex-basis: calc((100% - 12px) / 2); }
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .eventDetailPage { width: calc(100% - 24px); padding: 4px 0 15px; }
   html:root .mobileEventView { background: var(--bg); }
   .mobileEventView .edShellEmbedded { padding: 10px 12px 0; }
@@ -787,11 +787,11 @@ html:root .siteFooter .cookieSettingsButton:hover { border-color: var(--brand); 
   html:root .siteWrapper > .siteFooter { width: min(1340px, 84.4vw); }
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1023px) {
   html:root .homePage .valueGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .siteWrapper > .siteFooter {
     width: calc(100% - 22px);
     padding: 16px 14px calc(16px + var(--mobile-switcher-clearance, 0px));
@@ -918,10 +918,8 @@ html:root .eventsList .eventCardHPrice {
   line-height: 1.2;
   white-space: nowrap;
 }
-.eventsList .eventVenueDeckVenue > svg { color: var(--brand); }
-.eventsList .eventVenueDeckStep { border-radius: 11px; background: var(--listing-control); }
 
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   html:root .homePageListing .heroSection { padding: 4px 12px 8px; }
   .homePageListing .heroBackdrop { inset: -38px -31px -38px 30%; background-position: right 53%; }
   html:root .homePageListing .heroSubtitle { max-width: 515px; font-size: .875rem; line-height: 1.35; }
@@ -954,7 +952,7 @@ html:root .eventsList .eventCardHPrice {
 }
 
 /* The phone listing puts results first and keeps the discovery shelves below them. */
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   .homePageListing .subpageBreadcrumbs { display: none; }
   html:root .homePageListing:not(.mobileResultsMode) .heroSection { padding: 12px 4px 13px; }
   html:root .homePageListing .heroTitle { margin-bottom: 5px; font-size: clamp(1.5rem, 6.45vw, 2rem); }

@@ -40,7 +40,7 @@ html:root .siteWrapper > .mainContent:not(:has(.heroBackdrop)) {
     linear-gradient(150deg, #060e18, #091623 52rem, #070f1a);
 }
 /* On wide screens the 2:1 photo sits on the right and the left side stays ink. */
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   html:root .siteWrapper > .mainContent:not(:has(.heroBackdrop)) {
     --subpage-photo-height: 500px;
     --subpage-photo-side: linear-gradient(90deg, #060e18 0, #060e18 calc(100% - 1000px), #060e18b3 calc(100% - 760px), #060e1800 calc(100% - 300px));
@@ -100,7 +100,7 @@ html:root .siteWrapper :is(.navProfileTrigger, .navLoginBtn) {
 .siteWrapper .footerColumn h3 { color: var(--ink); }
 html:root .siteWrapper .siteFooter { color: var(--ink-secondary); }
 
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   html:root .siteWrapper > :is(.navbar, .mainContent) { width: min(1340px, calc(100% - 32px)); margin-inline: auto; box-sizing: border-box; }
   html:root .siteWrapper > .mainContent { border-radius: 0 0 25px 25px; }
   .siteWrapper .navPlanPanel { display: none; }
@@ -136,12 +136,12 @@ html:root .siteWrapper .siteFooter { color: var(--ink-secondary); }
     box-shadow: inset 0 0 0 1px #ffbc5244, 0 0 5px #ff8612a3, 0 0 17px #ff6b0357;
   }
 }
-@media (max-width: 1099px) and (min-width: 761px) {
+@media (min-width: 1024px) and (max-width: 1099px) {
   .siteWrapper .navLinks { gap: 18px; }
   .siteWrapper .navLink { font-size: .78rem; }
   .siteWrapper .navLogo { font-size: 1.2rem; }
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .siteWrapper > .navbar { height: 64px; border: 0; }
   html:root .siteWrapper > .navbar { background: linear-gradient(180deg, #08121f, #08121ff0); }
   html:root .siteWrapper > .navbar .navbarInner {
@@ -192,12 +192,8 @@ html:root .siteWrapper .siteFooter { color: var(--ink-secondary); }
   }
   .siteWrapper:not(:has(.homePage:not(.seasonalPage))) > .mainContent { padding-bottom: var(--mobile-switcher-clearance); }
 }
-@media (min-width: 761px) and (max-width: 1249px) {
+@media (min-width: 1024px) and (max-width: 1249px) {
   .siteWrapper .mobileViewSwitcher.mobileViewSwitcherWithEvent { --mobile-view-count: 4; }
   .siteWrapper .navOrganizerCta, .siteWrapper:has(.homePage) .navOrganizerCta { display: none; }
   .siteWrapper .navLinks { gap: 22px; }
-}
-@media (min-width: 761px) and (max-width: 1024px) {
-  html:root .siteWrapper > .navbar, html:root .siteWrapper:has(.homePage) > .navbar { height: 64px; }
-  html:root .siteWrapper > .navbar .navbarInner, html:root .siteWrapper:has(.homePage) > .navbar .navbarInner { height: 63px; }
 }

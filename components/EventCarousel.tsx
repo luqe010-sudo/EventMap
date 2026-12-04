@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { PHONE_LAYOUT_QUERY } from "@/lib/breakpoints";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ChevronLeft, ChevronRight, HeartHandshake, MapPin, Star } from "lucide-react";
 import type { EventItem } from "@/lib/events";
@@ -91,7 +92,7 @@ export default function EventCarousel({ events, title, description, featured = f
         {events.map(({ event, distanceKm }, index) => (
           <article className={`eventCarouselCard${event.isFeatured ? " eventCarouselCard--promoted" : ""}`} key={event.id} data-category={event.categorySlug} style={{ "--rail-category": event.categoryColor || "var(--brand)" } as CSSProperties}>
             <Link className="eventCarouselCardLink" href={eventPath(event)} onClick={(e) => {
-              if (!onOpenEvent || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !window.matchMedia("(max-width: 760px)").matches) return;
+              if (!onOpenEvent || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !window.matchMedia(PHONE_LAYOUT_QUERY).matches) return;
               e.preventDefault(); onOpenEvent(event.id);
             }}>
               <div className="eventCarouselImageWrap">

@@ -12,6 +12,7 @@ import { categoryLookColor, CategoryLookIcon } from "@/components/CategoryLook";
 import EventAnalyticsTracker, { TrackedEventLink } from "@/components/EventAnalyticsTracker";
 import EventDetailMap from "@/components/EventDetailMap";
 import WideRail from "@/components/WideRail";
+import { useWorkspaceReturnHref } from "@/components/useWorkspaceReturnHref";
 import ExpandableDescription from "@/components/ExpandableDescription";
 import { type CategoryOption, type EventItem, isFreeEvent } from "@/lib/events";
 import { formatPolishDate, getDateKeyInAppTimeZone } from "@/lib/date-format";
@@ -44,6 +45,8 @@ export default function EventDetailView({
   onShowOnMap,
   railCategories = [],
 }: EventDetailViewProps) {
+  // "Odkryj" goes back to the results with the filters the visitor left them with.
+  const workspaceHref = useWorkspaceReturnHref();
   const categoryPlural = toPluralCategoryName(event.category);
   const categorySlug = toPluralCategorySlug(event.categorySlug || toSlug(event.category || "inne"));
   const citySlug = event.citySlug || toSlug(event.city || "polska");
@@ -97,7 +100,7 @@ export default function EventDetailView({
           className="breadcrumbs edBreadcrumbs"
           aria-label="Ścieżka powrotu"
         >
-          <Link href="/" aria-label="Odkryj – strona główna">
+          <Link href={workspaceHref} aria-label="Odkryj – strona główna">
             <span className="edCrumbHomeLabel" aria-hidden="true">Odkryj</span>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" /><polyline points="9 22 9 12 15 12 15 22" /></svg>
           </Link>

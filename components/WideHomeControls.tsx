@@ -2,14 +2,19 @@
 
 import { CalendarDays, LayoutGrid, List, Map as MapIcon, Ticket } from "lucide-react";
 import { addDaysToDateKey, formatPolishDate, getDateKeyInAppTimeZone, toAppDate } from "@/lib/date-format";
-import type { DateFilter, PriceFilterMode } from "@/lib/filters";
+import { resolveDateRange, type DateFilter, type PriceFilterMode } from "@/lib/filters";
 
-/** Wide desktop (≥1024 px) controls above the discovery shelves: summary, view switch, 14-day strip and the free toggle. */
+/**
+ * Wide desktop (≥1024 px) controls above the discovery shelves: summary, view switch, 14-day strip and the free toggle.
+ * The strip selects a run of days: a click on another day stretches the selection to it, a click on
+ * either end of the selection shrinks it by that day, a click inside it keeps only that day.
+ */
 type WideHomeControlsProps = {
   summary: string;
   dateFilter: DateFilter;
   customDate: string;
-  onDayChange: (dateKey: string | null) => void;
+  /** First and last selected day (inclusive), or nulls to clear the date filter. */
+  onDaysChange: (from: string | null, to: string | null) => void;
   onMoreDates: () => void;
   priceMode: PriceFilterMode;
   onPriceModeChange: (mode: PriceFilterMode) => void;
@@ -24,7 +29,7 @@ export default function WideHomeControls({
   summary,
   dateFilter,
   customDate,
-  onDayChange,
+  onDaysChange,
   onMoreDates,
   priceMode,
   onPriceModeChange,
@@ -46,12 +51,19 @@ export default function WideHomeControls({
       weekend: dayOfWeek === 0 || dayOfWeek === 6
     };
   });
-  const selectedKey = dateFilter === "today"
-    ? today
-    : dateFilter === "tomorrow"
-      ? days[1].key
-      : dateFilter === "custom" && customDate && !customDate.includes("/") ? customDate : null;
+  const selection = selectedDays(dateFilter, customDate);
   const free = priceMode === "free";
+
+  function toggleDay(key: string) {
+    if (!selection) return onDaysChange(key, key);
+    const [from, to] = selection;
+    if (key < from) return onDaysChange(key, to);
+    if (key > to) return onDaysChange(from, key);
+    if (from === to) return onDaysChange(null, null);
+    if (key === from) return onDaysChange(addDaysToDateKey(from, 1), to);
+    if (key === to) return onDaysChange(from, addDaysToDateKey(to, -1));
+    onDaysChange(key, key);
+  }
 
   return (
     <div className="wideHomeControls">
@@ -63,17 +75,21 @@ export default function WideHomeControls({
           <button type="button" aria-pressed="false" onClick={onShowMap}><MapIcon size={16} aria-hidden="true" />Mapa</button>
         </div>
       </div>
-      <div className="wideDayStrip" role="group" aria-label="Wybierz dzień">
+      <div className="wideDayStrip" role="group" aria-label="Wybierz dzień lub kilka kolejnych dni">
         {days.map((day) => {
-          const selected = selectedKey === day.key;
+          const selected = selection != null && day.key >= selection[0] && day.key <= selection[1];
+          const edge = selection == null || !selected || selection[0] === selection[1]
+            ? ""
+            : day.key === selection[0] ? " isRangeStart" : day.key === selection[1] ? " isRangeEnd" : " isRangeMiddle";
           return (
             <button
               key={day.key}
               type="button"
-              className={`wideDay${day.weekend ? " isWeekend" : ""}`}
+              className={`wideDay${day.weekend ? " isWeekend" : ""}${edge}`}
               aria-pressed={selected}
               aria-label={`${day.fullLabel}${selected ? " – wybrany" : ""}`}
-              onClick={() => onDayChange(selected ? null : day.key)}
+              title={selection && !selected ? "Kliknij, aby dołączyć ten dzień do wybranych" : undefined}
+              onClick={() => toggleDay(day.key)}
             >
               <span>{day.label}</span>
               <strong>{day.day}</strong>
@@ -90,6 +106,17 @@ export default function WideHomeControls({
       </button>
     </div>
   );
+}
+
+/** The selected days as [first, last], or null when no date filter is set. */
+function selectedDays(dateFilter: DateFilter, customDate: string): [string, string] | null {
+  if (dateFilter === "all") return null;
+  if (dateFilter === "custom" && !customDate) return null;
+  const { start, end } = resolveDateRange(dateFilter, customDate);
+  if (!end) return null;
+  const from = getDateKeyInAppTimeZone(start);
+  const to = addDaysToDateKey(getDateKeyInAppTimeZone(end), -1);
+  return to < from ? null : [from, to];
 }
 
 function capitalize(value: string) {

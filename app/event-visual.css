@@ -49,7 +49,6 @@
 .eventCarouselImageWrap .eventVisualHeadline { font-size: 18px; -webkit-line-clamp: 2; }
 .eventCarouselImageWrap .eventVisualEyebrow { font-size: 9px; }
 .eventCarouselImageWrap .eventVisualFooter { font-size: 10px; padding-top: 5px; }
-.eventCard > .eventVisual { height: 180px; }
 .accountSavedCardLink > .eventVisual { min-height: 160px; }
 .mobileMapPreview > .eventVisual { min-height: 132px; }
 .edHeroImagePast .eventVisual { filter: grayscale(1); }
@@ -78,7 +77,7 @@
   .eventVisualFooter, .eventVisual--compact .eventVisualFooter { font-size: 7px; padding-top: 3px; }
   .eventVisualFooter .eventVisualCity { display: none; }
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   html:root .mobileEventView .edShellEmbedded .eventVisual img.eventVisualImage { height: 100%; object-fit: contain; }
   .mobileEventView .edShellEmbedded .edHeroImageWrap > .eventVisual--detail { height: 100%; max-height: none; min-height: 0; aspect-ratio: auto; }
   .mobileEventView .edShellEmbedded .eventVisual--detail .eventVisualCover { padding: 20px; gap: 10px; }

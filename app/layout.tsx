@@ -6,7 +6,6 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
 import "./discovery.css";
 import "./search-panel.css";
-import "./event-venue-deck.css";
 import "./event-visual.css";
 import "./audit-fixes.css";
 import "./promotion.css";

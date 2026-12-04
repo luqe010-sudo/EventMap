@@ -179,7 +179,7 @@
   color: var(--brand);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   .seasonalPage {
     width: calc(100% - 32px);
     padding-top: 16px;

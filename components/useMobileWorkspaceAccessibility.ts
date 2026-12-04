@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import { PHONE_LAYOUT_QUERY } from "@/lib/breakpoints";
 
 type WorkspaceView = "list" | "map" | "event";
 
@@ -35,7 +36,7 @@ export function useMobileWorkspaceAccessibility({ workspaceRef, view, event, onC
   useEffect(() => {
     const workspace = workspaceRef.current;
     if (!workspace) return;
-    const mobile = window.matchMedia("(max-width: 760px)");
+    const mobile = window.matchMedia(PHONE_LAYOUT_QUERY);
 
     function updateWorkspace() {
       if (!workspace) return;

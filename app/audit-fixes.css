@@ -15,12 +15,11 @@ html:root .mobileMapPreview h2 a,
 html:root .footerColumn h3 { color: #f3f5f7; }
 .edBottomGrid .edRelatedSection { grid-column: 1 / -1; min-width: 0; width: 100%; }
 .primaryButton { background: #b83e10; color: #fff; }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   .discoverySearchSummary:has(.discoverySearchSummaryEmpty) { display: none; }
   html:root .homePage .heroCardTitle { display: none; }
   html:root .homePage .heroSubtitle br { display: none; }
   .heroSubtitle { margin-block: 12px; }
-  .heroCard { padding: 12px; }
   .heroQuickTiles { gap: 6px; }
   .heroQuickTile { min-height: 72px; padding: 8px; }
   .seoTextSec, .internalLinksSec, .cityCategoriesSec { content-visibility: auto; }

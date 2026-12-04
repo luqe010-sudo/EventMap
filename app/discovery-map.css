@@ -13,7 +13,7 @@ html:root .homePage :is(.sidebarMapWrap, .mobileMapView > .mapLibreCanvas) { bac
 html:root .homePage .maplibregl-ctrl-attrib { background: #0a1725de; color: #d5e5ef; }
 html:root .homePage .maplibregl-ctrl-attrib a { color: #d5e5ef; }
 
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   .mobileMapView { --discovery-map-toolbar-height: 99px; }
   .mobileMapToolbar {
     position: absolute;
@@ -219,7 +219,7 @@ html:root .homePage .maplibregl-ctrl-attrib a { color: #d5e5ef; }
 
 /* Reference panels (desktop): the map blends into its glass panel and the
    upcoming list uses 56×44 date tiles, 60 px rows and hairline separators. */
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   html:root .homePage .sidebarMapWrap { background: transparent; }
   .homePage .sidebarMapWrap .maplibregl-ctrl-top-left .maplibregl-ctrl { margin: 2px 0 0 12px; }
   .homePage .sidebarMapWrap .maplibregl-ctrl-group { border-radius: 8px; background: #fff; box-shadow: 0 4px 14px #0007; }

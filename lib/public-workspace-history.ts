@@ -18,6 +18,26 @@ export type PublicWorkspaceSearchState = {
 };
 
 export const WORKSPACE_RETURN_STORAGE_KEY = "eventmap-workspace-return";
+/** Fired on window when the remembered workspace address changes. */
+export const WORKSPACE_RETURN_EVENT = "eventmap:workspace-return";
+
+/** Remember the workspace address (filters included) so links back from other pages restore it. */
+export function storeWorkspaceReturn(url: string, scroll: { discover: number; results: number }) {
+  try {
+    window.sessionStorage.setItem(WORKSPACE_RETURN_STORAGE_KEY, JSON.stringify({ url, scroll }));
+  } catch { /* Session storage is optional. */ }
+  window.dispatchEvent(new Event(WORKSPACE_RETURN_EVENT));
+}
+
+/** The remembered workspace address, or null when there is none or it is not a same-site path. */
+export function readWorkspaceReturnUrl(): string | null {
+  try {
+    const stored = JSON.parse(window.sessionStorage.getItem(WORKSPACE_RETURN_STORAGE_KEY) ?? "null") as { url?: unknown } | null;
+    return typeof stored?.url === "string" && /^\/(?![\/])/.test(stored.url) ? stored.url : null;
+  } catch {
+    return null;
+  }
+}
 
 const ROUTE_DATES: Record<string, DateFilter> = { dzis: "today", weekend: "weekend", "ten-tydzien": "week" };
 

@@ -331,7 +331,7 @@ html:root .discoverySearchCategoryOptions button svg {
 .discoverySearchRailArrow.isStart { left: -4px; }
 .discoverySearchRailArrow.isEnd { right: -4px; }
 .discoverySearchRailArrow:hover { border-color: var(--search-accent); color: var(--search-active-ink); }
-@media (hover: hover) and (min-width: 761px) {
+@media (hover: hover) and (min-width: 1024px) {
   .discoverySearchCategories.canScrollStart .discoverySearchRailArrow.isStart,
   .discoverySearchCategories.canScrollEnd .discoverySearchRailArrow.isEnd { display: grid; }
 }
@@ -573,17 +573,17 @@ html:root :is(.discoveryFilterPills, .discoveryFilterCategoryPills) button[aria-
 @media (min-width: 1100px) {
   .discoverySearch { padding-inline: clamp(14px, 1.9vw, 28px); }
 }
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   .discoverySearch .locationBoxDropdownBtn { flex-basis: 36px; width: 36px; }
 }
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   .discoverySearchControls {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     grid-template-areas: "keyword keyword keyword" "location date submit";
   }
   .discoverySearchDateRangeInline { grid-column: 2 / -1; }
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   .discoverySearch, .discoveryFilterPanel { --search-control-height: 40px; --search-control-radius: 12px; }
   .discoverySearch { gap: 14px; margin-bottom: 18px; }
   html:root :is(.homePage .discoverySearch, .discoveryFilterPanel) .autocompleteContainer input,

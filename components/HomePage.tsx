@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PHONE_LAYOUT_QUERY } from "@/lib/breakpoints";
 import { Map as MapIcon, Compass, Heart, ChevronRight, Search, RotateCcw, ArrowRight, UserRound, CalendarDays, ArrowDownUp, BookOpenText, CalendarRange, ChevronDown, House, Layers, MapPin, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PUBLIC_EVENTS_MAX_RESULTS, PUBLIC_EVENTS_PAGE_SIZE, type CategoryCityRoute, type CategoryOption, type EventCategory, type EventItem, type EventMapMarker, type KnownLocation, type PublicEventSearchResult, getDefaultLocation, knownLocations } from "@/lib/events";
@@ -21,8 +22,6 @@ import EventDetailView from "@/components/EventDetailView";
 import FeaturedEvents from "@/components/FeaturedEvents";
 import EventCarousel from "@/components/EventCarousel";
 import { buildDiscoverySections, type DiscoverySection } from "@/lib/event-discovery";
-import EventVenueDeck from "@/components/EventVenueDeck";
-import { groupEventsByVenue } from "@/lib/event-groups";
 import EventCard from "@/components/EventCard";
 import Sidebar from "@/components/Sidebar";
 import WideRail, { WideRailSection } from "@/components/WideRail";
@@ -32,7 +31,7 @@ import ValueProps from "@/components/ValueProps";
 import { toSlug, toPluralCategoryName, toPluralCategorySlug, formatInCity, buildSearchUrl, eventPath } from "@/lib/slugs";
 import { generateSeoText } from "@/lib/seo-texts";
 import { hasLocationCoordinates, PUBLIC_EVENT_QUERY_MAX_LENGTH } from "@/lib/event-search";
-import { WORKSPACE_RETURN_STORAGE_KEY, restorePublicWorkspaceSearch } from "@/lib/public-workspace-history";
+import { WORKSPACE_RETURN_STORAGE_KEY, restorePublicWorkspaceSearch, storeWorkspaceReturn } from "@/lib/public-workspace-history";
 import { useMobileWorkspaceAccessibility } from "@/components/useMobileWorkspaceAccessibility";
 
 type HomePageProps = {
@@ -214,7 +213,7 @@ export default function HomePage({
   }, [queryInput, searchQuery]);
 
   useEffect(() => {
-    if (!window.matchMedia("(max-width: 760px)").matches) return;
+    if (!window.matchMedia(PHONE_LAYOUT_QUERY).matches) return;
     const stored = (window.history.state as { eventMapWorkspace?: MobileWorkspaceHistory } | null)?.eventMapWorkspace;
     const { pathname, search, hash } = window.location;
     if (stored?.scroll) listScrollPositionRef.current = stored.scroll;
@@ -342,7 +341,6 @@ export default function HomePage({
   );
 
   const visibleEvents = filteredEvents;
-  const venueGroups = useMemo(() => groupEventsByVenue(visibleEvents), [visibleEvents]);
   const discoverySections = useMemo(
     () => buildDiscoverySections(filteredEvents, {
       dateFilter,
@@ -401,7 +399,7 @@ export default function HomePage({
   useEffect(() => {
     if (viewMode === "list") return;
     // Phones lock the page under the map and event views; wide screens lock it under the map page.
-    if (viewMode === "event" && !window.matchMedia("(max-width: 760px)").matches) return;
+    if (viewMode === "event" && !window.matchMedia(PHONE_LAYOUT_QUERY).matches) return;
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -757,7 +755,7 @@ export default function HomePage({
   }, [eventById]);
 
   const rememberMobileScroll = useCallback(() => {
-    if (viewMode === "list" && window.matchMedia("(max-width: 760px)").matches) {
+    if (viewMode === "list" && window.matchMedia(PHONE_LAYOUT_QUERY).matches) {
       listScrollPositionRef.current[listDestination] = window.scrollY;
     }
   }, [listDestination, viewMode]);
@@ -832,7 +830,7 @@ export default function HomePage({
       if (restoredEventId) setSelectedEventId(restoredEventId);
       if (historyState.view === "map") setHasOpenedMap(true);
       setViewMode(historyState.view === "map" ? "map" : "list");
-      if (historyState.view === "list" && window.matchMedia("(max-width: 760px)").matches) restoreMobileScroll(restoredDestination);
+      if (historyState.view === "list" && window.matchMedia(PHONE_LAYOUT_QUERY).matches) restoreMobileScroll(restoredDestination);
     }
     window.addEventListener("popstate", handlePopState);
     return () => { window.removeEventListener("popstate", handlePopState); };
@@ -864,6 +862,8 @@ export default function HomePage({
       "",
       url + window.location.hash
     );
+    // Links back from event pages and other routes (side menu, breadcrumbs, bottom menu) keep these filters.
+    storeWorkspaceReturn(url, listScrollPositionRef.current);
   }, [currentSearchUrl, listDestination, openedEventId, viewMode]);
 
   useEffect(() => {
@@ -921,7 +921,7 @@ export default function HomePage({
       selectMapEvent(eventId);
       setFocusedMapEventId(eventId);
     }
-    if (!window.matchMedia("(max-width: 760px)").matches) {
+    if (!window.matchMedia(PHONE_LAYOUT_QUERY).matches) {
       // Wide screens open the map page: the full map with the list of events in view beside it.
       setHasOpenedMap(true);
       if (viewMode === "map") return;
@@ -959,7 +959,7 @@ export default function HomePage({
       setListDestination(destination);
       setViewMode("list");
       // Wide screens keep the page where it was under the map page.
-      if (window.matchMedia("(max-width: 760px)").matches) restoreMobileScroll(destination);
+      if (window.matchMedia(PHONE_LAYOUT_QUERY).matches) restoreMobileScroll(destination);
     } else if (fromStart) {
       listScrollPositionRef.current[destination] = 0;
       restoreMobileScroll(destination);
@@ -975,7 +975,7 @@ export default function HomePage({
     }
     function openMap() { showMobileMap(); }
     function openDiscover() {
-      if (window.matchMedia("(max-width: 760px)").matches || viewMode === "map") showMobileList("discover");
+      if (window.matchMedia(PHONE_LAYOUT_QUERY).matches || viewMode === "map") showMobileList("discover");
       else window.scrollTo({ top: 0, behavior: "smooth" });
     }
     navigateToMap();
@@ -1009,20 +1009,21 @@ export default function HomePage({
     window.dispatchEvent(new CustomEvent("eventmap:query-change", { detail: { query: searchQuery } }));
   }, [searchQuery]);
 
-  function selectWideDay(dateKey: string | null) {
+  /** The wide day strip: one day, a run of days (inclusive) or nothing. */
+  function selectWideDays(from: string | null, to: string | null) {
     const today = getDateKeyInAppTimeZone(new Date());
-    if (!dateKey) {
+    if (!from || !to) {
       setDateFilter("all");
       setCustomDate("");
-    } else if (dateKey === today) {
+    } else if (from === to && from === today) {
       setDateFilter("today");
       setCustomDate("");
-    } else if (dateKey === addDaysToDateKey(today, 1)) {
+    } else if (from === to && from === addDaysToDateKey(today, 1)) {
       setDateFilter("tomorrow");
       setCustomDate("");
     } else {
       setDateFilter("custom");
-      setCustomDate(dateKey);
+      setCustomDate(from === to ? from : `${from}/${to}`);
     }
   }
 
@@ -1036,7 +1037,7 @@ export default function HomePage({
 
   // The results live on Odkryj (Lista was merged into it), so "Zobacz listę" scrolls there.
   function showResults() {
-    if (window.matchMedia("(max-width: 760px)").matches && viewMode !== "list") {
+    if (window.matchMedia(PHONE_LAYOUT_QUERY).matches && viewMode !== "list") {
       showMobileList("discover");
       window.requestAnimationFrame(() => window.requestAnimationFrame(scrollToResults));
     } else scrollToResults();
@@ -1110,7 +1111,7 @@ export default function HomePage({
   useMobileWorkspaceAccessibility({ workspaceRef: homePageRef, view: viewMode, event: openedEvent, onCloseEvent: closeMobileEvent, onShowList: showMobileList });
 
   useEffect(() => {
-    const mobile = window.matchMedia("(max-width: 760px)");
+    const mobile = window.matchMedia(PHONE_LAYOUT_QUERY);
     // The in-place event view exists only on phones; the map page works on both.
     const showDesktopList = () => {
       if (mobile.matches) return;
@@ -1331,9 +1332,7 @@ export default function HomePage({
 
   function rememberWorkspaceReturn() {
     rememberMobileScroll();
-    try {
-      window.sessionStorage.setItem(WORKSPACE_RETURN_STORAGE_KEY, JSON.stringify({ url: currentSearchUrl(), scroll: listScrollPositionRef.current }));
-    } catch { /* Session storage is optional. */ }
+    storeWorkspaceReturn(currentSearchUrl(), listScrollPositionRef.current);
     const state = window.history.state;
     if (state?.eventMapWorkspace) {
       window.history.replaceState({ ...state, eventMapWorkspace: { ...state.eventMapWorkspace, scroll: { ...listScrollPositionRef.current } } }, "");
@@ -1462,7 +1461,7 @@ export default function HomePage({
         summary={wideSummary}
         dateFilter={dateFilter}
         customDate={customDate}
-        onDayChange={selectWideDay}
+        onDaysChange={selectWideDays}
         onMoreDates={showMapFilters}
         priceMode={priceMode}
         onPriceModeChange={setPriceMode}
@@ -1571,16 +1570,7 @@ export default function HomePage({
               <div className="resultsSkeleton" aria-hidden="true">{[0, 1, 2].map((key) => <div className="resultSkeletonCard" key={key}><span /><div><i /><i /><i /></div></div>)}</div>
             ) : filteredEvents.length > 0 ? (
               <div className="eventsList">
-                {venueGroups.map((group) => group.events.length > 1 ? (
-                  <EventVenueDeck
-                    key={group.key}
-                    venue={group.venue}
-                    events={group.events}
-                    listing
-                    onOpenEvent={openMobileEvent}
-                    onShowOnMap={showMobileMap}
-                  />
-                ) : group.events.map(({ event, distanceKm }) => (
+                {visibleEvents.map(({ event, distanceKm }) => (
                   <EventCard
                     key={event.id}
                     event={event}
@@ -1589,7 +1579,7 @@ export default function HomePage({
                     onShowOnMap={showMobileMap}
                     onOpenEvent={openMobileEvent}
                   />
-                )))}
+                ))}
                 {canLoadMoreEvents && (
                   <button
                     type="button"
@@ -1888,7 +1878,7 @@ const HOME_DOCUMENT_TITLE = "Kalendarz imprez w Polsce – imprezy w okolicy dzi
 // The map page pans, drags its sheet and scrolls its chips sideways; only the bottom menu leaves it.
 function shouldIgnoreViewSwipe(target: EventTarget | null) {
   return target instanceof Element && Boolean(
-    target.closest("button, input, select, textarea, dialog, [role='button'], .eventCarousel, .eventVenueDeck, .discoveryQuickCategories, .mobileMapPreview, .mapWorkspace, .maplibregl-control-container")
+    target.closest("button, input, select, textarea, dialog, [role='button'], .eventCarousel, .discoveryQuickCategories, .mapWorkspace, .maplibregl-control-container")
   );
 }
 

@@ -84,18 +84,18 @@
 .eventCarousel--compact .eventCarouselCoverCategory svg { width: 13px; height: 13px; }
 .eventCarousel--compact .eventVisualIllustrationNote { top: 34px; left: 8px; font-size: .5rem; }
 .eventCarouselDots { display: none; }
-@media (min-width: 761px) {
+@media (min-width: 1024px) {
   .eventCarousel--discover .eventCarouselHeader { min-height: 27px; margin-bottom: 13px; }
   .eventCarousel--compact .eventCarouselHeader { margin-bottom: 14px; }
   .eventCarousel--discover .eventCarouselHeader p { margin-top: 1px; font-size: .8125rem; line-height: 1.5; }
   .eventCarousel--discover .eventCarouselActions > :is(a, button) { min-height: 27px; }
 }
 
-@media (min-width: 761px) and (max-width: 1050px) {
+@media (min-width: 1024px) and (max-width: 1050px) {
   .eventCarousel--featured .eventCarouselCard { flex-basis: calc((100% - 14px) / 2); }
   .eventCarousel--compact .eventCarouselCard { flex-basis: calc((100% - 26px) / 3); }
 }
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   .eventCarousel--discover .eventCarouselNav { display: none; }
   .eventCarousel--discover .eventCarouselHeader { min-height: 35px; margin-bottom: 11px; gap: 6px; }
   .eventCarousel--discover .eventCarouselHeader h2 { gap: 8px; font-size: clamp(1rem, 4.6vw, 1.35rem); }
