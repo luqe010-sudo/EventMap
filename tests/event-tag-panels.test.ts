@@ -312,12 +312,14 @@ describe("groupEventTagOptions", () => {
       { id: "1", name: "Jazz", slug: "jazz" },
       { id: "2", name: "Rodzinne", slug: "rodzinne" },
       { id: "3", name: "Dla dzieci", slug: "dla-dzieci" },
-      { id: "4", name: "Dla studentów", slug: "dla-studentow" }
+      { id: "4", name: "Klocki LEGO", slug: "klocki-lego" },
+      { id: "5", name: "Ferie zimowe", slug: "ferie-zimowe" }
     ]);
     expect(groups.map(group => [group.label, group.tags.map(item => item.slug)])).toEqual([
       ["Dla kogo", ["dla-dzieci", "rodzinne"]],
-      ["Gatunek i temat", ["jazz"]],
-      ["Inne", ["dla-studentow"]]
+      ["Okazje i cel", ["ferie-zimowe"]],
+      ["Muzyka", ["jazz"]],
+      ["Inne", ["klocki-lego"]]
     ]);
   });
 });
