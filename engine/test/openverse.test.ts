@@ -10,7 +10,7 @@ import { type Db, openDb } from "../src/db.ts";
 import type { EventFacts } from "../src/facts.ts";
 import { imageUrlWithCredit } from "../src/media.ts";
 import { FetchRefused, type FetchResult } from "../src/net/fetcher.ts";
-import { acceptableItem, chooseOpenverseImage, listImagePicks, openverseBlocked, recordImagePick, themeFor, titleShowsTheme, titleShowsVenue, venueWords, verifiedFile } from "../src/openverse.ts";
+import { acceptableItem, chooseOpenverseImage, itemAllowed, listImagePicks, openverseBlocked, recordImagePick, themeFor, titleShowsTheme, titleShowsVenue, venueWords, verifiedFile, verifiedThemeFile } from "../src/openverse.ts";
 import { claim, enqueue } from "../src/queue.ts";
 import { createRuntime } from "../src/runtime.ts";
 import { getSource, registerSource, updateSource } from "../src/sources.ts";
@@ -164,6 +164,29 @@ describe("Openverse themes and venues", () => {
     expect(item({ title: "Festival poster", file: "Festival poster.png" })).toBeNull();
     expect(item({ file: "Jazz club stage.svg" })).toBeNull();
   });
+
+  it("owner review of the dry run 2026-12-05: genre tags only for music, photographs only, no ruins or building details, refused files", () => {
+    const theme = (title: string, categorySlug: string | null, tags: string[] = []) => themeFor({ title, categorySlug, tags })?.id ?? null;
+    // "jazz" named a dance style in a workshop, "taniec" a talk about a film.
+    expect(theme("Bezpłatne warsztaty taneczne street fusion (videoclip dance, jazz, commercial)", "warsztaty", ["jazz"])).toBeNull();
+    expect(theme("„Córki dancingu” (2015) | Spotkanie z reżyserką", "warsztaty", ["taniec"])).toBeNull();
+    expect(theme("Spotkanie z Chopinem", "warsztaty", ["muzyka-klasyczna"])).toBeNull();
+    expect(theme("3Hz Jazz Jam Session", "koncerty", ["jazz"])).toBe("jazz");
+    expect(theme("Sylwester 2026/2027", "imprezy", ["taniec"])).toBe("dance");
+    // Photographs only, and files refused by hand stay out even when Openverse returns them again.
+    expect(itemAllowed({ title: "Himne Aceh Mulia Sheet Music", file: "Himne Aceh Mulia Sheet Music.png", tags: [] })).toBe(false);
+    expect(itemAllowed({ title: "Christmas candle", file: "Christmas candle.JPG", tags: [] })).toBe(false);
+    expect(itemAllowed({ title: "Christmas candle Greece", file: "Christmas candle Greece.jpg", tags: [] })).toBe(true);
+    // A theme photo shows the scene: no ancient ruins, no ceilings, details or stairs.
+    expect(titleShowsTheme("Bet She'an Roman theatre stage WV IL", { query: "theatre stage" })).toBe(false);
+    expect(titleShowsTheme("Arlene Schnitzer Concert Hall - interior detail", { query: "concert hall interior" })).toBe(false);
+    expect(titleShowsTheme("Leicester Haymarket Theatre stage", { query: "theatre stage" })).toBe(true);
+    const file = { thumb: "https://upload.wikimedia.org/x.jpg", page: "https://commons.wikimedia.org/wiki/File:X.jpg", license: "CC BY-SA 3.0", licenseUrl: null, author: null, width: 3000, height: 2000 };
+    expect(verifiedThemeFile({ ...file, categories: "Taken with Canon PowerShot A630|Ancient Roman Theatre in Beit She'an" })).toBeNull();
+    expect(verifiedThemeFile({ ...file, categories: "Theatres in Leicester|Stages" })).not.toBeNull();
+    // A castle ruin can be a real venue: the ancient-site rule is for theme photos only.
+    expect(verifiedFile({ ...file, categories: "Ruins of castles in Poland" })).not.toBeNull();
+  });
 });
 
 describe("chooseOpenverseImage", () => {
@@ -195,6 +218,18 @@ describe("chooseOpenverseImage", () => {
     // The credit fragment carries the mark and the portal reads it.
     const credit = parseImageCredit(imageUrlWithCredit(pick.image!));
     expect(credit).toMatchObject({ illustrative: true, license: "CC BY-SA 4.0", sourceLabel: "Wikimedia Commons" });
+  }));
+
+  it("asks the theme's next query only when the photos of the first one are refused or used up", withDb(async db => {
+    const fake = fakeFetcher(query => query === "theatre stage" ? [{ id: "r1", title: "Jerash South Theatre Stage", file: "Jerash South Theatre Stage.jpg" }]
+      : query === "theatre auditorium" ? [{ id: "t1", title: "Theatre auditorium and stage", file: "Theatre auditorium 1.jpg" }] : []);
+    const event = facts({ title: "Spektakl \"Wyspa\"" });
+    const id = candidate(db, event);
+    const pick = await chooseOpenverseImage({ db, fetcher: fake.fetcher, config: config(), now: () => now }, { candidateId: id, facts: event, city: "Kraków", cityId: "krakow", categorySlug: "teatr" });
+    expect(pick).toMatchObject({ reason: "theme", query: "theatre auditorium", image: { origin: "openverse_theme", matched: "theatre" } });
+    expect(fake.calls.filter(url => url.includes("api.openverse.org")).map(url => new URL(url).searchParams.get("q"))).toEqual(["theatre stage", "theatre auditorium"]);
+    // The refused file was never checked on Commons.
+    expect(fake.calls.some(url => url.includes("Jerash"))).toBe(false);
   }));
 
   it("refuses files Commons marks as non-free or that show people, whatever Openverse said", withDb(async db => {
@@ -229,8 +264,9 @@ describe("chooseOpenverseImage", () => {
     const elsewhere = facts({ city: "Gdańsk" });
     const otherId = candidate(db, elsewhere);
     expect((await chooseOpenverseImage(ctx, { candidateId: otherId, facts: elsewhere, city: "Gdańsk", cityId: "gdansk", categorySlug: "koncerty" })).image).not.toBeNull();
-    // One Openverse request for the whole theme (30-day cache), each file checked on Commons once.
-    expect(fake.openverseCalls()).toBe(1);
+    // One Openverse request per query (30-day cache): the theme's next query only for the third concert,
+    // when both photos were taken; each file checked on Commons once.
+    expect(fake.openverseCalls()).toBe(2);
     expect(fake.calls.filter(url => url.includes("commons.wikimedia.org"))).toHaveLength(2);
     expect(listImagePicks(db).length).toBe(2);
   }));

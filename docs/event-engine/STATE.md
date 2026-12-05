@@ -50,6 +50,32 @@ Na wyraźne polecenie właściciela „Nie publikuj więcej automatycznie” wst
 - **Testy:** `engine/test/odkryj-kulture.test.ts` (7 testów, fikstura syntetyczna). `npm test`: 92 pliki / 1008 testów. `npm run typecheck` czyste, eslint zmienionych plików czysty.
 - **Otwarte:** silnik nie zrestartowany, żadnego żądania do gov.pl z silnika. Po zgodzie właściciela i potwierdzeniu VPN: restart, `once discovery.seed`, kontrola aktywacji (RUNBOOK §10c). Nie potwierdzono jeszcze dokładnego osadzenia CSV w HTML ani rozmiaru strony (limit 3 MB).
 
+## Zdjęcia z Openverse — przegląd wyborów `dry_run` (2026-12-05 wieczorem)
+
+- Właściciel: „Sam oceń”. Na jego zgodę pobrano 64 miniatury (500 px, 4,4 MB) z Commons przez VPN `ProTUN` z neutralnym User-Agent, tylko do obejrzenia (folder tymczasowy sesji).
+- Stan `image_picks` o 19:23 UTC: 240 wyborów (64 różne zdjęcia), 263 bez zdjęcia, wszystko `applied = 0`. W Supabase brak `main_image_url` z `ilu=1`.
+- **Ocena:** 35 zdjęć pasuje (141 wydarzeń), 7 słabych (25), 22 do odrzucenia (74). Strona z ocenami: `engine/.data/openverse-review.html` (ignorowana przez git).
+- **Wzorce błędów do poprawy w regułach:**
+  - „theatre stage” daje ruiny antycznych teatrów (Bet Sze'an, Dżerasz; 3 zdjęcia × 10 wydarzeń) i akrobatów;
+  - „concert hall interior” daje sufity, sztukaterie, schody i hole (seria „Saydashev … interiors”);
+  - ludzie mimo filtrów: tańczące osoby na „dance floor lights”, tłum z twarzami (Busan);
+  - logo i produkty: Caritas, KFC, Hitachi/Yamaha, tablet z targów w Pjongjangu;
+  - nie-zdjęcia i zdjęcia nieczytelne: herb Acehu (PNG), czarne nocne ujęcia, abstrakcja cz-b;
+  - lampki świąteczne na ulicach z ruchem i szyldami;
+  - złe przypisanie tematu: tag `jazz` przy „jazz dance” (warsztaty street fusion), `taniec` przy spotkaniu o filmie „Córki dancingu”, chór → nuty „Blue Suede Shoes”. Tematy `jazz` i `dance` nie mają `onlyIn`, więc łapią warsztaty.
+- Po odrzuceniu dla „theatre stage” zostaje 7 zdjęć na 113 wydarzeń, przy limicie 10 wydarzeń na zdjęcie. Potrzebne dodatkowe zapytania dla teatru.
+- Właściciel zapytał, czy próbka jest reprezentatywna. Nie jest: to 503 z 1835 wydarzeń bez zdjęcia, w kolejności przetwarzania (teatr 26% wobec 8%, kultura 3% wobec 19%, rodzinne i kino 0%), użyto ok. 20 z 48 tematów, zdjęcia miejsc tylko dla 3 obiektów. Dla zapytań już wykonanych pula zdjęć jest jednak pełna (pamięć 30 dni). Uzgodniono: teraz tylko poprawki niezależne od próbki i blokada konkretnych plików, a reguły słownikowe przeciw ludziom i logo dopiero po drugim przeglądzie, po pełnym przebiegu.
+- **Poprawki** (`engine/src/openverse.ts`, właściciel: „Pracuj dalej”):
+  - tematy gatunków muzycznych (`jazz`, `classical`, `rock`, `blues`, `electronic`, `hip-hop`, `dance`) tylko w kategoriach `koncerty`, `festiwale`, `imprezy` (`MUSIC`);
+  - tylko zdjęcia: pliki jpg/jpeg/webp (`PHOTO_FILE`), bez PNG;
+  - `BLOCKED_FILES`: 21 plików odrzuconych w przeglądzie (saksofon nie, bo problemem było przypisanie); działa też na wynikach z pamięci;
+  - zdjęcie tematu bez słów `ceiling`, `detail`, `stairs`, `lobby`, `foyer`, `roman`, `ancient`, `ruins` itp. w tytule (`NOT_A_SCENE`) i bez kategorii Commons starożytnych miejsc (`verifiedThemeFile`; tylko dla tematów, bo ruiny zamku mogą być prawdziwym miejscem);
+  - `Theme.more`: zapasowe zapytania, gdy pula pierwszego jest wyczerpana: teatr „theatre auditorium”, „proscenium theatre”; muzyka klasyczna „concert hall stage”, „philharmonic hall”; koncerty „concert hall stage”.
+- **Powtórka bez sieci** na kopii bazy (503 te same wydarzenia): 188 zdjęć (177 tematów, 11 miejsc), 41 różnych plików, żaden zablokowany; 110 czeka na zapasowe zapytania (dzienny limit wyczerpany), 187 bez tematu, 18 bez wolnego zdjęcia.
+- Testy: nowy przypadek w `openverse.test.ts` i test zapasowego zapytania. `npm test` 92 pliki / 1010 testów, `npm run typecheck` czyste, eslint zmienionych plików czysty.
+- **Restart 20:59** (`claude:owner-chat:openverse-review-rules-restart`, VPN sprawdzony, Publisher bez zadań w toku, PID 18272 → 12496, `/healthz` 200). 503 podglądy usunięto z `image_picks` (wszystkie `applied = 0`, `applied = 1` nie było). Dzisiejszy limit 100 zapytań był wyczerpany, więc `content.image_backfill` zwraca `daily_limit` i ruszy po północy (czas warszawski). Tryb nadal `dry_run`.
+- **Dalej:** po pełnym przebiegu (ok. 2–3 doby po 25 wydarzeń na godzinę) drugi przegląd na próbce rozłożonej po kategoriach, głównie kultura, rodzinne, kino, kabaret i zdjęcia miejsc. Potem ewentualne reguły przeciw ludziom i logo. Przed `on` nadal decyzja D3.
+
 ## Zdjęcia z Openverse — tryb próbny na żywo (2026-12-05, ok. 15:00)
 
 - Właściciel: „Tak, VPN włączony”. Sprawdzone lokalnie: `ProTUN` Up, trasy 0.0.0.0/1 i 128.0.0.0/1 przez tunel, bez trasy IPv6.

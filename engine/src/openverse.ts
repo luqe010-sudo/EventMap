@@ -44,12 +44,52 @@ const MAX_RATIO = 2.3;
 const PERSON = /\b(portrait|portraits|portret|portrety|selfie|headshot|face|faces|twarz|child|children|kid|kids|baby|babies|toddler|infant|dziecko|dzieci|niemowle|girl|girls|boy|boys|nude|nudity|naked|wedding|slub|bride|groom|people of|men of|women of|school|schools|pupils|students|kindergarten|ysgol|szkola|szkoly|uczniowie|przedszkole|przedszkola|performing|performer|performers|bassist|guitarist|drummer|singer|singers|rapper|vocalist|musician|musicians|dancer|dancers|actor|actress|hosts|presenter|troupe|band members)\b/;
 /** Not a photo of a place or a scene. */
 const NOT_A_PHOTO = /\b(logo|logos|icon|map|mapa|plan|diagram|poster|plakat|flyer|ulotka|screenshot|zrzut|coat of arms|herb|flag|flaga|signature|podpis|scan|skan|document|dokument)\b/;
+/** Photographs only: on Commons a PNG is nearly always a graphic (an emblem came back for "sheet music"). */
+const PHOTO_FILE = /\.(jpe?g|webp)$/i;
+/**
+ * A theme photo shows the scene, not a part of a building or an ancient ruin: "theatre stage" found Roman
+ * theatres and "concert hall interior" ceilings and stairs (owner review of the dry run, 2026-12-05).
+ */
+const NOT_A_SCENE = /\b(ceiling|ceilings|detail|details|staircase|stairs|stairway|lobby|foyer|corridor|hallway|toilet|restroom|roman|ancient|ruin|ruins|archaeological)\b/;
+/** Commons categories of ancient sites (theme photos only: a castle ruin can be a real venue). */
+const ANCIENT_CATEGORY = /\b(ancient|roman theat\w*|archaeological sites?)\b/i;
+
+/**
+ * Commons files refused by hand in the owner's review of the dry run (2026-12-05): people in the
+ * foreground, logos, unreadable or unrelated pictures that the word rules let through. Names as in
+ * OpenverseItem.file (spaces, no "File:"). Reasons: docs/event-engine/STATE.md.
+ */
+export const BLOCKED_FILES: ReadonlySet<string> = new Set([
+  "88mph high res illuminated dance floor 20260411.jpg",
+  "Bet She'an Roman theatre stage WV IL.JPG",
+  "Bet She'an Theatre stage 1230.jpg",
+  "Jerash South Theatre Stage.jpg",
+  "SH 上海旅遊 Shanghai Tour 白玉蘭劇場 Magnolia Theatre stage performance artists July-2011.jpg",
+  "Arlene Schnitzer Concert Hall - interior detail.JPG",
+  "Christmas Candle Veins (26120483570).jpg",
+  "10th Pyongyang Autumn International Trade Fair (15357300862).jpg",
+  "Nampo-Dong Christmas Lights in Busan.jpg",
+  "Natchitoches Christmas Lights of 2021 13.jpg",
+  "Basketball Hoop, Birkenshaw Bottoms - geograph.org.uk - 5114502.jpg",
+  "Carl Perkins 1956 Gibson ES-5 Switchmaster with Blue Suede Shoes Sheet Music - Rock & Roll Hall of Fame and Museum, Cleveland (by Adam Jones).jpg",
+  "Christmas Lights Park Street, Kolkata 6.jpg",
+  "Christmas candle.JPG",
+  "Himne Aceh Mulia Sheet Music.png",
+  "Pole Mounted Christmas Candle - panoramio.jpg",
+  "Rear panel of mixing console and amplifiers at concert of band 'Dead Can Dance' in Barcelona, May 2022.jpg",
+  "Saydashev Big Concert Hall interiors (2021-06-02) 22.jpg",
+  "Saydashev Big Concert Hall interiors (2022-11-20) 66.jpg",
+  "View of an abandoned basketball hoop in Parsloes Park - geograph.org.uk - 6796359.jpg",
+  "Wilmington Grand Opera House auditorium decoration.jpg"
+]);
 
 export type OpenverseItem = { id: string; title: string; file: string; width: number | null; height: number | null; tags: string[] };
 
 export type Theme = {
   id: string;
   query: string;
+  /** Further queries, asked in order only when every photo of the previous one is used up or refused. */
+  more?: readonly string[];
   /** Any of these engine tags (event-tags.ts). */
   tags?: readonly string[];
   /** A word of the title (normalizeText form). */
@@ -61,6 +101,11 @@ export type Theme = {
 };
 
 const SPORT = ["sport", "mecze"] as const;
+/**
+ * Music genre tags illustrate only musical events: in workshops, films or talks the same word names
+ * something else ("jazz" in a street dance class, "taniec" in a talk about a film; dry run 2026-12-05).
+ */
+const MUSIC = ["koncerty", "festiwale", "imprezy"] as const;
 
 // Order matters: the first theme that matches wins, so specific titles go before tags and tags
 // before whole categories. Audience tags (children, families) are not themes on purpose: a photo
@@ -83,15 +128,15 @@ export const THEMES: readonly Theme[] = [
   { id: "film", query: "cinema hall screen", title: /\b(film|filmu|filmy|filmow|seans\w*|kino|kina|dkf|projekcj\w*)\b/ },
   { id: "carols", query: "christmas candles", tags: ["koledy"] },
   { id: "christmas-concert", query: "christmas lights", tags: ["boze-narodzenie"], onlyIn: ["koncerty", "festiwale"] },
-  { id: "jazz", query: "saxophone", tags: ["jazz"] },
-  { id: "classical", query: "concert hall interior", tags: ["muzyka-klasyczna"] },
-  { id: "rock", query: "electric guitar amplifier", tags: ["rock", "metal"] },
-  { id: "blues", query: "acoustic guitar", tags: ["blues"] },
+  { id: "jazz", query: "saxophone", tags: ["jazz"], onlyIn: MUSIC },
+  { id: "classical", query: "concert hall interior", more: ["concert hall stage", "philharmonic hall"], tags: ["muzyka-klasyczna"], onlyIn: MUSIC },
+  { id: "rock", query: "electric guitar amplifier", tags: ["rock", "metal"], onlyIn: MUSIC },
+  { id: "blues", query: "acoustic guitar", tags: ["blues"], onlyIn: MUSIC },
   { id: "shanty", query: "sailing ship rigging", tags: ["szanty"] },
   { id: "folk", query: "polish folk embroidery", tags: ["folk", "folklor"] },
-  { id: "electronic", query: "dj mixer turntables", tags: ["elektronika"] },
-  { id: "hip-hop", query: "microphone stage lights", tags: ["rap"] },
-  { id: "dance", query: "dance floor lights", tags: ["taniec"] },
+  { id: "electronic", query: "dj mixer turntables", tags: ["elektronika"], onlyIn: MUSIC },
+  { id: "hip-hop", query: "microphone stage lights", tags: ["rap"], onlyIn: MUSIC },
+  { id: "dance", query: "dance floor lights", tags: ["taniec"], onlyIn: MUSIC },
   { id: "board-games", query: "board games table", tags: ["planszowki"] },
   { id: "crafts", query: "handicraft tools", tags: ["rekodzielo"] },
   { id: "photography", query: "photography exhibition", tags: ["fotografia"] },
@@ -106,11 +151,11 @@ export const THEMES: readonly Theme[] = [
   { id: "harvest", query: "harvest wreath", tags: ["dozynki"] },
   { id: "kayaks", query: "kayaks river", tags: ["na-wodzie"] },
   { id: "christmas", query: "christmas lights decorations", tags: ["boze-narodzenie"] },
-  { id: "theatre", query: "theatre stage", wholeCategories: ["teatr"], title: /\b(spektakl\w*|teatr\w*|przedstawieni\w*)\b/ },
+  { id: "theatre", query: "theatre stage", more: ["theatre auditorium", "proscenium theatre"], wholeCategories: ["teatr"], title: /\b(spektakl\w*|teatr\w*|przedstawieni\w*)\b/ },
   { id: "stand-up", query: "microphone stand stage", wholeCategories: ["stand-up"] },
   { id: "cabaret", query: "theatre curtain", wholeCategories: ["kabaret", "kabarety"] },
   { id: "cinema", query: "cinema hall screen", wholeCategories: ["kino"] },
-  { id: "concert", query: "concert stage lights", wholeCategories: ["koncerty"], title: /\b(koncert\w*|recital\w*)\b/ },
+  { id: "concert", query: "concert stage lights", more: ["concert hall stage"], wholeCategories: ["koncerty"], title: /\b(koncert\w*|recital\w*)\b/ },
   { id: "festival", query: "festival stage lights", wholeCategories: ["festiwale"] },
   { id: "party", query: "dance floor lights", wholeCategories: ["imprezy"] },
   { id: "fair", query: "trade fair hall", wholeCategories: ["targi"] },
@@ -181,6 +226,7 @@ export function titleShowsTheme(title: string, theme: Pick<Theme, "query">): boo
   const queryWords = normalizeText(theme.query).split(" ").filter(word => word.length >= 4 && !["polish", "with", "from", "christmas", "traditional", "classic", "music"].includes(word)).map(word => word.replace(/s$/, ""));
   const matches = (text: string) => { const words = normalizeText(text).split(" "); return queryWords.filter(word => words.some(titleWord => titleWord.startsWith(word))).length; };
   // "Pendulum, Future Music Festival 2011": a name before the first comma is who is in the picture.
+  if (NOT_A_SCENE.test(normalizeText(title))) return false;
   const comma = title.indexOf(",");
   if (comma > 0 && !matches(title.slice(0, comma))) return false;
   // Two words of a several-word query ("Theatre stage", "stage … lights"): one word alone matched a
@@ -207,7 +253,7 @@ export function acceptableItem(raw: unknown): OpenverseItem | null {
   if (!id || !file || !IMAGE_FILE.test(file)) return null;
   const title = typeof item.title === "string" ? item.title.slice(0, 300) : file;
   const tags = Array.isArray(item.tags) ? item.tags.map(tag => (tag && typeof tag === "object" ? String((tag as { name?: unknown }).name ?? "") : "")).filter(Boolean).slice(0, 40) : [];
-  if (!titleAcceptable({ title, file, tags })) return null;
+  if (!itemAllowed({ title, file, tags })) return null;
   const width = typeof item.width === "number" ? item.width : null;
   const height = typeof item.height === "number" ? item.height : null;
   if (width && height && !sizeOk(width, height)) return null;
@@ -218,6 +264,11 @@ export function acceptableItem(raw: unknown): OpenverseItem | null {
 export function titleAcceptable(item: Pick<OpenverseItem, "title" | "file" | "tags">): boolean {
   const words = normalizeText(`${item.title} ${item.file} ${item.tags.join(" ")}`);
   return !PERSON.test(words) && !NOT_A_PHOTO.test(words);
+}
+
+/** Title rules, photographs only and not refused by hand; runs on cached results too, so a change applies at once. */
+export function itemAllowed(item: Pick<OpenverseItem, "title" | "file" | "tags">): boolean {
+  return PHOTO_FILE.test(item.file) && !BLOCKED_FILES.has(item.file) && titleAcceptable(item);
 }
 
 function sizeOk(width: number, height: number): boolean {
@@ -234,6 +285,12 @@ export function verifiedFile(info: CommonsFile | null): CommonsFile | null {
   if (info.width && info.height && !sizeOk(info.width, info.height)) return null;
   if (PERSON.test(normalizeText(info.categories)) || /\b(portraits?|children|selfies?)\b/i.test(info.categories) || PERFORMER_CATEGORY.test(info.categories)) return null;
   return info;
+}
+
+/** A theme photo additionally is not an ancient site ("Ancient Roman Theatre in Beit She'an" for "theatre stage"). */
+export function verifiedThemeFile(info: CommonsFile | null): CommonsFile | null {
+  const verified = verifiedFile(info);
+  return verified && !ANCIENT_CATEGORY.test(verified.categories) ? verified : null;
 }
 
 export function searchUrl(config: Pick<EngineConfig, "openverse">, query: string): string {
@@ -269,7 +326,7 @@ export async function openverseSearch(ctx: OpenverseCtx, query: string): Promise
   const key = normalizeText(query);
   const hit = recall<QueryCache | null>(ctx.db, "openverse_query", key, null);
   // Cached results pass the title rules again: a word added to them later applies at once.
-  if (hit && ctx.now().getTime() - Date.parse(hit.at) < LOOKUP_TTL_MS) return { items: hit.items.filter(titleAcceptable) };
+  if (hit && ctx.now().getTime() - Date.parse(hit.at) < LOOKUP_TTL_MS) return { items: hit.items.filter(itemAllowed) };
   const blocked = openverseBlocked(ctx);
   if (blocked) return { blocked };
   bumpMetric(ctx.db, "openverse_calls");
@@ -381,25 +438,30 @@ export async function chooseOpenverseImage(ctx: OpenverseCtx, input: OpenverseIn
   const tags = input.tags?.length ? input.tags : suggestTags({ title: facts.title, keywords: facts.keywords, startAt: facts.startAt, details: facts.details, categorySlug: input.categorySlug }, THEME_TAGS);
   const theme = themeFor({ title: facts.title, categorySlug: input.categorySlug, tags });
   if (!theme) return { image: null, reason: blocked ?? "no_theme", query: null };
-  const found = await openverseSearch(ctx, theme.query);
-  if ("blocked" in found) return { image: null, reason: found.blocked, query: theme.query };
   const today = warsawDay(ctx.now());
   const startDay = localDay(facts.startAt);
-  const start = rotation(input.candidateId, found.items.length);
-  let checked = 0;
-  for (let offset = 0; offset < found.items.length && checked < MAX_VERIFY; offset += 1) {
-    const item = found.items[(start + offset) % found.items.length];
-    if (!titleShowsTheme(item.title, theme)) continue;
-    const cachedInfo = recall<{ at: string; info: CommonsFile | null } | null>(ctx.db, "openverse_verify", item.file, null);
-    // The usage limit is checked on the Commons page when the file was verified before, else on the file name.
-    const key = cachedInfo?.info?.page ?? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(item.file.replaceAll(" ", "_"))}`;
-    if (!themePhotoFree(ctx.db, key, input.candidateId, input.cityId, startDay, today)) continue;
-    checked += 1;
-    const info = await verify(ctx, item.file);
-    if (!info || !themePhotoFree(ctx.db, info.page, input.candidateId, input.cityId, startDay, today)) continue;
-    return { image: toImage(info, "openverse_theme", theme.id, true), reason: "theme", query: theme.query };
+  let anyResults = false;
+  // The next query is asked only when the photos of the previous one are used up or refused.
+  for (const query of [theme.query, ...(theme.more ?? [])]) {
+    const found = await openverseSearch(ctx, query);
+    if ("blocked" in found) return { image: null, reason: found.blocked, query };
+    const start = rotation(input.candidateId, found.items.length);
+    let checked = 0;
+    for (let offset = 0; offset < found.items.length && checked < MAX_VERIFY; offset += 1) {
+      const item = found.items[(start + offset) % found.items.length];
+      if (!titleShowsTheme(item.title, { query })) continue;
+      const cachedInfo = recall<{ at: string; info: CommonsFile | null } | null>(ctx.db, "openverse_verify", item.file, null);
+      // The usage limit is checked on the Commons page when the file was verified before, else on the file name.
+      const key = cachedInfo?.info?.page ?? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(item.file.replaceAll(" ", "_"))}`;
+      if (!themePhotoFree(ctx.db, key, input.candidateId, input.cityId, startDay, today)) continue;
+      checked += 1;
+      const info = verifiedThemeFile(await verify(ctx, item.file));
+      if (!info || !themePhotoFree(ctx.db, info.page, input.candidateId, input.cityId, startDay, today)) continue;
+      return { image: toImage(info, "openverse_theme", theme.id, true), reason: "theme", query };
+    }
+    if (found.items.length) anyResults = true;
   }
-  return { image: null, reason: found.items.length ? "no_free_photo" : "no_results", query: theme.query };
+  return { image: null, reason: anyResults ? "no_free_photo" : "no_results", query: theme.query };
 }
 
 export function isOpenverseImage(image: EventImage | null | undefined): boolean {
