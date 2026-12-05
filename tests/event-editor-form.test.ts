@@ -7,7 +7,11 @@ const editorState = vi.hoisted(() => ({ current: null as EventEditorState | null
 vi.mock("react", async importOriginal => ({
   ...await importOriginal<typeof import("react")>(),
   useActionState: vi.fn((_action: unknown, initialState: EventEditorState) => [editorState.current ?? initialState, () => {}, editorState.pending]),
-  useState: vi.fn(() => [editorState.acknowledged, () => {}])
+  // The only boolean state of the form is the retry acknowledgement; other state keeps its initial value.
+  useState: vi.fn((initial: unknown) => [
+    typeof initial === "boolean" ? editorState.acknowledged : typeof initial === "function" ? (initial as () => unknown)() : initial,
+    () => {}
+  ])
 }));
 
 vi.mock("@/components/LocationSection", () => ({ default: () => null }));
@@ -120,4 +124,36 @@ it("blocks controls and manual retry while a request is pending", () => {
   expect(html).toMatch(/<fieldset[^>]*disabled=""/);
   expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled=""/);
   expect(html.split("<fieldset")[0]).toMatch(/<input(?=[^>]*type="checkbox")(?=[^>]*disabled="")[^>]*>/);
+});
+
+it("lays the editor out as steps, with the publication step for the admin only", () => {
+  const organizerHtml = renderToStaticMarkup(createElement(EventEditorForm, { action, options, mode: "organizer", submitLabel: "Wyślij do akceptacji" }));
+  expect(organizerHtml.match(/class="eventWizardStep /g)).toHaveLength(5);
+  expect(organizerHtml).not.toContain('data-step="publish"');
+  // Hidden steps keep their fields in the form, so the post is unchanged.
+  expect(organizerHtml).toMatch(/<section[^>]*data-step="time"[^>]*hidden=""/);
+  expect(organizerHtml).toMatch(/<input[^>]*name="start_at"/);
+  const adminHtml = renderToStaticMarkup(createElement(EventEditorForm, { action, options, mode: "admin", submitLabel: "Zapisz" }));
+  expect(adminHtml.match(/class="eventWizardStep /g)).toHaveLength(6);
+  expect(adminHtml).toContain('data-step="publish"');
+  expect(adminHtml).toMatch(/<select[^>]*name="status"/);
+});
+
+it("posts the two-format image field with the stored value, so the engine credit survives an edit", () => {
+  const stored = "https://upload.wikimedia.org/a.jpg#fot=Jan&lic=CC+BY+4.0";
+  const event = { title: "Z obrazem", main_image_url: stored } as EditableEvent;
+  const html = renderToStaticMarkup(createElement(EventEditorForm, { action, event, options, mode: "admin", submitLabel: "Zapisz" }));
+  expect(html).toContain('name="image_fields" value="1"');
+  expect(html).toContain(`name="image_previous" value="${stored.replaceAll("&", "&amp;")}"`);
+  expect(html).toMatch(/<input[^>]*type="file"[^>]*name="image_landscape_file"/);
+  expect(html).toMatch(/<input[^>]*type="file"[^>]*name="image_portrait_file"/);
+});
+
+it("sends each chosen hashtag once and stops at the organizer limit", () => {
+  const tagGroups = [{ key: "audience", label: "Dla kogo", tags: Array.from({ length: 6 }, (_, index) => ({ id: `00000000-0000-4000-8000-00000000000${index}`, name: `Tag ${index}`, slug: `tag-${index}` })) }];
+  const selected = tagGroups[0].tags.slice(0, 5).map(tag => tag.id);
+  const html = renderToStaticMarkup(createElement(EventEditorForm, { action, options: { ...options, tagGroups }, mode: "organizer", submitLabel: "Wyślij", tagIds: selected }));
+  expect(html.match(/<input type="hidden" name="tag_ids"/g)).toHaveLength(5);
+  expect(html).toContain('name="tags_submitted" value="1"');
+  expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*disabled=""[^>]*>#Tag 5/);
 });

@@ -5,19 +5,30 @@ import { CalendarDays, CarFront, Clapperboard, Dices, Drama, GraduationCap, Hear
 import type { EventItem } from "@/lib/events";
 import { formatPolishDate } from "@/lib/date-format";
 import { getEventCategoryCoverPhoto, getEventCoverPhoto } from "@/lib/event-cover-media";
-import { imageSource, parseImageCredit } from "@/lib/image-credit";
+import { parseImageCredit } from "@/lib/image-credit";
+import { cropLoss, isEmptyImageSet, parseEventImages, pickSlotImage, type EventImageSlot, type ImageFit } from "@/lib/event-image";
+import EventSlotImage from "./EventSlotImage";
+import { WIDE_LAYOUT_QUERY } from "@/lib/breakpoints";
 
 type VisualEvent = Pick<EventItem, "main_image_url" | "title" | "startDate" | "city" | "category" | "categorySlug" | "is_all_day">;
 
 type Props = {
   event: VisualEvent;
   variant?: "card" | "detail" | "compact";
+  /**
+   * Which picture the frame wants (lib/event-image.ts). Defaults: card → card, compact → thumb,
+   * detail → banner. { phone, wide } switches at the wide layout.
+   */
+  slot?: EventImageSlot | { phone: EventImageSlot; wide: EventImageSlot };
   decorative?: boolean;
   loading?: "lazy" | "eager";
   className?: string;
-  imageClassName?: string;
   draggable?: boolean;
 };
+
+const DEFAULT_SLOT: Record<NonNullable<Props["variant"]>, EventImageSlot> = { card: "card", compact: "thumb", detail: "banner" };
+/** A picture of unknown size is cropped only when the crop keeps at least 90% of it (posters keep their text). */
+const MAX_UNKNOWN_CROP = 0.1;
 
 const categories = {
   koncerty: { Icon: Music2, accent: "#f2ba85", tint: "#51263e" },
@@ -46,20 +57,43 @@ const categories = {
 };
 
 /** Keep official posters intact and reserve event text for the card body. */
-export default function EventVisual({ event, variant = "card", decorative = true, loading = "lazy", className = "", imageClassName = "", draggable }: Props) {
+export default function EventVisual({ event, variant = "card", slot, decorative = true, loading = "lazy", className = "", draggable }: Props) {
   const rawSource = event.main_image_url?.trim() || "";
   // Engine images with a free licence carry their credit in the URL fragment (lib/image-credit.ts).
-  const credit = parseImageCredit(rawSource);
-  const source = rawSource ? imageSource(rawSource) : "";
+  const storedCredit = parseImageCredit(rawSource);
+  const images = parseEventImages(rawSource);
+  const slots = typeof slot === "object" ? slot : { phone: slot ?? DEFAULT_SLOT[variant], wide: slot ?? DEFAULT_SLOT[variant] };
+  const phonePick = pickSlotImage(images, slots.phone);
+  const widePick = pickSlotImage(images, slots.wide);
+  const source = isEmptyImageSet(images) ? "" : phonePick?.variant.src ?? "";
+  // The stored credit describes the main picture, not a second one the organizer added.
+  const credit = storedCredit && source === rawSource.split("#")[0] ? storedCredit : null;
   const [failedSource, setFailedSource] = useState<string | null>(null);
+  // Fit of a picture saved without its size, decided once it has loaded in its frame.
+  const [measuredFit, setMeasuredFit] = useState<{ src: string; fit: ImageFit } | null>(null);
   const [failedBackdrop, setFailedBackdrop] = useState<string | null>(null);
   const image = useRef<HTMLImageElement>(null);
   const backdrop = useRef<HTMLImageElement>(null);
   const contextualPhoto = getEventCoverPhoto(event) ?? getEventCategoryCoverPhoto(event);
   const photo = contextualPhoto && failedBackdrop !== contextualPhoto.url ? contextualPhoto : undefined;
+  /** Crops a picture saved without its size only when it nearly fits its frame (lib/event-image.ts). */
+  function measureUnknown(img: HTMLImageElement) {
+    const wide = window.matchMedia(WIDE_LAYOUT_QUERY).matches;
+    const picked = wide ? widePick : phonePick;
+    if (!picked || picked.variant.format !== null) return;
+    const frame = img.closest(".eventSlotImage")?.getBoundingClientRect();
+    if (!frame?.width || !frame.height || !img.naturalWidth || !img.naturalHeight) return;
+    const thumb = (wide ? slots.wide : slots.phone) === "thumb";
+    const fit = thumb || cropLoss(img.naturalWidth, img.naturalHeight, frame.width / frame.height) <= MAX_UNKNOWN_CROP ? "cover" : "contain";
+    setMeasuredFit((current) => current?.src === picked.variant.src && current.fit === fit ? current : { src: picked.variant.src, fit });
+  }
   useEffect(() => {
-    // A cached error may have fired before React hydrated the server-rendered image.
-    if (source && image.current?.complete && image.current.naturalWidth === 0) setFailedSource(source);
+    // A cached load or error may have fired before React hydrated the server-rendered image.
+    if (source && image.current?.complete) {
+      if (image.current.naturalWidth === 0) setFailedSource(source);
+      else measureUnknown(image.current);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
   useEffect(() => {
     if (contextualPhoto && backdrop.current?.complete && backdrop.current.naturalWidth === 0) setFailedBackdrop(contextualPhoto.url);
@@ -79,10 +113,18 @@ export default function EventVisual({ event, variant = "card", decorative = true
     <div className={`eventVisual eventVisual--${variant} ${hasImage ? "eventVisual--image" : `eventVisual--cover${photo ? " eventVisual--photo" : ""}`} ${className}`.trim()}
       style={style} role={decorative || (hasImage && credit) ? undefined : "img"} aria-label={decorative || (hasImage && credit) ? undefined : label} aria-hidden={decorative ? true : undefined}
       title={hasImage && creditText ? creditText : undefined}>
-      {hasImage ? (
+      {hasImage && phonePick ? (
         <>
-          <img ref={image} src={source} alt={credit && !decorative ? `Grafika wydarzenia: ${event.title}` : ""} className={`eventVisualImage ${imageClassName}`.trim()} loading={loading} draggable={draggable}
-            onError={() => setFailedSource(source)} />
+          <EventSlotImage imageRef={image} src={phonePick.variant.src} focus={phonePick.variant.focus}
+            fit={phonePick.variant.format === null && measuredFit?.src === phonePick.variant.src ? measuredFit.fit : phonePick.fit}
+            wide={widePick ? {
+              src: widePick.variant.src, focus: widePick.variant.focus,
+              fit: widePick.variant.format === null && measuredFit?.src === widePick.variant.src ? measuredFit.fit : widePick.fit
+            } : null}
+            width={variant === "detail" ? 1100 : variant === "compact" || slots.phone === "thumb" ? 130 : 520}
+            alt={credit && !decorative ? `Grafika wydarzenia: ${event.title}` : ""} loading={loading} draggable={draggable}
+            onError={() => setFailedSource(source)}
+            onLoad={(loadEvent) => measureUnknown(loadEvent.currentTarget)} />
           {credit && variant === "detail" ? (
             <span className="eventVisualCredit">
               {illustrative ? "Zdjęcie ilustracyjne · " : null}Fot. {credit.author ? `${credit.author}, ` : ""}{credit.license}

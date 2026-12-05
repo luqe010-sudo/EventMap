@@ -1,0 +1,52 @@
+/* Image frames: every picture frame on the public site is 16:9 or 4:5 (docs/event-images.md).
+   16:9 (landscape): carousel cards, similar events, the event page hero, map popups.
+   4:5 (portrait): "Polecane" poster cards, list-row thumbnails, saved events, map list items.
+   Which picture fills a frame, and whether it is cropped, is decided by lib/event-image.ts
+   (EventVisual `slot`). This sheet only fixes the shapes; it loads after the layout sheets and
+   :not(#ui-frame) keeps it ahead of their selectors. Sizes stay in the layout sheets. */
+
+/* ---- 16:9 ---- */
+html:root body .eventCarousel--compact .eventCarouselImageWrap:not(#ui-frame),
+html:root body .edHeroImageWrap:not(#ui-frame) {
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  aspect-ratio: 16 / 9;
+}
+html:root body .eventCarousel--compact .eventCarouselCard:not(#ui-frame) { min-height: 0; }
+html:root body .edHeroImageWrap:not(#ui-frame) > .eventVisual { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; max-height: none; aspect-ratio: auto; }
+
+/* ---- 4:5 poster cards: the whole card is the frame, text sits on its lower part ---- */
+html:root body .eventCarousel--featured .eventCarouselCard:not(#ui-frame) {
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 4 / 5;
+}
+/* A landscape picture shown whole keeps to the upper part, its blur runs on under the text. */
+.eventCarousel--featured .eventSlotImage--contain img.eventSlotImageMain { object-position: 50% 18%; }
+.eventCarousel--featured .eventCarouselBody h3 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---- 4:5 thumbnails beside text ---- */
+html:root body .eventsList .eventCardH:not(#ui-frame) { --listing-image-width: 104px; }
+html:root body .eventsList .eventCardHLink:not(#ui-frame) { min-height: 0; }
+html:root body .eventsList .eventCardHImageWrap:not(#ui-frame),
+html:root body .accountSavedCardLink:not(#ui-frame) > .eventVisual,
+html:root body .mapWsItemIcon:not(#ui-frame) {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 4 / 5;
+  align-self: start;
+}
+html:root body .accountSavedCardLink:not(#ui-frame) { grid-template-columns: 104px minmax(0, 1fr); align-items: start; min-height: 0; }
+
+html:root body .mapWsItemIcon:not(#ui-frame) { width: 60px; border-radius: 12px; }
+@media (min-width: 1024px) {
+  html:root body .accountSavedCardLink:not(#ui-frame) { grid-template-columns: 120px minmax(0, 1fr); }
+  html:root body .mapWorkspace .mapWsItemIcon:not(#ui-frame) { width: 64px; }
+}
+@media (max-width: 1023px) {
+  /* The narrow thumbnail keeps the category as an icon; the name stays for screen readers. */
+  html:root body .eventsList .eventCardHCoverCategory:not(#ui-frame) { max-width: none; min-width: 24px; min-height: 24px; padding: 0 5px; justify-content: center; }
+  .eventsList .eventCardHCoverCategory > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

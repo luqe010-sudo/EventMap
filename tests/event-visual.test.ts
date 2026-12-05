@@ -115,3 +115,28 @@ it("an engine photo of the theme (ilu=1) is labelled as illustrative on cards an
   const venue = renderToStaticMarkup(createElement(EventVisual, { event: { ...event, main_image_url: url.replace("&ilu=1", "") }, variant: "detail" }));
   expect(venue).not.toContain("Zdjęcie ilustracyjne");
 });
+
+it("a card shows the landscape picture of a two-format event, cropped around its focal point", () => {
+  const html = renderToStaticMarkup(createElement(EventVisual, {
+    event: { ...event, main_image_url: "https://example.org/l.jpg#w=1600&h=900&fy=30&v2=https%3A%2F%2Fexample.org%2Fp.jpg&v2w=1200&v2h=1500" }
+  }));
+  expect(html).toContain('src="https://example.org/l.jpg"');
+  expect(html).not.toContain("example.org/p.jpg");
+  expect(html).toContain("eventSlotImage--cover");
+  expect(html).toContain("--slot-position:50% 30%");
+});
+
+it("a portrait-only event fills a landscape card with the whole poster on its blur", () => {
+  const html = renderToStaticMarkup(createElement(EventVisual, { event: { ...event, main_image_url: "https://example.org/p.jpg#w=1000&h=1414" } }));
+  expect(html).toContain("eventSlotImage--contain");
+  expect(html).toContain("eventSlotImageBlur");
+});
+
+it("art direction switches to the portrait picture on the wide layout", () => {
+  const html = renderToStaticMarkup(createElement(EventVisual, {
+    event: { ...event, main_image_url: "https://example.org/l.jpg#w=1600&h=900&v2=https%3A%2F%2Fexample.org%2Fp.jpg&v2w=1200&v2h=1500" },
+    slot: { phone: "card", wide: "poster" }
+  }));
+  expect(html).toContain('<source media="(min-width: 1024px)" srcSet="https://example.org/p.jpg"/>');
+  expect(html).toContain('src="https://example.org/l.jpg"');
+});

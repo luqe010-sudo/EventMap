@@ -49,7 +49,7 @@ html:root .homePage .heroSubtitle { max-width: 535px; margin: 0; color: var(--in
 .eventCarouselTrack::-webkit-scrollbar { display: none; }
 .eventCarouselCard { position: relative; flex: 0 0 260px; min-width: 0; scroll-snap-align: start; border-radius: var(--discovery-radius); background: var(--bg-card); overflow: hidden; box-shadow: var(--discovery-shadow); }
 .eventCarouselCardLink { display: flex; flex-direction: column; height: 100%; color: var(--ink); text-decoration: none; }
-.eventCarouselImageWrap { aspect-ratio: 2 / 1; overflow: hidden; background: var(--bg-soft); }
+.eventCarouselImageWrap { aspect-ratio: 16 / 9; overflow: hidden; background: var(--bg-soft); }
 .eventCarouselImageWrap img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .eventCarouselBody { display: flex; flex-direction: column; flex: 1; padding: 14px; gap: 8px; }
 .eventCarouselCategory { font-size: .8125rem; line-height: 1.3; font-weight: 650; }

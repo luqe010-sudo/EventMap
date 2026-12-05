@@ -10,7 +10,8 @@ import {
   eventPublicationTimestamp
 } from "@/lib/event-editor";
 import { EventValidationError, eventValidationState, validateEventForm, type EventEditorState } from "@/lib/event-editor-validation";
-import { uploadEventImageToCloudinary } from "@/lib/cloudinary";
+import { uploadEventImage, uploadEventImageToCloudinary } from "@/lib/cloudinary";
+import { EVENT_IMAGE_MARKER, serializeEventImages, type ImageFormat, type ImageInput } from "@/lib/event-image";
 import { resolveCityIdFromForm } from "@/lib/cities";
 import { TAG_DEFINITIONS, TAG_GROUP_LABELS } from "@/lib/event-tags";
 import type { EventTagGroup, EventTagOption } from "@/lib/tag-editor";
@@ -43,7 +44,7 @@ export async function buildEventWritePayload(
   const title = formString(formData, "title")!;
   const categoryId = formString(formData, "category_id")!;
 
-  const uploadedImageUrl = await uploadEventImageToCloudinary(getEventImageFile(formData));
+  const mainImageUrl = await resolveEventImageValue(formData);
 
   return {
     title,
@@ -61,7 +62,7 @@ export async function buildEventWritePayload(
     price_min: values.priceMin,
     price_max: values.priceMax,
     currency: values.currency,
-    main_image_url: uploadedImageUrl ?? formString(formData, "main_image_url"),
+    main_image_url: mainImageUrl,
     status: options.status,
     visibility: options.mode === "update" ? options.existing.visibility : "public",
     published_at: eventPublicationTimestamp(options.status, options.mode === "update" ? options.existing.published_at : null),
@@ -69,9 +70,48 @@ export async function buildEventWritePayload(
   };
 }
 
-function getEventImageFile(formData: FormData) {
-  const value = formData.get("main_image_file");
+function getEventImageFile(formData: FormData, field = "main_image_file") {
+  const value = formData.get(field);
   return typeof value === "string" ? null : value;
+}
+
+/**
+ * events.main_image_url from the form. The current form sends a landscape and a portrait slot
+ * (components/EventImageField.tsx, lib/event-image.ts); a form without them sends one image.
+ */
+async function resolveEventImageValue(formData: FormData): Promise<string | null> {
+  if (formData.get(EVENT_IMAGE_MARKER) === null) {
+    return (await uploadEventImageToCloudinary(getEventImageFile(formData))) ?? formString(formData, "main_image_url");
+  }
+  const landscape = await readEventImageSlot(formData, "landscape");
+  const portrait = await readEventImageSlot(formData, "portrait");
+  const value = serializeEventImages({ landscape, portrait }, formString(formData, "image_previous"));
+  if (value && value.length > 2048) {
+    throw new EventValidationError({ image_portrait_url: "Adresy obu grafik są za długie. Wgraj pliki zamiast linków." });
+  }
+  return value;
+}
+
+async function readEventImageSlot(formData: FormData, format: ImageFormat): Promise<ImageInput | null> {
+  const prefix = `image_${format}`;
+  const uploaded = await uploadEventImage(getEventImageFile(formData, `${prefix}_file`));
+  const src = uploaded?.url ?? formString(formData, `${prefix}_url`);
+  if (!src) return null;
+  const side = (field: string) => {
+    const value = Number(formString(formData, `${prefix}_${field}`));
+    return Number.isInteger(value) && value > 0 && value <= 20_000 ? value : null;
+  };
+  const percent = (field: string) => {
+    const value = Number(formString(formData, `${prefix}_${field}`) ?? 50);
+    return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 50;
+  };
+  return {
+    src,
+    width: uploaded?.width ?? side("width"),
+    height: uploaded?.height ?? side("height"),
+    focus: { x: percent("fx"), y: percent("fy") },
+    whole: formString(formData, `${prefix}_whole`) === "1"
+  };
 }
 
 export async function saveEventSource(

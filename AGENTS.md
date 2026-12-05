@@ -30,6 +30,7 @@ Najważniejsza tabela domenowa to `events`, a publiczny frontend pokazuje tylko 
 - `lib/organizer-events.ts` - logika panelu organizatora.
 - `lib/event-editor.ts` - wspólne typy/statusy/pomocniki formularzy wydarzeń.
 - `lib/tag-editor.ts` i `lib/admin-tags.ts` - wybór tagów w formularzach wydarzeń (limit organizatora 5) i lista tagów admina (`/admin/tags`).
+- `lib/event-image.ts` - obrazy wydarzeń w dwóch formatach (16:9, 4:5) zapisane we fragmencie `main_image_url`, sloty wyświetlania i ich dopasowanie (`docs/event-images.md`); renderuje je `components/EventSlotImage.tsx` przez `EventVisual`; każda ramka obrazu na stronie ma 16:9 albo 4:5 (`app/image-frames.css`).
 - `lib/filters.ts` - filtrowanie client-side.
 - `lib/supabase-config.ts` - wspólna konfiguracja URL i klucza Supabase; normalizuje `NEXT_PUBLIC_SUPABASE_URL` do originu.
 - `lib/supabase.ts` - publiczny klient Supabase bez sesji.

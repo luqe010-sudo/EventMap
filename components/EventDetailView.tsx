@@ -243,7 +243,7 @@ export default function EventDetailView({
                 </span>
                 {event.category}
               </span>
-              <EventVisual event={event} variant="detail" decorative={false} loading="eager" imageClassName="edHeroImage" />
+              <EventVisual event={event} variant="detail" decorative={false} loading="eager" />
               {isPast ? (
                 <div className="edPastEventOverlay">
                   <p>

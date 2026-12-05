@@ -30,7 +30,7 @@ export default function EventCardContent({ event, distanceKm, decorative = false
   return (
     <>
       <div className="eventCardHImageWrap">
-        <EventVisual event={event} imageClassName="eventCardHImage" draggable={decorative ? false : undefined} />
+        <EventVisual event={event} slot="thumb" draggable={decorative ? false : undefined} />
         {listing ? (
           <span className="eventCarouselCoverCategory eventCardHCoverCategory" style={{ "--card-category-color": event.categoryColor } as CSSProperties}>
             <span aria-hidden="true"><CategoryIcon iconName={event.categoryRelation?.icon ?? "CalendarDays"} size={13} /></span>

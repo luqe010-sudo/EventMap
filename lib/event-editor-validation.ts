@@ -14,7 +14,7 @@ export type EventEditorState = {
 export const eventTextLimits = {
   title: 300, slug: 300, short_description: 500, description: 30000,
   review_note: 4000, source_name: 300, source_type: 80,
-  main_image_url: 2048, source_url: 2048,
+  main_image_url: 2048, image_landscape_url: 2048, image_portrait_url: 2048, source_url: 2048,
   location_name: 300, location_city: 200, location_address: 500,
   location_postal_code: 20, location_county: 200, location_voivodeship: 200, location_municipality: 200
 } as const;
@@ -63,11 +63,13 @@ export function validateEventForm(formData: FormData, organizerId: string) {
     errors[field] ??= "Wybierz punkt na mapie z obiema współrzędnymi.";
   }
 
-  for (const field of ["main_image_url", "source_url"]) validateEventUrl(formString(formData, field), field, errors);
-  const image = formData.get("main_image_file");
-  if (image && typeof image !== "string" && image.size > 0) {
-    if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(image.type)) errors.main_image_file = "Wybierz obraz JPG, PNG, WebP, GIF albo AVIF.";
-    if (image.size > 5 * 1024 * 1024) errors.main_image_file = "Obraz może mieć maksymalnie 5 MB.";
+  for (const field of ["main_image_url", "image_landscape_url", "image_portrait_url", "source_url"]) validateEventUrl(formString(formData, field), field, errors);
+  for (const field of ["main_image_file", "image_landscape_file", "image_portrait_file"]) {
+    const image = formData.get(field);
+    if (image && typeof image !== "string" && image.size > 0) {
+      if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(image.type)) errors[field] = "Wybierz obraz JPG, PNG, WebP, GIF albo AVIF.";
+      if (image.size > 5 * 1024 * 1024) errors[field] = "Obraz może mieć maksymalnie 5 MB.";
+    }
   }
   if (Object.keys(errors).length) throw new EventValidationError(errors);
   return { startAt: startAt!, endAt, priceMin, priceMax, priceType, currency: currency.toUpperCase(), latitude, longitude };

@@ -1,5 +1,19 @@
 # Current Features
 
+## Kreator wydarzeń i dwa formaty obrazów — 2026-12-05
+
+- Formularz wydarzenia (admin i organizator) jest kreatorem krokowym: Podstawy → Termin → Miejsce → Szczegóły → Grafika, a u admina także Publikacja. Kroki można otwierać w dowolnej kolejności. „Dalej” najpierw sprawdza wymagane pola kroku. Zapis z niewypełnionym polem albo błąd serwera otwiera krok z tym polem. Wszystkie pola zostają w jednym formularzu, więc zapis, walidacja serwera i obsługa częściowego zapisu działają jak wcześniej.
+- Na desktopie obok formularza jest podgląd karty wydarzenia (na żywo: tytuł, termin, miejsce, cena, grafika) i lista gotowości. Klik w pozycję otwiera odpowiedni krok. Przycisk zapisu jest stale pod podglądem.
+- Wstęp wybiera się przyciskami (Bezpłatne, Płatne, Dobrowolna opłata, Nie wiem). Pola ceny pojawiają się tylko przy płatnym i dobrowolnym wstępie. Slug jest zwinięty w „Adres strony”. Całodniowość i promowanie mają przełączniki.
+- Hasztagi zajmują 3–4 wiersze zamiast całej sekcji: wybrane tagi jako pigułki do usunięcia, wyszukiwarka (Enter dodaje pierwszy wynik, Backspace usuwa ostatni) i jedna grupa podpowiedzi naraz w zakładkach z licznikami. Limit 5 tagów organizatora i zapis `tag_ids` bez zmian.
+- Krok „Grafika” ma dwa pola: poziome 16:9 i pionowe 4:5. Obraz o innej proporcji trafia do bliższego formatu. Kadr ustawia się przeciągnięciem, a „Cały obraz” wyłącza kadrowanie. Podgląd pokazuje, jak obraz wygląda w różnych miejscach portalu.
+- Wyświetlanie obrazów jest wspólne dla kart, karuzel, strony wydarzenia, zapisanych i mapy. Każde miejsce bierze swój format. Obraz innego formatu pokazujemy w całości na rozmytej kopii zamiast czarnych pasów lub ucinania tekstu plakatu. Stare obrazy bez rozmiaru są kadrowane tylko wtedy, gdy kadr zachowuje co najmniej 90% obrazu. Szczegóły i zapis w `main_image_url` bez nowej kolumny: [event-images.md](event-images.md).
+- Każda ramka obrazu na stronie głównej i podstronach ma proporcje 16:9 albo 4:5 (`app/image-frames.css`):
+  - 16:9: karuzele („W ten weekend” itd.), podobne wydarzenia, zdjęcie na stronie wydarzenia i w arkuszu wydarzenia na telefonie, dymek mapy;
+  - 4:5: karty „Polecane wydarzenia” (plakaty z tekstem na dolnej części; na desktopie 3 w rzędzie zamiast dużego kafla i dwóch małych), miniatury w wierszach list (strona główna, listingi, sezonowe, tematyczne, „Co dziś robimy?”), zapisane wydarzenia, lista przy mapie.
+  - Miniatura w liście ma 104 px szerokości. Na telefonie kategoria na miniaturze jest ikoną, a jej nazwa zostaje dla czytników ekranu.
+- Testy: `tests/event-image.test.ts`, `tests/event-editor-form.test.ts`, `tests/event-visual.test.ts`, `tests/event-editor-server.test.ts`.
+
 ## Hasztagi w panelach admina i organizatora — 2026-12-04
 
 - Formularz wydarzenia (admin i organizator) ma sekcję „Hasztagi”: tagi z listy jako przyciski-pigułki w grupach z `lib/event-tags.ts` (Dla kogo, Miejsce, Cel i sezon, Forma, Gatunek i temat; tagi dodane później przez admina w grupie „Inne”). Organizator wybiera najwyżej 5 — licznik „Wybrano X z 5”, a po wybraniu piątego pozostałe są wyłączone; serwer odrzuca więcej z błędem przy polu, zanim cokolwiek zapisze. Admin nie ma limitu.

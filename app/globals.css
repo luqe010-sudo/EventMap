@@ -5857,8 +5857,7 @@ a.edSourceItem:hover .edSourceArrow {
 
   .mobileEventView .edShellEmbedded .edHeroImageWrap {
     border-radius: 0;
-    aspect-ratio: 16 / 10;
-    max-height: 42vh;
+    aspect-ratio: 16 / 9;
   }
 
   .mobileEventView .edShellEmbedded .edHeroImage {
