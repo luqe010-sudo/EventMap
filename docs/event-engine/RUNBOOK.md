@@ -75,6 +75,8 @@ W `env/common.env`: `ENGINE_PUBLISH_MODE` (`off` → `dry_run` → `pending_revi
 
 **Wyprzedzenie pod indeksację Google:** `ENGINE_PUBLISH_MIN_LEAD_DAYS` (domyślnie 2 — pomiar GSC z 2026-12-03, zob. STATE; 0 = wyłączone) — nowe wydarzenie kończące się wcześniej czeka jako `short_lead`. Wyjątek dla stron miasta (także `/miasto/dzis|jutro|weekend|nastepny-weekend|w-okolicy`) / kategorii w mieście z wyświetleniami w Search Console wymaga klucza konta serwisowego (tylko odczyt): zapisz go jako `engine/deploy/secrets/gsc-key.json` (chmod 600), odkomentuj wolumin w usłudze `publisher` w `docker-compose.yml`, dopisz `ENGINE_GSC_CREDENTIALS_FILE=/run/secrets/gsc-key.json` do `secrets/publisher.env` (lokalnie: pełna ścieżka do klucza poza repozytorium w `local-pilot.env`), restart. Sprawdzenie: wynik zadania `publish.sync_indexed_pages` (`pages: N`).
 
+**Zdjęcia z Openverse (od 2026-12-05):** `ENGINE_OPENVERSE` (`off` domyślnie → `dry_run` → `on`), `ENGINE_OPENVERSE_DAILY_CALLS` (domyślnie 100), `ENGINE_OPENVERSE_BACKFILL_BATCH` (domyślnie 25 na godzinę), opcjonalnie `ENGINE_OPENVERSE_URL`. W `dry_run` wybory trafiają tylko do tabeli SQLite `image_picks` (`applied = 0`). Do przeglądu: `SELECT p.origin, p.query, json_extract(c.facts,'$.title'), json_extract(p.image,'$.url'), json_extract(p.image,'$.credit.page') FROM image_picks p JOIN candidates c ON c.id = p.candidate_id WHERE p.origin != 'none' ORDER BY p.at DESC LIMIT 50`. Metryki: `openverse_calls`, `openverse_cooldowns`, `openverse_preview_*`, `openverse_applied_*`, `images_backfilled`, `image_update_skipped`. Po przejściu na `on` zadanie `content.image_backfill` uzupełnia nadchodzące rekordy bez zdjęcia, a `publish.image_update` zapisuje tylko pusty `main_image_url`. Wyłączenie: `ENGINE_OPENVERSE=off` i restart. Zdjęć już zapisanych to nie cofa: rekordy z `image_picks.applied = 1` mają w Supabase adres z fragmentem `src=` strony pliku Commons.
+
 ## 10. Moduł AI (darmowe modele OpenCode; Ollama i Codex opcjonalnie)
 
 - Dostawca: `ENGINE_AI_PROVIDER` w env silnika i restart. Od 2026-12-01 na lokalnym pilocie `opencode` (darmowe modele OpenCode, tylko przez VPN); `ollama` = lokalny model na karcie graficznej (nic nie wychodzi z komputera). `codex` zostaje możliwy (jedyny, który robi naprawy parserów), `openai` = dowolne API zgodne z OpenAI (darmowe plany w chmurze — tylko za zgodą właściciela, bo mogą trenować na danych). Zadania włącza się osobno w `/admin/engine` → „Zgody i limity AI”.
@@ -98,6 +100,14 @@ W `env/common.env`: `ENGINE_PUBLISH_MODE` (`off` → `dry_run` → `pending_revi
 - Strojenie (env): `ENGINE_EXPLORE_BATCH_SIZE` (źródeł na przebieg, domyślnie 8), `ENGINE_EXPLORE_CONCURRENCY` (równoległe żądania między hostami, domyślnie 4), `ENGINE_EXPLORE_MAX_REQUESTS_PER_SITE` (domyślnie 18). Odstęp na host = `ENGINE_HOST_MIN_INTERVAL_MS` — nie zmniejszaj go dla przyspieszenia; tempo rośnie z liczbą źródeł w paczce.
 - Ponowna eksploracja wszystkich źródeł bez kanału: podbij `EXPLORER_VERSION` w `engine/src/agents/ingest.ts`.
 - Metryki dzienne: `explore_sites`, `explore_pages`, `explore_found_channel`.
+
+## 10c. Rejestr MKiDN „Odkryj kulturę” (adapter `mkidn_csv`)
+
+- Źródło `https://www.gov.pl/` (domena `gov.pl`, rodzaj `institution`) rejestruje `discovery.seed`, który uruchamia się co 7 dni. Żeby nie czekać, wywołaj go od razu: `node engine/src/main.ts once discovery.seed '{}'`. Pierwsze uruchomienie łączy się z gov.pl, więc wymaga zgody właściciela i działającego VPN (niezmiennik 16). Dalej źródło przechodzi zwykłą ścieżką: sonda, potem `legal.review` (L6, bo domena gov.pl), potem `integration.activate` z adapterem.
+- Gdy aktywacja nie znajdzie wydarzeń, źródło dostaje `no_integration`, a w `last_error` pojawia się wpis `Adapter mkidn_csv: …`. Najczęstsze przyczyny:
+  - gov.pl zmienił sposób osadzania danych: sprawdź w `raw_items` albo w DevTools, gdzie leży obiekt `"sourceType":"FILE"`;
+  - strona przekracza `ENGINE_FETCH_MAX_BYTES` (domyślnie 3 MB).
+- Sprawdzenie: `SELECT status, integration_type, last_error, events_found_total FROM sources WHERE domain = 'gov.pl';`
 
 ## 11. Autostart na komputerze właściciela (lokalny pilotaż)
 

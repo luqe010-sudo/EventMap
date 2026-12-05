@@ -22,11 +22,18 @@ import type { Fetcher } from "./net/fetcher.ts";
 import { recall, remember } from "./store.ts";
 
 export type ImageCredit = { author: string | null; license: string; licenseUrl: string | null; page: string };
-export type EventImage = { url: string; credit: ImageCredit; origin: "source_licensed" | "commons_source" | "commons_venue" | "commons_performer"; matched: string };
+export type EventImage = {
+  url: string;
+  credit: ImageCredit;
+  origin: "source_licensed" | "commons_source" | "commons_venue" | "commons_performer" | "openverse_venue" | "openverse_theme";
+  matched: string;
+  /** A photo of the theme, not of this event (openverse.ts): the portal labels it "Zdjęcie ilustracyjne". */
+  illustrative?: boolean;
+};
 
 export const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
-const LOOKUP_TTL_MS = 30 * 24 * 3600_000;
-const IMAGE_FILE = /\.(jpe?g|png|webp)$/i;
+export const LOOKUP_TTL_MS = 30 * 24 * 3600_000;
+export const IMAGE_FILE = /\.(jpe?g|png|webp)$/i;
 
 /** main_image_url with the credit in the fragment. */
 export function imageUrlWithCredit(image: EventImage): string {
@@ -34,6 +41,7 @@ export function imageUrlWithCredit(image: EventImage): string {
   if (image.credit.author) params.set("fot", image.credit.author.slice(0, 120));
   params.set("lic", image.credit.license);
   params.set("src", image.credit.page);
+  if (image.illustrative) params.set("ilu", "1");
   const base = image.url.split("#")[0];
   return `${base}#${params.toString()}`.slice(0, 2000);
 }
@@ -68,23 +76,29 @@ export function commonsLicenseOk(meta: Record<string, { value?: string } | undef
   return /^cc0|^public domain|^pd\b|domena/i.test(short) ? label : short.replace(/\s+/g, " ").trim() || label;
 }
 
-type CommonsFile = { thumb: string; page: string; license: string; licenseUrl: string | null; author: string | null };
+export type CommonsFile = {
+  thumb: string; page: string; license: string; licenseUrl: string | null; author: string | null;
+  /** Size of the original file (null when the API did not say) and its Commons categories, pipe-separated. */
+  width: number | null; height: number | null; categories: string;
+};
 
 /** Licence and thumbnail of one Commons file; null when not reusable. */
 export async function commonsFile(fetcher: Fetcher, fileName: string): Promise<CommonsFile | null> {
   const name = fileName.replace(/^File:/i, "").trim();
   if (!name || !IMAGE_FILE.test(name)) return null;
-  const url = `${COMMONS_API}?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=1280&titles=${encodeURIComponent(`File:${name}`)}`;
+  const url = `${COMMONS_API}?action=query&format=json&formatversion=2&prop=imageinfo&iiprop=url%7Csize%7Cextmetadata&iiurlwidth=1280&titles=${encodeURIComponent(`File:${name}`)}`;
   const response = await fetcher.get(url, { accept: "application/json", skipRobots: true });
   if (!response.ok) return null;
-  const data = JSON.parse(response.body) as { query?: { pages?: Array<{ imageinfo?: Array<{ thumburl?: string; url?: string; descriptionurl?: string; extmetadata?: Record<string, { value?: string }> }> }> } };
+  const data = JSON.parse(response.body) as { query?: { pages?: Array<{ imageinfo?: Array<{ thumburl?: string; url?: string; descriptionurl?: string; width?: number; height?: number; extmetadata?: Record<string, { value?: string }> }> }> } };
   const info = data.query?.pages?.[0]?.imageinfo?.[0];
   if (!info?.extmetadata) return null;
   const license = commonsLicenseOk(info.extmetadata);
   const thumb = info.thumburl ?? info.url;
   if (!license || !thumb || !httpUrl(thumb)) return null;
   const author = cleanText(info.extmetadata.Artist?.value ?? "", 120);
-  return { thumb, page: info.descriptionurl ?? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name)}`, license, licenseUrl: info.extmetadata.LicenseUrl?.value ?? null, author: author || null };
+  return { thumb, page: info.descriptionurl ?? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(name)}`, license, licenseUrl: info.extmetadata.LicenseUrl?.value ?? null, author: author || null,
+    width: typeof info.width === "number" ? info.width : null, height: typeof info.height === "number" ? info.height : null,
+    categories: String(info.extmetadata.Categories?.value ?? "").slice(0, 2000) };
 }
 
 /** "http://commons.wikimedia.org/wiki/Special:FilePath/A%20B.jpg" → "A B.jpg". */

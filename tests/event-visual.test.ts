@@ -102,3 +102,16 @@ it("a freely licensed engine image shows its credit and loads without the credit
   expect(card).toContain('title="Fot. Jan Kowalski, CC BY-SA 4.0, Wikimedia Commons"');
   expect(card).not.toContain("eventVisualCredit");
 });
+
+it("an engine photo of the theme (ilu=1) is labelled as illustrative on cards and in the detail credit", () => {
+  const url = "https://upload.wikimedia.org/thumb/Jazz.jpg/1280px-Jazz.jpg#fot=Anna+Nowak&lic=CC+BY-SA+4.0&src=https%3A%2F%2Fcommons.wikimedia.org%2Fwiki%2FFile%3AJazz.jpg&ilu=1";
+  const card = renderToStaticMarkup(createElement(EventVisual, { event: { ...event, main_image_url: url } }));
+  expect(card).toContain('src="https://upload.wikimedia.org/thumb/Jazz.jpg/1280px-Jazz.jpg"');
+  expect(card).toContain('<span class="eventVisualIllustrationNote">Zdjęcie ilustracyjne</span>');
+  const detail = renderToStaticMarkup(createElement(EventVisual, { event: { ...event, main_image_url: url }, variant: "detail" }));
+  expect(detail).toContain("Zdjęcie ilustracyjne · Fot. Anna Nowak, CC BY-SA 4.0");
+  expect(detail).toContain(">Wikimedia Commons</a>");
+  // A photo of the event's own venue or the organiser's image carries no such label.
+  const venue = renderToStaticMarkup(createElement(EventVisual, { event: { ...event, main_image_url: url.replace("&ilu=1", "") }, variant: "detail" }));
+  expect(venue).not.toContain("Zdjęcie ilustracyjne");
+});

@@ -4,9 +4,147 @@
 
 Na wyraźne polecenie właściciela „Nie publikuj więcej automatycznie” wstrzymano Publishera przez oficjalny handler sterowania (agent.publisher.pause; wpis w audycie), a w ignorowanym engine/deploy/env/local-pilot.env ustawiono ENGINE_PUBLISH_MODE=off. Potwierdzono paused=1 i zero zadań Publishera w stanie running. Lokalny API na 127.0.0.1:8787 nie działał; nie uruchamiano silnika. Wstrzymano również harmonogram Codex eventmap-codzienne-uzupe-nianie-wydarze (PAUSED). Automatyczną publikację można wznowić dopiero na nowe wyraźne polecenie właściciela.
 
-**Ostatnia aktualizacja: 2026-12-04 (etap 0 nowych kategorii: reguły zgodne wstecz, bez restartu; wcześniej 2026-12-03: poziomy publikacji A/B/C, restart 13:55, wydanie portalu `dpl_B2MKmc55cUnCMGoP8ZFJer6BYZ9d`; propozycja portali biletowych jako źródła odkrywania; wcześniej poprawki jakości z wniosków przeglądu: blokady nie-wydarzeń, nagłówków i wspólnej daty, encje HTML, 7 źródeł wstrzymanych, restart 12:25; wcześniej przegląd kolejki „Do zatwierdzenia” przez Claude: 911 opublikowanych, 271 odrzuconych, 78 dla właściciela; wcześniej tego dnia reguła wyprzedzenia publikacji — nie publikujemy wydarzeń, które skończą się, zanim Google zaindeksuje stronę; poprzednio 2026-12-01 ok. 21:46 restart „reset”)**
+**Ostatnia aktualizacja: 2026-12-04 wieczorem (hasztagi w silniku — zapis do `event_tags`, restarty 22:42 i ok. 22:55, uzupełnienie tagów zakończone; potem reguły dla wszystkich 80 tagów, restart ok. 23:20; wcześniej tego dnia etap 0 nowych kategorii: reguły zgodne wstecz, bez restartu; wcześniej 2026-12-03: poziomy publikacji A/B/C, restart 13:55, wydanie portalu `dpl_B2MKmc55cUnCMGoP8ZFJer6BYZ9d`; propozycja portali biletowych jako źródła odkrywania; wcześniej poprawki jakości z wniosków przeglądu: blokady nie-wydarzeń, nagłówków i wspólnej daty, encje HTML, 7 źródeł wstrzymanych, restart 12:25; wcześniej przegląd kolejki „Do zatwierdzenia” przez Claude: 911 opublikowanych, 271 odrzuconych, 78 dla właściciela; wcześniej tego dnia reguła wyprzedzenia publikacji — nie publikujemy wydarzeń, które skończą się, zanim Google zaindeksuje stronę; poprzednio 2026-12-01 ok. 21:46 restart „reset”)**
 
 > Uwaga: sekcja powyżej („Automatyczna publikacja zatrzymana — 28.11.2026”) jest nieaktualna — tego samego dnia ok. 11:15 właściciel zdecydował o pełnej autopublikacji (zob. wpis z 28.11 niżej). Stan na 01.12: Publisher **nie** jest wstrzymany (`agents.paused = 0`), `ENGINE_PUBLISH_MODE=publish`.
+
+## Rejestr MKiDN „Odkryj kulturę” na żywo (2026-12-05, ok. 16:00)
+
+- Właściciel: „Tak, VPN włączony”. Sprawdzone lokalnie: `ProTUN` Up, trasy 0.0.0.0/1 i 128.0.0.0/1 przez tunel, bez trasy IPv6.
+- **Restart 16:02** (`claude:owner-chat:mkidn-adapter-restart`, PID 18996 → 12488, `/healthz` 200), potem `discovery.seed` wstawiony do kolejki działającego silnika.
+- **Przebieg:**
+  - źródło 4455 `https://www.gov.pl/`: sonda, `legal.review` = **L6_public_sector**, `integration.activate` = `mkidn_csv` z próbką 478;
+  - crawl: strona 485 KB (poniżej limitu 3 MB), w `raw_items` sam CSV (445 KB);
+  - 478 kandydatów.
+  - CSV jest osadzony jako `{"sourceType":"FILE","data":"…"}` w skrypcie, czyli tak, jak zakładał parser.
+- **Błąd i poprawka:** rejestr to poprawny RFC 4180, a opisy zawierają CRLF. Dwie „tolerancje” parsera psuły dane:
+  - `""` przed znakiem nowej linii zamykało pole, przez co 75 wierszy wypadało;
+  - obcinanie cudzysłowów na brzegach tytułu dawało np. `Spektakl "Dziadek do orzechów`.
+
+  Teraz parser czyta czysty RFC 4180, a `unwrapQuotes` zdejmuje tylko cudzysłów otaczający cały tytuł i wiszący `"` na końcu tytułu przy nieparzystej liczbie. Na żywym CSV wszystkie 607 wierszy ma 10 kolumn i jest 479 wydarzeń. Pominięte są 55 wierszy bez daty początku (trwające wystawy, festiwale w kilku miastach) i 3 bez organizatora.
+- **Restart 16:11** (`claude:owner-chat:mkidn-parser-fix-restart`, PID 12488 → 18272, `/healthz` 200) i ponowna ekstrakcja `raw_items` 6558: 479 wydarzeń, 126 zmienionych, 6 nowych.
+- **Sprzątanie:** 5 kandydatów z pierwszego, błędnego odczytu nie miało już odpowiednika (ten sam wiersz ma teraz innego organizatora lub pełny tytuł):
+  - 4850, 4885, 4910 i 4942 Publisher zdążył zapisać jako `pending_review`, więc zostały zarchiwizowane przez `archiveOwnedEvent` (odwracalne);
+  - 5001 nie było w Supabase.
+
+  Wszystkie 5 mają status `retracted`, audyt `candidates.retracted` (aktor `claude:owner-chat`).
+- **Stan ok. 16:15:**
+  - w Supabase: 42 `pending_review` (moderacja), nic nie opublikowało się samo;
+  - w pipeline: 202 `quality_ok`, 42 `ready`, 44 czeka na AI rewrite, 43 `short_lead`, 75 `needs_city` (małe miejscowości; do `geo.verify_city` trafia teraz województwo z wiersza), 11 duplikatów, 5 `quality_failed` (`start_past`, wystawy już otwarte).
+- `npm test`: 92 pliki / 1008 testów, `npm run typecheck` czyste.
+- **Otwarte:**
+  - kandydaci znikający z kanału po zmianie parsera nie są wycofywani automatycznie, tym razem zrobiono to ręcznie;
+  - organizatorzy z rejestru (`noteLinkedSite`) wejdą jako nowe źródła po progu wydarzeń.
+
+
+- Właściciel zapytał o portale udostępniające bazy wydarzeń (informacja-lokalna.pl, Planer IKM, Ticketmaster, KupBilecik i inne). Wyniki i propozycja są w **open-event-sources.md**.
+- Jedynym portalem biletowym z darmowym API jest Ticketmaster. Pokrycie Polski nie jest potwierdzone. Informacja-lokalna.pl ma otwarte API, ale nie ma licencji i jest agregatorem. Planer jest martwy. Najlepszym kandydatem publicznym jest MKiDN „Odkryj kulturę” (CSV), potem PIK Wrocław.
+- Strony czytano przez WebFetch.
+- **Adapter „Odkryj kulturę” (po „Tak, zaczynaj”):**
+  - `engine/src/extract/odkryj-kulture.ts`: CSV z gov.pl, tolerancyjny parser średników i zepsutych cudzysłowów, czasy „19.15” i „10:00-15:00”, linki `{url|url}`.
+  - `KNOWN_ADAPTERS` i `rawBodyFor` w `agents/ingest.ts`: aktywacja bez szukania kanałów, crawl raz na dobę, w `raw_items` zapisywany jest tylko CSV.
+  - `PUBLIC_REGISTERS` w `discovery.seed`.
+  - `EventFacts.voivodeship`, używane w `geo.resolve` do zawężania niejednoznacznych miast.
+  - `isPublicSectorDomain` rozpoznaje teraz sam `gov.pl`. Tekst reguły już mówił „domena gov.pl”, więc `LEGAL_RULES_VERSION` się nie zmienia.
+- **PIK Wrocław odrzucony:** robots.txt zabrania `/wp-json/`, a operatorem jest prywatna grupa medialna.
+- **Testy:** `engine/test/odkryj-kulture.test.ts` (7 testów, fikstura syntetyczna). `npm test`: 92 pliki / 1008 testów. `npm run typecheck` czyste, eslint zmienionych plików czysty.
+- **Otwarte:** silnik nie zrestartowany, żadnego żądania do gov.pl z silnika. Po zgodzie właściciela i potwierdzeniu VPN: restart, `once discovery.seed`, kontrola aktywacji (RUNBOOK §10c). Nie potwierdzono jeszcze dokładnego osadzenia CSV w HTML ani rozmiaru strony (limit 3 MB).
+
+## Zdjęcia z Openverse — tryb próbny na żywo (2026-12-05, ok. 15:00)
+
+- Właściciel: „Tak, VPN włączony”. Sprawdzone lokalnie: `ProTUN` Up, trasy 0.0.0.0/1 i 128.0.0.0/1 przez tunel, bez trasy IPv6.
+- `local-pilot.env` (ignorowany): `ENGINE_OPENVERSE=dry_run`, `ENGINE_OPENVERSE_DAILY_CALLS=100`, `ENGINE_OPENVERSE_BACKFILL_BATCH=25`.
+- **Restart 15:00:** wyłącznik przez CLI (`claude:owner-chat:openverse-dry-run-restart`), Publisher bez zadań w toku, migracja SQLite do v9 przy wywołaniu CLI, PID 4688 → 11436 (launcher), `/healthz` 200, wyłącznik zwolniony.
+- **Pierwsze dwie porcje** (50 wydarzeń): Openverse odpowiada 200 przez VPN, bez 429. Zdjęcia Hali Stulecia trafne. Znalezione błędy:
+  - zdjęcia tematu „concert stage lights” pokazywały znane osoby (pliki „Pitbull (7906567880)”, „Jessica Mauboy”, „Blake 1”);
+  - jako zdjęcie miejsca dla Progresji poszło „Mother's Cake Progresja Warszawa 2014”, czyli zespół na scenie;
+  - adres „Jana Nowaka-Jeziorańskiego 24” był szukany jak nazwa obiektu;
+  - do kolęd trafiło zdjęcie szkoły ubierającej choinkę („Ysgol Cystennin Christmas Tree…”).
+- **Poprawki** (testy regresyjne w `openverse.test.ts`):
+  - tytuł zdjęcia tematu musi zawierać słowo tematu (samo „christmas” się nie liczy);
+  - tytuł zdjęcia miejsca może zawierać poza nazwą i miastem tylko słowa „budynkowe” i lata;
+  - adresy nie są obiektami, a miejscownik miasta („we Wrocławiu”) jest odcinany;
+  - odrzucane kategorie Commons wykonawców („in concert”, „performing”, „singers”, „bands”, „people”…) oraz szkoły i uczniowie;
+  - weryfikacja Commons zapisuje w pamięci surową odpowiedź, a reguły działają przy każdym użyciu.
+  - Powtórka na kopii bazy bez sieci: zostały tylko zdjęcia sceny i sprzętu.
+- **Restart 15:04** z poprawkami (`claude:owner-chat:openverse-rules-restart`, PID 11436 → 1536, `/healthz` 200). 69 podglądów ze starych reguł usunięto z `image_picks` (tylko `applied = 0`, na portalu ich nie było), żeby przeliczyły się na nowo.
+- **Druga runda** (40 wyborów): zdjęcie Hali Stulecia trafne, znanych osób już nie ma. Nadal jednak pierwszoplanowo widać rozpoznawalnych wykonawców:
+  - „Pendulum, Future Music Festival 2011”, czyli zespół;
+  - „Anna Crusis Women's Choir”, czyli nazwany chór;
+  - tancerze jawajscy.
+- Licencja CC nie obejmuje wizerunku osoby, która jest głównym tematem zdjęcia. Dlatego tematy „ludzkie” szukają teraz przedmiotów i wnętrz, np. jazz → „saxophone”, chór → „sheet music”, balet → „ballet pointe shoes”, rock → „electric guitar amplifier”, opera → „opera house auditorium”, bieg → „running shoes”, mecze → siatka, kosz, lodowisko, kabaret → „theatre curtain”.
+- Dodatkowo:
+  - nazwa przed pierwszym przecinkiem tytułu bez słowa tematu oznacza zdjęcie wykonawcy;
+  - kategorie Commons „choirs/dancers/ensembles/orchestras” są odrzucane;
+  - słowo „music” nie potwierdza tematu.
+- **Restart 15:18** (`claude:owner-chat:openverse-object-queries-restart`, PID 1536 → 18784, `/healthz` 200, VPN sprawdzony ponownie). 95 podglądów usunięto do przeliczenia. Do restartu zużyto 57 ze 100 dziennych zapytań, bez żadnego 429.
+- **Trzecia runda** (38 tematów i 6 miejsc): wynik dobry (puste sceny, świece i światła świąteczne, mikser, parkiet, Hala Stulecia). Zostały przypadkowe trafienia na jedno słowo: pomnik „Bhai Sukha Singh” do „dance floor lights”, basista do „microphone stand stage”, trupa teatralna. Poprawki:
+  - przy zapytaniu z kilku znaczących słów tytuł musi zawierać co najmniej dwa z nich;
+  - słowa wykonawców w tytule (performing, bassist, singer, dancer, troupe…) odrzucają zdjęcie;
+  - wyniki z pamięci podręcznej znów przechodzą filtr tytułu.
+  - Powtórka bez sieci na 90 wydarzeniach: 37 zdjęć, same sceny, wnętrza, światła, przedmioty i Hala Stulecia.
+  - Wciąż słabo pasują: „Himne Aceh Mulia Sheet Music” do kolęd oraz targi w Pjongjangu do targów.
+  - Koncerty mają tylko 1 zdjęcie w puli („Beach Please 2022 main stage”), więc część wydarzeń dostaje `no_free_photo` i zostaje przy okładce portalu.
+- **Restart 15:23** (`claude:owner-chat:openverse-two-word-rule-restart`, PID 18784 → 18996, `/healthz` 200, VPN sprawdzony). 100 podglądów usunięto do przeliczenia. Tryb nadal `dry_run`. `npm test` 91 plików / 1001 testów.
+
+## Zdjęcia z Openverse — kod etapu 1 (2026-12-05, popołudnie)
+
+- Właściciel: „Tak, zaczynaj” (zgoda na D1: zdjęcia tematów z podpisem; D2: na start bez Flickra).
+- **Etap 0, pomiar** na kopii SQLite `backups/engine-2026-12-05T12-32-06.sqlite` (tylko odczyt, bez sieci): 1533 nadchodzące wydarzenia z rekordem w Supabase.
+  - Bez zdjęcia: 1069 (70%). Ze zdjęciem: `commons_source` 320, `commons_venue` 141, `commons_performer` 3.
+  - Bez zdjęcia według kategorii: kultura 344, koncerty 261, rodzinne 116, inne 76, sport 49.
+  - 455 wydarzeń bez zdjęcia ma tag silnika (najczęściej `boze-narodzenie` 114, `kabaret` 35, `ksiazki` 33, `koledy` 30, `taniec` 28).
+  - Obiekty z największą liczbą wydarzeń bez zdjęcia to m.in. „Teatr” w Grudziądzu (40, nazwa zbyt ogólna do wyszukiwania), Filharmonia Koszalińska (37), TAURON Arena Kraków (25), Centrum Sztuki Impart (16), Polsat Plus Arena Gdynia (16).
+- **Kod:**
+  - `engine/src/openverse.ts`: wyszukiwanie `GET /v1/images/?source=wikimedia&license=cc0,pdm,by,by-sa&mature=false`, wstępny filtr (tylko `upload.wikimedia.org`, jpg/png/webp, szerokość ≥ 1000, proporcje 1,2–2,3, bez portretów, dzieci i dokumentów), weryfikacja przez `commonsFile` (licencja, rozmiar, kategorie Commons bez portretów i dzieci).
+  - Kolejność: zdjęcie miejsca (`venueWords`/`titleShowsVenue`, nigdy samo miasto), potem temat (słownik `THEMES`, 49 pozycji, tagi „dla kogo” celowo pominięte), rotacja `hash(candidateId)`, temat maks. raz na miasto w ciągu ±7 dni i maks. 10 nadchodzących wydarzeń na zdjęcie.
+  - Pamięć zapytań i weryfikacji 30 dni, limit `ENGINE_OPENVERSE_DAILY_CALLS` (100), przerwa po 429/403 (1 h, potem wykładniczo do 24 h) lub 5xx (30 min).
+  - `media.ts`: `EventImage.origin` `openverse_venue` / `openverse_theme`, `illustrative` → `ilu=1`. `commonsFile` zwraca też rozmiar i kategorie (`iiprop=url|size|extmetadata`).
+  - `agents/pipeline.ts`:
+    - `content.enrich`: zdjęcie z Openverse ustępuje grafice z `chooseImage` przy odświeżeniu; krok Openverse uruchamia się, gdy nie ma innej grafiki.
+    - Nowe zadanie `content.image_backfill` (co godzinę, porcje po 25, łańcuch kluczy jak `tag_backfill`, brak wyniku ponawiany po 7 dniach).
+    - Nowe zadanie `publish.image_update` (`supabase.ts` `setOwnedEventImage`: tylko marker silnika, tylko `main_image_url IS NULL`, tylko bez konfliktu `updated_at`).
+  - SQLite migracja v9: `image_picks`.
+  - Config: `ENGINE_OPENVERSE` (`off` domyślnie / `dry_run` / `on`), `ENGINE_OPENVERSE_URL`, `ENGINE_OPENVERSE_DAILY_CALLS`, `ENGINE_OPENVERSE_BACKFILL_BATCH`; `describeConfig.openverse`.
+  - Portal: `lib/image-credit.ts` (`illustrative`), `components/EventVisual.tsx` (plakietka „Zdjęcie ilustracyjne” na kartach, „Zdjęcie ilustracyjne · Fot. …” na stronie wydarzenia).
+- **Testy:** `engine/test/openverse.test.ts` (10 testów, bez sieci) i nowy test w `tests/event-visual.test.ts`. `npm test` 91 plików / 999 testów przed dopisaniem testu portalu, `npm run typecheck` czyste, eslint zmienionych plików bez błędów (2 wcześniejsze ostrzeżenia `<img>`).
+- **Nie zrobiono / otwarte:**
+  - Silnik nie zrestartowany, `ENGINE_OPENVERSE` nie ustawione (czyli `off`). Żadnego żądania do Openverse jeszcze nie było.
+  - Przebieg `dry_run` na żywo wymaga zgody właściciela i potwierdzenia VPN (niezmiennik 16). Po 1–2 dobach przegląd 50 wyborów (zapytanie w RUNBOOK §9).
+  - Przed przejściem na `on` potrzebna decyzja D3 (wzmianka o Openverse).
+  - Zapas w postaci bezpośredniego wyszukiwania w Commons (`ENGINE_COMMONS_SEARCH`) nie jest zrobiony.
+  - Limity anonimowe Openverse są nieznane (dokumentacja ich nie podaje) i trzeba je zmierzyć w `dry_run`.
+
+## Plan: zdjęcia z Openverse (2026-12-05)
+
+- Właściciel: „Zaplanuj użycie Openverse API do dopasowywania zdjęć do wydarzeń, do których nie ma oryginalnego zdjęcia.” Plan w **openverse-images.md**: Openverse jako ostatni krok `chooseImage`, licencja potwierdzana u źródła (Commons API), zdjęcia poglądowe z `ilu=1`, wyłącznik `ENGINE_OPENVERSE` domyślnie `off`, uzupełnienie istniejących rekordów tylko przy pustym `main_image_url`. Porównanie z Commons, Flickr, Pexels, Unsplash i Pixabay jest w planie.
+- **Nic nie wdrożono, bez restartu.** Otwarte decyzje właściciela D1–D5 w planie.
+
+## Hasztagi w silniku (2026-12-04, wieczór)
+
+- Właściciel: „Na portalu poszło trochę zmian, dodaliśmy między innymi system hasztagów. Chciałbym, żebyś przystosował Event Engine do tagowania wydarzeń. Jak dodasz to zresetuj silnik.” — to jest zgoda na zapis do `event_tags` (niezmiennik 6 zaktualizowany; tabel ani kolumn w Supabase nie dodano).
+- Kod:
+  - `engine/src/event-tags.ts` — `suggestTags`: reguły deterministyczne (bez LLM) na `normalizeText(tytuł + słowa kluczowe źródła)`, przedział wieku ze strony wydarzenia (`details.ageLimit`: „3–6 lat” → `dla-dzieci`, „13–17 lat” → `dla-mlodziezy`) i kategoria (`mecze` tylko w `sport`). Wykluczenia: „dla dorosłych”, 18+, „od 16 lat” zdejmują `dla-dzieci`/`rodzinne`; kabaret nie jest teatrzykiem dla dzieci; `rodzinne` tylko przy słowie czynności („rodzinne warsztaty”, „dla rodzin”), nie w tytule „Rodzinne rewolucje”; sprzeczne `plener`/`pod-dachem` → żaden; WOŚP → też `charytatywne`. Nazwa miejsca/źródła nigdy nie daje tagu. Maks. 5 (jak formularz organizatora), kolejność grup jak na stronie. Tylko slugi obecne w `tags` (katalog `loadCatalog` czyta teraz też `tags` kluczem publicznym; błąd odczytu → pusty zestaw, bez tagowania). `ENGINE_TAG_RULES_VERSION` = 1.
+  - `engine/src/supabase.ts`: `addEventTags` (odczyt istniejących, `upsert` brakujących z `on_conflict=event_id,tag_id`, ignorowanie duplikatów; nigdy DELETE). `insertEvent` zapisuje tagi po źródle, a przed publikacją; błąd tagów nie blokuje wydarzenia (`tagError`, metryka `tag_errors`, ponowienie przez uzupełnienie). `addTagsToOwnedEvents` dla uzupełnienia: tylko rekordy z markerem silnika, bez organizatora, `published`/`pending_review`.
+  - `agents/pipeline.ts`: `candidateTags`; `publish.candidate` — nowe wydarzenie z `tagIds`, aktualizacja dodaje tagi tylko gdy zastosowana (bez konfliktu `updated_at` — ręczne zmiany wygrywają); `quality.check` podaje tagi do `classifyEventForDiscovery` i w wyniku zadania. Nowe zadanie `publish.tag_backfill` (Publisher, co 6 h; wyłączone przy `ENGINE_PUBLISH_MODE` off/dry_run): nadchodzące kandydaty z `supabase_event_id` i `tags_version` < wersji reguł, 500 na przebieg w porcjach po 100 (jedno zapytanie `events`, jedno `event_tags`, jeden `upsert` na porcję), samo się ponawia co minutę, aż skończy. Metryka `tags_written`.
+  - SQLite migracja v8: `candidates.tags` (slugi nadane przez silnik, JSON) i `candidates.tags_version`.
+  - `quality.ts` `MATCH_TITLE`: „mecz” tylko jako słowo (`mecz`, `meczu`, `mecze`, `meczów`…) — wcześniej „Kabaret Skeczów **Męcz**ących” trafiał do kategorii sport/mecze i dostawał sygnał „mecz w dużym mieście” w `tiers.ts`.
+- **Pomiar na żywej kopii SQLite (tylko odczyt, bez sieci)**: 2046 nadchodzących kandydatów z rekordem w Supabase → 307 (15%) dostanie co najmniej jeden tag: `dla-dzieci` 70, `kabaret` 47, `koledy` 47, `rodzinne` 42, `muzyka-klasyczna` 24, `charytatywne` 20, `mecze` 16, `jazz` 12, `planszowki` 12, `wosp` 9, `plener` 7, `dla-mlodziezy` 6, `folk` 5, `dla-par` 4, `rock` 3, `dla-seniorow`/`rap` 2, `pod-dachem`/`elektronika` 1. Fałszywe trafienia znalezione w próbkach i poprawione przed wdrożeniem: „Męczących” → mecze, „punktem” → rock, „Rodzinne rewolucje” → rodzinne, „Gala Muzyki Rozrywkowej” orkiestry kameralnej → muzyka klasyczna, „nad Wisłą” w tytule wystawy → plener, „Zakochani w Kaliszu” → dla par. Rekordy, które etap 1 otagował z kategorii `rodzinne`/`charytatywne`/…, zostają nietknięte poza dopisaniem brakujących tagów.
+- Testy: `engine/test/event-tags.test.ts` (reguły, fałszywe trafienia z danych, filtr dostępnych tagów i limit, zapis przy nowym wydarzeniu przed publikacją, błąd zapisu nie blokuje, uzupełnienie: tylko własne opublikowane/w moderacji, tylko brakujące tagi, minione pominięte, drugi przebieg bez żądań). `npm test` 90 plików / 986 testów, `npm run typecheck` czyste, eslint zmienionych plików czysty.
+- **Restart ok. 22:42** (właściciel: „VPN włączony”; pierwsza próba o 22:40 wstrzymana, bo karty `ProTUN` nie było i ruch szedł przez `Ethernet`): `ProTUN` Up, trasy 0.0.0.0/1 i 128.0.0.0/1 przez tunel, bez globalnego IPv6; wyłącznik przez CLI (`claude:owner-chat:tags-restart`), Publisher bez zadań w toku (przerwane: 1 `crawl.source`, 1 `discovery.probe`, 3 `integration.activate` — wrócą po wygaśnięciu dzierżawy), migracja SQLite → v8 przy wywołaniu CLI, PID 18832 → 16456 (launcher), `/healthz` 200, wyłącznik zwolniony.
+- **Znalezione na żywo i poprawione:** łańcuch `publish.tag_backfill` zatrzymał się po 2. porcji (`more: true`, brak następnej): unikalny indeks `jobs_dedupe_active` obejmuje też zadania `running`, więc porcja z kluczem `tag_backfill:more` nie mogła zakolejkować następczyni z tym samym kluczem. Teraz klucze naprzemiennie `tag_backfill:more:a` / `:b`; test regresyjny (1100 kandydatów → porcje 500, 500, 100). `npm test` 90 plików / 987 testów, typecheck czysty. **Drugi restart ok. 22:55** (VPN sprawdzony ponownie, `claude:owner-chat:tags-backfill-fix-restart`, Publisher bez zadań w toku, PID 16456 → 14760, `/healthz` 200), dalszy ciąg uzupełnienia zakolejkowany ręcznie (klucz `tag_backfill:more:a`).
+- **Wynik uzupełnienia** (5 porcji, bez błędów): 2038 nadchodzących kandydatów z rekordem w Supabase, 292 wydarzenia z tagami silnika, dopisane 39 tagów (reszta już była — etap 1 i etap 2 taksonomii otagowały te rekordy), 15 pominiętych (rekord nie jest już silnika w publikacji/moderacji). Sprawdzenie kluczem publicznym (tylko odczyt): 12/12 losowych opublikowanych wydarzeń ma w `event_tags` wszystkie tagi nadane przez silnik.
+- **Reguły dla wszystkich 80 tagów** (właściciel: „Tak, dopisz”, ok. 23:00). Lista w `tags` urosła o 56 tagów z PR #26 (`docs/hashtags-expansion-proposal.sql`, wykonane na produkcji). Silnik przejął jego reguły słów kluczowych (przetestowane na 2991 wydarzeniach) w postaci dla `normalizeText`, żeby portal i silnik tagowały tak samo:
+  - kolejność i grupy jak `TAG_DEFINITIONS` w `lib/event-tags.ts` (dla kogo, okazje, forma, muzyka, zainteresowania, aktywność, charakter, dostępność) — limit 5 obcina od końca;
+  - okazje tylko w swoim miesiącu startu (Europe/Warsaw): `boze-narodzenie` XI–I, `wielkanoc` III–IV (to samo „świąteczny” daje raz jedno, raz drugie), `walentynki` I–II, `swieto-niepodleglosci` X–XI itd.;
+  - przed dopasowaniem wycinane ulice (`al. Niepodległości`) i nazwy miejsc wyglądające jak temat (Dom Muzyki i Tańca, Teatr Ludowy, Zwierzyniec, Muzeum Literackie);
+  - `muzyka-na-zywo` nie w kategorii Koncerty; `zapisy` i `bez-barier` czytają też opis organizatora (`details.sourceText`, dane robocze, tylko do wyliczenia tagu) i fakty `registrationRequired` / `signLanguage`; przedział wieku ≤ 3 → `dla-maluchow`, od 18 lat lub przedział od 18 → `dla-doroslych`;
+  - poprawki względem SQL znalezione na żywych danych: etykiety źródła „dla dorosłych” + „dla dzieci” razem = dla wszystkich (bez `dla-doroslych`, bez wyciszania tagów dziecięcych); „od 18 miesięcy” to nie dorosły; „biegły rewident” to nie bieg; „warsztaty ceramiczne” to rękodzieło; `dla-par` bez walentynek i randek w ciemno (te są w `walentynki` i `dla-singli`), `szanty` osobno od `folk`;
+  - `ENGINE_TAG_RULES_VERSION` = 2, więc uzupełnienie przeszło jeszcze raz po wszystkich rekordach.
+- Pomiar na żywej kopii SQLite (tylko odczyt): 2048 nadchodzących → 876 (43%) z tagami (wcześniej 307); najczęstsze `boze-narodzenie` 214, `zapisy` 175, `dla-dzieci` 73, `ksiazki` 59, `zwiedzanie` 48, `aktywnie` 47; żadne wydarzenie nie doszło do limitu 5. Testy: `engine/test/event-tags.test.ts` (okazje i miesiące, ulice i miejsca, fakty dostępności, etykiety odbiorców, fałszywe trafienia). `npm test` 90 plików / 989 testów, typecheck i eslint czyste.
+- **Restart ok. 23:20** (VPN sprawdzony: `ProTUN` Up, trasy przez tunel; `claude:owner-chat:tags-80-restart`, Publisher bez zadań w toku, PID 14760 → 11932, `/healthz` 200, wyłącznik zwolniony), uzupełnienie zakolejkowane od razu: 5 porcji (klucze naprzemiennie `:a`/`:b`), 2048 kandydatów, 816 wydarzeń z tagami, dopisane 147 tagów (reszta była już z migracji SQL), 60 pominiętych, bez błędów. Sprawdzenie kluczem publicznym: 15/15 losowych opublikowanych wydarzeń ma w `event_tags` wszystkie tagi silnika.
+- Uwaga: tagi zapisane wcześniej przez migrację lub formularze zostają, nawet gdy reguły silnika by ich nie dały (np. „Mikołajki U Ojca” ma `dla-dzieci` z migracji i `dla-doroslych` z silnika — wiek „od 18” na stronie). Silnik nigdy nie usuwa tagów.
+- **Otwarte:** panel `/admin/engine` nie pokazuje tagów osobno (metryki `tags_written`/`tag_errors` w raporcie dziennym); tagi z AI (np. odbiorcy z opisu organizatora) — nie robione, reguły są tylko deterministyczne; zmiana nazwy tagu w `/admin/tags` nie wpływa na silnik (silnik używa slugów). Nic nie zacommitowane (gałąź `claude/taxonomy-sql-files`).
 
 ## Nowe kategorie — etap 0 w silniku (2026-12-04)
 

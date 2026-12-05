@@ -13,6 +13,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { eventDetailLinks, probeSite } from "../extract/discover.ts";
 import { isBlockedDomain } from "../legal/policy.ts";
+import { ODKRYJ_KULTURE } from "../extract/odkryj-kulture.ts";
 import { FetchRefused } from "../net/fetcher.ts";
 import type { Db } from "../db.ts";
 import { domainOf, getSource, homepageOf, registerSource, updateSource, VOIVODESHIP_BY_TERC } from "../sources.ts";
@@ -95,6 +96,9 @@ export function voivodeshipFromTerc(terc: string | null | undefined): string | n
   return terc ? VOIVODESHIP_BY_TERC[terc.slice(0, 2)] ?? null : null;
 }
 
+/** National public registers of events with a dedicated adapter (source = the register's homepage). */
+export const PUBLIC_REGISTERS: ReadonlyArray<{ sourceUrl: string; name: string; kind: string }> = [ODKRYJ_KULTURE];
+
 export const discoveryAgent: AgentDefinition = {
   name: "discovery",
   title: "Source Discovery",
@@ -123,7 +127,12 @@ export const discoveryAgent: AgentDefinition = {
           remember(ctx.db, "default_category_share", String(result.id), seed.categoryShare ?? null);
         }
       }
-      ctx.log("info", `Seed: zarejestrowano ${created} nowych źródeł z historii kuratorskiej.`);
+      // National public registers read by a dedicated adapter (KNOWN_ADAPTERS in ingest.ts); legal review as for any source.
+      for (const register of PUBLIC_REGISTERS) {
+        const result = registerSource(ctx.db, { url: register.sourceUrl, name: register.name, kind: register.kind, discoveredVia: "public_register", priority: 30 });
+        if (result?.created) created += 1;
+      }
+      ctx.log("info", `Seed: zarejestrowano ${created} nowych źródeł z historii kuratorskiej i rejestrów publicznych.`);
       return { registered: created };
     },
 

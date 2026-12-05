@@ -2,7 +2,10 @@
 // The engine stores it in the URL fragment of main_image_url ("#fot=…&lic=…&src=…"), which the
 // browser never sends to the image server, so no extra database column is needed.
 
-export type ImageCredit = { author: string | null; license: string; sourceUrl: string | null; sourceLabel: string };
+// "ilu=1" marks a photo of the theme or place chosen for an event without its own image (engine/src/openverse.ts):
+// it is never presented as a photo of the event itself.
+
+export type ImageCredit = { author: string | null; license: string; sourceUrl: string | null; sourceLabel: string; illustrative: boolean };
 
 export function parseImageCredit(imageUrl: string | null | undefined): ImageCredit | null {
   if (!imageUrl) return null;
@@ -23,7 +26,7 @@ export function parseImageCredit(imageUrl: string | null | undefined): ImageCred
   } catch {
     sourceUrl = null;
   }
-  return { author: params.get("fot")?.trim().slice(0, 120) || null, license: license.slice(0, 60), sourceUrl, sourceLabel };
+  return { author: params.get("fot")?.trim().slice(0, 120) || null, license: license.slice(0, 60), sourceUrl, sourceLabel, illustrative: params.get("ilu") === "1" };
 }
 
 /** The image URL without the credit fragment. */

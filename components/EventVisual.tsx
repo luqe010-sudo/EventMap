@@ -69,7 +69,9 @@ export default function EventVisual({ event, variant = "card", decorative = true
   const Icon = palette.Icon;
   const date = formatPolishDate(event.startDate, { day: "numeric", month: "short", year: "numeric" });
   const time = event.is_all_day ? "Cały dzień" : formatPolishDate(event.startDate, { hour: "2-digit", minute: "2-digit" });
-  const creditText = credit ? `Fot. ${credit.author ? `${credit.author}, ` : ""}${credit.license}, ${credit.sourceLabel}` : null;
+  // An engine photo of the theme or place (ilu=1) is labelled like the portal's own contextual covers.
+  const illustrative = Boolean(credit?.illustrative);
+  const creditText = credit ? `${illustrative ? "Zdjęcie ilustracyjne. " : ""}Fot. ${credit.author ? `${credit.author}, ` : ""}${credit.license}, ${credit.sourceLabel}` : null;
   const label = hasImage ? `Grafika wydarzenia: ${event.title}${creditText ? `. ${creditText}` : ""}` : `${event.title}. ${date}, ${time}. ${event.city || "Polska"}.${photo ? " Zdjęcie ilustracyjne." : ""}`;
   const style = { "--event-visual-accent": palette.accent, "--event-visual-tint": palette.tint } as CSSProperties;
 
@@ -83,10 +85,10 @@ export default function EventVisual({ event, variant = "card", decorative = true
             onError={() => setFailedSource(source)} />
           {credit && variant === "detail" ? (
             <span className="eventVisualCredit">
-              Fot. {credit.author ? `${credit.author}, ` : ""}{credit.license}
+              {illustrative ? "Zdjęcie ilustracyjne · " : null}Fot. {credit.author ? `${credit.author}, ` : ""}{credit.license}
               {credit.sourceUrl ? <>{" · "}<a href={credit.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">{credit.sourceLabel}</a></> : null}
             </span>
-          ) : null}
+          ) : illustrative ? <span className="eventVisualIllustrationNote">Zdjęcie ilustracyjne</span> : null}
         </>
       ) : (
         <div className="eventVisualCover">

@@ -6,6 +6,7 @@ import type { Db } from "../db.ts";
 import { nowIso } from "../db.ts";
 import { eventDetailLinks, parseRss } from "../extract/discover.ts";
 import { parseIcs } from "../extract/ics.ts";
+import { embeddedRegisterCsv, MKIDN_CSV, ODKRYJ_KULTURE, parseOdkryjKulture } from "../extract/odkryj-kulture.ts";
 import { type DomainQuirks, extractJsonLdEvents } from "../extract/jsonld.ts";
 import { mergeDailySeries, unionSeries } from "../extract/series.ts";
 import { confirms, eventPageDetails, extractHtmlDetail, extractHtmlListing, type HtmlEvent, mergeConfirmed } from "../extract/html.ts";
@@ -48,6 +49,11 @@ export function extractFromBody(integration: string, body: string, url: string, 
     // Archive posts (published > STALE_POST_DAYS ago) are skipped before any page is fetched.
     return { events: [], detailLinks: parseWpPosts(body, url, { now }).map(post => post.link).slice(0, 40), skipped: 0 };
   }
+  if (integration === MKIDN_CSV) {
+    // National register (MKiDN "Odkryj kulturę"): the whole register in one CSV, no detail pages.
+    const result = parseOdkryjKulture(body, ODKRYJ_KULTURE.pageUrl, now);
+    return { events: result.events, detailLinks: [], skipped: result.skipped };
+  }
   if (integration === "html") {
     const listing = extractHtmlListing(body, url, { now, city: options.city, defaultVenue: options.defaultVenue });
     const events = listing.events.filter(event => Date.parse(event.endAt ?? event.startAt) > now.getTime()).slice(0, 300);
@@ -88,6 +94,19 @@ export async function extractSitemap(body: string, url: string, now: Date = new 
 /** extractFromBody plus the channels whose parsers are asynchronous (sitemap). */
 export async function extractAny(integration: string, body: string, url: string, quirks: DomainQuirks, now: Date = new Date(), options: ExtractOptions = {}): Promise<Extraction> {
   return integration === "sitemap" ? extractSitemap(body, url, now) : extractFromBody(integration, body, url, quirks, now, options);
+}
+
+/** Fixed-format registers read by a dedicated adapter instead of the channel search (by source domain). */
+export const KNOWN_ADAPTERS: Record<string, { integration: string; feedUrl: string }> = {
+  "gov.pl": { integration: MKIDN_CSV, feedUrl: ODKRYJ_KULTURE.pageUrl }
+};
+
+/**
+ * What is kept of a fetched body: for the MKiDN register only its CSV (the page around it is large and
+ * changes with every render), so the change check and the raw item see the data itself.
+ */
+export function rawBodyFor(integration: string, body: string): string {
+  return integration === MKIDN_CSV ? embeddedRegisterCsv(body) ?? body : body;
 }
 
 export function storeRaw(db: Db, sourceId: number, url: string, contentType: string | null, body: string): number {
@@ -228,6 +247,22 @@ export const integrationAgent: AgentDefinition = {
     async "integration.activate"(job, ctx) {
       const source = requireUsable(ctx, Number(job.payload.sourceId));
       const probe = recall<{ tribeApi?: string | null; icsFeeds: string[]; rssFeeds: string[]; listingPages: string[]; hasJsonLdEvents: boolean; sitemapFeed?: string | null; htmlListingPages?: string[] } | null>(ctx.db, "probe", String(source.id), null);
+      const adapter = KNOWN_ADAPTERS[source.domain];
+      if (adapter) {
+        // A known register: its adapter or nothing (no channel search or HTML exploration of the whole portal).
+        const response = await ctx.fetcher.get(adapter.feedUrl).catch(error => { if (error instanceof FetchRefused && error.code === "robots") throw error; return null; });
+        const events = response?.ok ? extractFromBody(adapter.integration, rawBodyFor(adapter.integration, response.body), response.url, quirksFor(ctx.db, source.domain), ctx.now()).events : [];
+        remember(ctx.db, "explored", String(source.id), EXPLORER_VERSION);
+        if (!events.length) {
+          updateSource(ctx.db, source.id, { status: "no_integration", last_error: `Adapter ${adapter.integration}: ${response ? `HTTP ${response.status}, ` : "brak odpowiedzi, "}0 wydarzeń w ${adapter.feedUrl}.` });
+          return { activated: null, adapter: adapter.integration };
+        }
+        updateSource(ctx.db, source.id, { status: "active", integration_type: adapter.integration, feed_url: adapter.feedUrl, crawl_interval_ms: DAY, next_crawl_at: ctx.now().toISOString(), consecutive_failures: 0, last_error: null });
+        remember(ctx.db, "extraction_methods", source.domain, { integration: adapter.integration, feedUrl: adapter.feedUrl, sampleEvents: events.length, at: ctx.now().toISOString() });
+        bumpMetric(ctx.db, `integration_${adapter.integration}`);
+        ctx.log("info", `Aktywowano ${source.domain} (${adapter.integration}), próbka ${events.length} wydarzeń.`);
+        return { activated: adapter.integration, sample: events.length };
+      }
       const channels: Array<{ type: string; url: string }> = [];
       if (probe?.tribeApi) channels.push({ type: "json_api", url: probe.tribeApi });
       for (const url of probe?.icsFeeds ?? []) channels.push({ type: "ics", url });
@@ -432,7 +467,8 @@ export const crawlerAgent: AgentDefinition = {
           return { notModified: true };
         }
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const hash = sha256(response.body);
+        const body = rawBodyFor(source.integration_type, response.body);
+        const hash = sha256(body);
         const unchanged = hash === source.content_hash;
         const interval = unchanged ? nextInterval(1.5) : nextInterval(0.75);
         updateSource(ctx.db, source.id, {
@@ -443,7 +479,7 @@ export const crawlerAgent: AgentDefinition = {
         resolveIncidents(ctx.db, "source_failing", source.id);
         bumpMetric(ctx.db, "crawl_ok");
         if (unchanged) return { unchanged: true };
-        const rawId = storeRaw(ctx.db, source.id, response.url, response.contentType, response.body);
+        const rawId = storeRaw(ctx.db, source.id, response.url, response.contentType, body);
         ctx.enqueue("extract.raw", { rawItemId: rawId, listing: true }, { priority: 40 });
         return { rawItemId: rawId, bytes: response.bytes };
       } catch (error) {

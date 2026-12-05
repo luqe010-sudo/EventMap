@@ -231,7 +231,7 @@ Opis z planu:
 
    Przed tym trzeba potwierdzić w Supabase RLS dla `event_tags` (zapis organizatora tylko dla własnych wydarzeń). Jeśli wymaga to nowych polityk, będzie osobna propozycja SQL.
 
-   Silnik nie zapisuje dziś `event_tags` (niezmiennik 6 w `docs/event-engine/AGENTS.md`: zapis tylko do `events`, `locations`, `event_sources`). Po etapie 1 wydarzenie dla dzieci bez formatu w tytule trafi do `inne`, a sygnał „dla dzieci” zostanie tylko w regułach tytułu `classifyEventForDiscovery`. Nadawanie tagów przez silnik wymaga zgody właściciela na zapis do `event_tags`.
+   **Silnik taguje od 2026-12-04** (zgoda właściciela: „przystosuj Event Engine do tagowania wydarzeń”; niezmiennik 6 w `docs/event-engine/AGENTS.md`): reguły w `engine/src/event-tags.ts`, tylko dodawanie, tylko tagi z `tags`, maks. 5. Szczegóły i pomiar: `docs/event-engine/STATE.md`.
 8. **Przyciski kategorii**:
    - ukrywanie kategorii bez nadchodzących wydarzeń w wybranym mieście i terminie;
    - kolejność według popularności (`lib/category-popularity.ts` już to liczy).

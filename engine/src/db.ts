@@ -323,6 +323,30 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE candidates ADD COLUMN tier TEXT;
   ALTER TABLE candidates ADD COLUMN tier_note TEXT;
+  `,
+  // v8 — hashtags (owner 2026-12-04, event-tags.ts): tag slugs the engine gave the Supabase record
+  // and the rules version that gave them (publish.tag_backfill runs again after a rules change).
+  `
+  ALTER TABLE candidates ADD COLUMN tags TEXT;
+  ALTER TABLE candidates ADD COLUMN tags_version INTEGER;
+  `,
+  // v9 — photos found through Openverse (owner 2026-12-05, openverse.ts): one row per candidate with
+  // the photo picked (applied = 1 when it went into candidates.image, 0 = dry-run preview) or a miss
+  // (origin 'none', image_key NULL). image_key = the Commons file page; it limits how often a theme
+  // photo repeats in one city and week.
+  `
+  CREATE TABLE image_picks (
+    candidate_id INTEGER PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,
+    image_key TEXT,
+    city_id TEXT,
+    start_day TEXT,
+    origin TEXT NOT NULL,
+    query TEXT,
+    image TEXT,
+    applied INTEGER NOT NULL DEFAULT 0,
+    at TEXT NOT NULL
+  );
+  CREATE INDEX image_picks_key ON image_picks (image_key, start_day);
   `
 ];
 
