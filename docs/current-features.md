@@ -14,6 +14,14 @@
   - Miniatura w liście ma 104 px szerokości. Na telefonie kategoria na miniaturze jest ikoną, a jej nazwa zostaje dla czytników ekranu.
 - Testy: `tests/event-image.test.ts`, `tests/event-editor-form.test.ts`, `tests/event-visual.test.ts`, `tests/event-editor-server.test.ts`.
 
+## Więcej hasztagów — 2026-12-04
+
+- Słownik hasztagów ma 80 tagów zamiast 24, w grupach: Dla kogo, Okazje i cel, Forma, Muzyka, Zainteresowania, Aktywność, Charakter, Dostępność. Nowe to m.in. `#DlaMaluchów`, `#DlaStudentów`, `#DlaDorosłych`, `#DlaSingli`, `#FerieZimowe`, `#Walentynki`, `#Wielkanoc`, `#NocMuzeów`, `#DzieńDziecka`, `#Wakacje`, `#Halloween`, `#Andrzejki`, `#BożeNarodzenie`, `#ŚwiętoNiepodległości`, `#Blues`, `#Szanty`, `#MuzykaFilmowa`, `#Rękodzieło`, `#Historia`, `#Książki`, `#Taniec`, `#Nauka`, `#Gaming`, `#Fantastyka`, `#Anime`, `#Aktywnie`, `#NaWodzie`, `#Zwiedzanie`, `#GryTerenowe`, `#Kameralne`, `#Cykliczne`, `#WymaganeZapisy`, `#BezBarier`. `#Plener` nazywa się teraz `#Plenerowe` (adres `/tag/plener` bez zmian).
+- Nowe hasztagi wyliczane z dat, na kartach i stronie wydarzenia (bez linku): `#Majówka` i `#DługiWeekend` (start w długim weekendzie z polskim świętem ustawowym, także z dniem „mostu”, np. piątek po Bożym Ciele), `#Wielodniowe` (od 24 h do 14 dni) i `#Nocne` (start od 22:00 albo wieczór do rana).
+- Formularze admina i organizatora oraz `/admin/tags` pokazują nowe grupy. Nowe tagi pojawią się w formularzach i na wydarzeniach dopiero po wykonaniu **`docs/hashtags-expansion-proposal.sql`** (ręcznie, w Supabase SQL Editor). Skrypt zakłada 56 tagów i przypisuje tagi istniejącym wydarzeniom ze słów kluczowych (próba na danych z 2026-12-04: ok. 1 550 tagów na ok. 1 200 opublikowanych wydarzeniach, także dla pustych dotąd gatunków `#Jazz`, `#Rock`, `#Metal`…). Rollback: `docs/hashtags-expansion-rollback.sql`.
+- Strony `/tag/<slug>` działają dla nowych tagów same; indeksują się od 3 nadchodzących wydarzeń, jak dotąd.
+- Szczegóły, pominięte propozycje i ograniczenia: `docs/category-taxonomy-plan.md`, „Rozszerzenie słownika hasztagów”. Testy: `tests/event-hashtags.test.ts`.
+
 ## Hasztagi w panelach admina i organizatora — 2026-12-04
 
 - Formularz wydarzenia (admin i organizator) ma sekcję „Hasztagi”: tagi z listy jako przyciski-pigułki w grupach z `lib/event-tags.ts` (Dla kogo, Miejsce, Cel i sezon, Forma, Gatunek i temat; tagi dodane później przez admina w grupie „Inne”). Organizator wybiera najwyżej 5 — licznik „Wybrano X z 5”, a po wybraniu piątego pozostałe są wyłączone; serwer odrzuca więcej z błędem przy polu, zanim cokolwiek zapisze. Admin nie ma limitu.

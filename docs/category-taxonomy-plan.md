@@ -13,7 +13,8 @@ Pliki:
 - [migracja etapu 1](category-taxonomy-proposal.sql) — jedna transakcja, preflight i post-check;
 - [rollback etapu 1](category-taxonomy-rollback.sql);
 - [sprzątanie, etap 4](category-taxonomy-cleanup-proposal.sql) — z rollbackiem w komentarzu na końcu;
-- [polityki zapisu tagów, etap 3 punkt 7](category-taxonomy-tag-write-policies.sql) — jeden blok `DO`, rollback w komentarzu.
+- [polityki zapisu tagów, etap 3 punkt 7](category-taxonomy-tag-write-policies.sql) — jeden blok `DO`, rollback w komentarzu;
+- [rozszerzenie słownika hasztagów](hashtags-expansion-proposal.sql) i [jego rollback](hashtags-expansion-rollback.sql) — jeden blok `DO` każdy.
 
 ## Stan na 2026-12-04
 
@@ -101,6 +102,46 @@ Tabela `tags` nie ma kolumny na grupę. Grupy trzyma kod (`lib/event-tags.ts`, e
 - sezonowe (`#Święta`, `#Sylwester`, `#Mikołajki`, `#NocMuzeów`…) z `lib/seasons.ts`.
 
 Na stronie pokazuje się suma tagów zapisanych i wyliczonych.
+
+### Rozszerzenie słownika hasztagów (2026-12-04)
+
+Na prośbę właściciela (lista grup: charakter, odbiorcy, dostępność, zainteresowania, aktywności, okazje) słownik urósł z 24 do 80 tagów. Kod: `TAG_DEFINITIONS` w `lib/event-tags.ts`; SQL: [`hashtags-expansion-proposal.sql`](hashtags-expansion-proposal.sql) (**do wykonania ręcznie**, rollback w [`hashtags-expansion-rollback.sql`](hashtags-expansion-rollback.sql)).
+
+| Grupa (w kodzie) | Nowe tagi (slug) |
+|---|---|
+| Dla kogo (`audience`) | `dla-maluchow`, `dla-studentow`, `dla-doroslych`, `dla-singli` |
+| Okazje i cel (`occasion`) | `ferie-zimowe`, `walentynki`, `dzien-kobiet`, `wielkanoc`, `noc-muzeow`, `dzien-matki`, `dzien-dziecka`, `dzien-ojca`, `wakacje`, `dni-miasta`, `halloween`, `swieto-niepodleglosci`, `andrzejki`, `boze-narodzenie` |
+| Muzyka (`music`) | `blues`, `muzyka-filmowa`, `szanty`, `muzyka-na-zywo` |
+| Zainteresowania (`interest`) | `kuchnia-regionalna`, `degustacje`, `rekodzielo`, `folklor`, `historia`, `rekonstrukcje`, `ksiazki`, `fotografia`, `taniec`, `moda`, `nauka`, `technologia`, `ekologia`, `zwierzeta`, `podroze`, `gaming`, `fantastyka`, `anime`, `motocykle` |
+| Aktywność (`activity`) | `aktywnie`, `na-wodzie`, `zwiedzanie`, `dni-otwarte`, `gry-terenowe`, `edukacyjne`, `relaks`, `zdrowie`, `networking` |
+| Charakter (`character`) | `kameralne`, `lokalne`, `integracyjne`, `cykliczne` (obok `plener` — nazwa zmieniona na „Plenerowe” — i `pod-dachem`) |
+| Dostępność (`access`) | `zapisy` („Wymagane zapisy”), `bez-barier` (PJM, audiodeskrypcja, pętla indukcyjna, spektakle wyciszone) |
+
+Dawna grupa „Gatunek i temat” rozpadła się na „Muzyka” i „Zainteresowania”, „Miejsce” weszło do „Charakteru”, „Cel i sezon” to „Okazje i cel”. Kolejność grup to kolejność w formularzu i na karcie.
+
+**Z listy właściciela pominięte albo połączone** (żeby jeden sygnał nie miał dwóch hasztagów, a hasztag nie powtarzał kategorii):
+
+- `Bezpłatne`, `Płatne`, `Wolny wstęp`, `Wejście z biletem`, `Bilety online` — wynikają z ceny; `#Bezpłatne` jest wyliczane z `price_type`/ceny (na karcie i stronie widać cenę lub etykietę „Bezpłatne”). Bilety online nie da się wyliczyć: `ticketUrl` to adres źródła, nie sklepu z biletami;
+- `Wymagana rejestracja`, `Wymagane zapisy`, `Ograniczona liczba miejsc` → jeden tag `zapisy`;
+- `Rodzinne`/`Dla rodzin` → istniejący `rodzinne`; `Plenerowe`/`Na świeżym powietrzu` → `plener`; `Sportowo` → `aktywnie`; `Street food` → `food-trucki`; `Wellness` → `zdrowie`; `Tradycja` → `folklor`;
+- `Motoryzacja`, `Sztuka`, `Warsztaty`, `Wycieczki` — to kategorie (Motoryzacja, Wystawy i sztuka, Warsztaty i edukacja, Turystyka i rekreacja);
+- `Tematyczne`, `Sezonowe`, `Dla wszystkich`, `Masowe`, `Gry i zabawy` — nic nie odróżniają albo nie da się ich wiarygodnie rozpoznać;
+- `Sylwester`, `Mikołajki` — już są sezonowymi hasztagami ze stronami (`/sylwester`, `/mikolajki`);
+- `Majówka`, `Długi weekend`, `Wielodniowe`, `Nocne` — wyliczane z dat (niżej), więc działają też dla nowych importów.
+
+**Dodane od siebie:** `dla-maluchow`, `bez-barier`, `rekonstrukcje`, `podroze`, `gry-terenowe`, `dni-otwarte`, `noc-muzeow`, `dni-miasta`, `swieto-niepodleglosci`, `dzien-ojca`, `szanty`, `blues`, `muzyka-filmowa`.
+
+**Hasztagi wyliczane z dat** (`timeHashtags` w `lib/event-tags.ts`, bez strony, bez zapisu w bazie):
+
+- `#Majówka` i `#DługiWeekend` — dzień startu w ciągu co najmniej 3 wolnych dni (weekend, święto ustawowe, „most” między nimi) ze świętem; 1 lub 3 maja daje majówkę. Wielkanoc i Boże Narodzenie się nie liczą, to osobne święta. Święta: `lib/long-weekends.ts` (stałe + ruchome od Wielkanocy, Wigilia od 2025);
+- `#Wielodniowe` — koniec innego dnia, czas trwania od 24 h do 14 dni (dłużej to zwykle wystawa);
+- `#Nocne` — start od 22:00 albo 1:00–3:59, albo wieczór kończący się między 1:00 a 8:00 (do 12 h). Start o północy to „godzina nieznana” (tak zapisują się importy bez godziny), więc nie daje `#Nocne`.
+
+Kolejność na karcie: tagi zapisane (według grup), sezonowe, z dat, `#Bezpłatne` (ukryte w komponencie).
+
+**Przypisanie istniejącym wydarzeniom.** Słowa kluczowe przetestowane na 2 991 opublikowanych wydarzeniach (2026-12-04, publiczny klucz, przegląd próbek ręcznie; po poprawkach 1 552 tagi na 1 205 wydarzeniach). Reguły czytają tytuł i własny krótki opis; szablonowy krótki opis („Koncert: sobota, 12 grudnia…, ul. …”) jest pomijany, a nazwy ulic i miejsc wycinane — inaczej `al. Niepodległości` dawała `#ŚwiętoNiepodległości`, „Dom Muzyki i Tańca” `#Taniec`, „Łódź Fabryczna” `#NaWodzie`. `zapisy` i `bez-barier` czytają też pełny opis (silnik pisze tam „Obowiązują wcześniejsze zapisy” na podstawie faktów ze źródła). Okazje mają okno miesiąca startu (np. `boze-narodzenie` XI–I, `wielkanoc` III–IV, bo „świąteczny” znaczy co innego w kwietniu i w grudniu). Migracja nie rusza tagów etapu 1 (`dla-dzieci`, `charytatywne`, `dozynki`, `kabaret`, `mecze`), bo rollback nie odróżniłby ich od nowych.
+
+**Ograniczenie:** Event Engine nie zapisuje `event_tags` (niezmiennik 6 w `docs/event-engine/AGENTS.md`), więc nowe importy po migracji dostaną tagi słownikowe tylko z formularzy. Żeby tagowanie działało na bieżąco, reguły trzeba przenieść do silnika (np. `engine/src/`) — wymaga zgody właściciela na zapis do `event_tags`. Hasztagi wyliczane z dat działają od razu dla wszystkich wydarzeń.
 
 **Wygląd:**
 
