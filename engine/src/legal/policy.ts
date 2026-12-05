@@ -166,5 +166,6 @@ export function evaluateSource(observation: LegalObservation, approvedRules: Rea
 
 export function isPublicSectorDomain(domain: string, kind: string): boolean {
   const host = domain.toLowerCase();
-  return host.endsWith(".gov.pl") || /(^|\.)(um|ug|ugm|gmina|powiat|starostwo|bip)[.-]/.test(host) || /\.(gmina|powiat)\.pl$/.test(host) || kind === "municipality";
+  // domainOf strips "www.", so gov.pl itself (ministries' pages under www.gov.pl/web/…) arrives as "gov.pl".
+  return host === "gov.pl" || host.endsWith(".gov.pl") || /(^|\.)(um|ug|ugm|gmina|powiat|starostwo|bip)[.-]/.test(host) || /\.(gmina|powiat)\.pl$/.test(host) || kind === "municipality";
 }

@@ -69,6 +69,12 @@ export type EngineConfig = {
   nominatimUrl: string | null;
   nominatimMinIntervalMs: number;
   wikidataSparqlUrl: string;
+  /**
+   * Photos for events without their own image, searched in Openverse (owner 2026-12-05, openverse.ts).
+   * off = never asked; dry_run = picks are stored in image_picks for review but never go to Supabase;
+   * on = picks become the event image. Every pick is a Commons file checked through the Commons API.
+   */
+  openverse: { mode: "off" | "dry_run" | "on"; url: string; dailyCalls: number; backfillBatch: number };
   notifyWebhookUrl: string | null;
   notifyWebhookKind: "generic" | "ntfy" | "discord" | "slack";
   killFile: string;
@@ -221,6 +227,12 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     // Public Nominatim policy: absolute maximum one request per second.
     nominatimMinIntervalMs: num(env.ENGINE_NOMINATIM_MIN_INTERVAL_MS, 1100, 1100, 60000),
     wikidataSparqlUrl: env.ENGINE_WIKIDATA_SPARQL_URL ?? "https://query.wikidata.org/sparql",
+    openverse: {
+      mode: oneOf(env.ENGINE_OPENVERSE, ["off", "dry_run", "on"] as const, "off", "ENGINE_OPENVERSE"),
+      url: originOf(env.ENGINE_OPENVERSE_URL) ?? "https://api.openverse.org",
+      dailyCalls: num(env.ENGINE_OPENVERSE_DAILY_CALLS, 100, 0, 5000),
+      backfillBatch: num(env.ENGINE_OPENVERSE_BACKFILL_BATCH, 25, 1, 200)
+    },
     notifyWebhookUrl: env.ENGINE_NOTIFY_WEBHOOK_URL || null,
     notifyWebhookKind: oneOf(env.ENGINE_NOTIFY_WEBHOOK_KIND, ["generic", "ntfy", "discord", "slack"] as const, "generic", "ENGINE_NOTIFY_WEBHOOK_KIND"),
     killFile: env.ENGINE_KILL_FILE ?? `${dataDir}/KILL`,
@@ -266,6 +278,7 @@ export function describeConfig(config: EngineConfig): Record<string, unknown> {
     vpnRequired: Boolean(config.requireVpnInterface),
     publishMinLeadDays: config.publishMinLeadDays,
     tiers: config.tiers,
-    searchConsole: Boolean(config.gscCredentialsFile)
+    searchConsole: Boolean(config.gscCredentialsFile),
+    openverse: config.openverse.mode
   };
 }

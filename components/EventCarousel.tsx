@@ -97,7 +97,7 @@ export default function EventCarousel({ events, title, description, featured = f
               e.preventDefault(); onOpenEvent(event.id);
             }}>
               <div className="eventCarouselImageWrap">
-                <EventVisual event={event} loading={featured && index === 0 ? "eager" : "lazy"} />
+                <EventVisual event={event} slot={usePhotoCards ? "poster" : "card"} loading={featured && index === 0 ? "eager" : "lazy"} />
                 <span className="eventCarouselCoverCategory">
                   <span aria-hidden="true">{event.categorySlug === "charytatywne" ? <HeartHandshake size={15} /> : <CategoryIcon iconName={event.categoryRelation?.icon ?? "CalendarDays"} size={15} />}</span>
                   <span>{event.category}</span>

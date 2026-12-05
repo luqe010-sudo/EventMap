@@ -11,6 +11,8 @@ const ALLOWED_EVENT_IMAGE_TYPES = new Set([
 
 type CloudinaryUploadResult = {
   secure_url?: string;
+  width?: number;
+  height?: number;
   public_id?: string;
   error?: {
     message?: string;
@@ -24,6 +26,11 @@ type CloudinaryConfig = {
 };
 
 export async function uploadEventImageToCloudinary(file: File | null) {
+  return (await uploadEventImage(file))?.url ?? null;
+}
+
+/** Uploads an event image; returns its URL and the pixel size Cloudinary measured. */
+export async function uploadEventImage(file: File | null): Promise<{ url: string; width: number | null; height: number | null } | null> {
   if (!file || file.size === 0) return null;
 
   if (!ALLOWED_EVENT_IMAGE_TYPES.has(file.type)) {
@@ -61,7 +68,11 @@ export async function uploadEventImageToCloudinary(file: File | null) {
     throw new Error(`Nie udalo sie wgrac obrazu do Cloudinary: ${result.error?.message ?? response.statusText}`);
   }
 
-  return result.secure_url;
+  return {
+    url: result.secure_url,
+    width: Number.isInteger(result.width) ? result.width! : null,
+    height: Number.isInteger(result.height) ? result.height! : null
+  };
 }
 
 function getCloudinaryConfig(): CloudinaryConfig {

@@ -113,7 +113,7 @@ html:root .homePage .maplibregl-ctrl-attrib a { color: #d5e5ef; }
   }
   .mobileMapView .mobileMapPreview > .eventVisual { min-height: 157px; height: 100%; border-radius: 13px; overflow: hidden; }
   .mobileMapView .mobileMapPreview .eventVisualIllustrationNote { bottom: 6px; left: 6px; padding: 1px 5px; background: #08121c8c; font-size: .55rem; }
-  .mobileMapView .mobileMapPreview :is(.eventVisualImage, .eventVisualBackdrop) { object-fit: cover; }
+  .mobileMapView .mobileMapPreview .eventVisualBackdrop { object-fit: cover; }
   html:root .mobileMapView .mobileMapPreviewClose {
     top: 0;
     right: auto;

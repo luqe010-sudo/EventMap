@@ -109,7 +109,7 @@ Przy tworzeniu/edycji admina:
 - Zapis tagów organizatora (`saveOrganizerEventTags` w `lib/organizer-events.ts`) sprawdza na serwerze, że wydarzenie zostało zgłoszone przez organizatora powiązanego z kontem (`organizer_users` → `submitted_by_organizer_id`) i nie jest opublikowane. Edycja opublikowanego wydarzenia najpierw cofa je do `pending_review`, dopiero potem zapisuje tagi.
 - Formularz bez listy tagów (błąd odczytu) nie zmienia zapisanych tagów; pusty wybór przy dostępnej liście usuwa tagi wydarzenia.
 - Zapis do `tags` i `event_tags` z paneli wymaga polityk RLS z `docs/category-taxonomy-tag-write-policies.sql` (wykonane przez właściciela 2026-12-04 w Supabase SQL Editor). Bez nich wydarzenie się zapisuje, a formularz zgłasza niepotwierdzony zapis tagów.
-- Event Engine nie zapisuje `event_tags`.
+- Event Engine (od 2026-12-04) dodaje tagi z listy do `event_tags` swoich wydarzeń: reguły z tytułu, słów kluczowych źródła, wieku i kategorii (`engine/src/event-tags.ts`), maks. 5, tylko tagi istniejące w `tags`. Nigdy nie usuwa tagu i nie tworzy nowego; tagi zapisane przez admina lub organizatora zostają.
 - Strona pokazuje nazwy 80 tagów z listy w `lib/event-tags.ts` (nie z bazy), więc zmiana nazwy jednego z nich w panelu nie zmienia hasztagu na stronie. 56 z nich zakłada `docs/hashtags-expansion-proposal.sql` (do wykonania ręcznie); do tego czasu nie ma ich w formularzach.
 - Hasztagi wyliczane (bez zapisu w bazie i bez strony tagu): `#Bezpłatne` z ceny (ukryty, bo cenę widać obok), sezonowe z `lib/seasons.ts` oraz z dat: `#Majówka`, `#DługiWeekend` (święta ustawowe z `lib/long-weekends.ts`), `#Wielodniowe` (od 24 h do 14 dni), `#Nocne` (start od 22:00, start o północy liczy się jako godzina nieznana).
 

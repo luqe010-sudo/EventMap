@@ -162,7 +162,7 @@ describe("images with a reusable licence", () => {
       // Credit travels in the fragment and is read back by the frontend.
       const url = imageUrlWithCredit(image!);
       expect(imageSource(url)).toBe(image!.url);
-      expect(parseImageCredit(url)).toEqual({ author: "Jan Kowalski", license: "CC BY-SA 4.0", sourceUrl: "https://commons.wikimedia.org/wiki/File:Filharmonia.jpg", sourceLabel: "Wikimedia Commons" });
+      expect(parseImageCredit(url)).toEqual({ author: "Jan Kowalski", license: "CC BY-SA 4.0", sourceUrl: "https://commons.wikimedia.org/wiki/File:Filharmonia.jpg", sourceLabel: "Wikimedia Commons", illustrative: false });
     } finally { db.close(); }
   });
 

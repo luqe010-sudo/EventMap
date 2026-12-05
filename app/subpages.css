@@ -329,7 +329,7 @@ html:root :is(.eventDetailPage, .edShellEmbedded) {
 .edOrganizerColumn { display: grid; align-content: start; gap: var(--ed-gap); }
 :is(.eventDetailPage, .edShellEmbedded) .edHeroImageWrap {
   isolation: isolate;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9;
   border-radius: 16px;
   box-shadow: 0 10px 25px #02081226;
 }
@@ -337,11 +337,6 @@ html:root :is(.eventDetailPage, .edShellEmbedded) {
   height: 100%;
   max-height: none;
   aspect-ratio: auto;
-}
-.edShell .edHeroImageWrap > .eventVisual--detail img.eventVisualImage {
-  height: 100%;
-  max-height: 100%;
-  object-fit: contain;
 }
 .edShell .eventVisual--detail.eventVisual--photo .eventVisualCover::after {
   background: linear-gradient(180deg, #07121e16, transparent 50%, #07121ed9);
@@ -570,10 +565,9 @@ html:root .edShell .edRelatedSection .eventCarouselHeader h2 { margin: 0; gap: 8
   html:root .mobileEventView .edShellEmbedded :is(.edHeroInfo, .edImageActions, .edContentGrid, .edBottomGrid) { padding: 0; }
   :is(.eventDetailPage, .mobileEventView .edShellEmbedded) .edHeroImageWrap {
     border-radius: 13px;
-    aspect-ratio: 2.48;
+    aspect-ratio: 16 / 9;
     max-height: none;
   }
-  .edShell .edHeroImageWrap.edHeroImagePast { min-height: 156px; }
   .mobileEventView .edShellEmbedded .edCategoryBadge { max-width: calc(100% - 100px); }
   .edShell .edCategoryBadge { top: 8px; left: 9px; min-height: 25px; padding: 4px 8px; font-size: .64rem; }
   .edShell .edCategoryBadge svg { width: 13px; height: 13px; }
@@ -881,7 +875,6 @@ html:root .eventsList .eventCardHLink {
 }
 html:root .eventsList .eventCardHImageWrap { width: 100%; height: auto; min-height: 0; aspect-ratio: auto; border-radius: 10px; }
 .eventsList .eventCardHImageWrap > .eventVisual { position: absolute; inset: 0; }
-.eventsList .eventCardHImageWrap .eventVisual img.eventVisualImage { object-fit: cover; object-position: 50% 38%; }
 .eventsList .eventCardHImageWrap .eventVisualIllustrationNote { bottom: 4px; left: 4px; font-size: .56rem; }
 html:root .eventsList .eventCardH > .eventCardHFav {
   z-index: 3;

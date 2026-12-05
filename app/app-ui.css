@@ -1074,7 +1074,6 @@ html:root .siteWrapper .mapWsItemIcon {
   color: var(--item-color);
 }
 html:root .siteWrapper .mapWsItemIcon:has(.mapWsItemVisual) { overflow: hidden; background: var(--ui-s3); }
-html:root .siteWrapper .mapWsItemIcon .eventVisual img.eventVisualImage { object-fit: cover; }
 html:root .siteWrapper .mapWsItemIcon :is(.eventVisualIllustrationNote, .eventVisualCategoryIcon) { display: none; }
 html:root .siteWrapper .mapWsItemText { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 html:root .siteWrapper .mapWsItemMeta { display: flex; gap: 6px; overflow: hidden; color: var(--ui-ink-3); font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -1314,7 +1313,7 @@ html:root .siteWrapper .mapWsLogo { display: none; }
     box-shadow: 0 20px 50px rgb(0 0 0 / .55);
   }
   html:root .siteWrapper .mapWorkspace .mobileMapPreview > .eventVisual { position: relative; min-height: 132px; height: 100%; overflow: hidden; border-radius: 16px; }
-  html:root .siteWrapper .mapWorkspace .mobileMapPreview :is(.eventVisualImage, .eventVisualBackdrop) { object-fit: cover; }
+  html:root .siteWrapper .mapWorkspace .mobileMapPreview .eventVisualBackdrop { object-fit: cover; }
   html:root .siteWrapper .mapWorkspace .mobileMapPreviewBody { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding-right: 30px; }
   html:root .siteWrapper .mapWorkspace .mobileMapPreviewBadges { display: flex; flex-wrap: wrap; gap: 6px; }
   html:root .siteWrapper .mapWorkspace .mobileMapPreviewCategory {

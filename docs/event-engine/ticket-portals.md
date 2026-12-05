@@ -39,6 +39,8 @@ Stąd zasada z 2026-11-16 („Rób to legalnie”) i blokada L0. Poniższe drogi
 3. **Limit udziału**: np. ≤ 30% nowych publikacji dziennie i w każdej kategorii z samych portali — reszta to wydarzenia lokalne (B), których portale nie mają: bezpłatne, biblioteczne, miejskie.
 4. **Wartość dodana strony**: mapa, promień, strony miast i kategorii, łączenie wielu źródeł, wydarzenia bezpłatne — to, czego katalog portalu nie daje.
 
+Uzupełnienie z 2026-12-05 (Ticketmaster: warunki API, KupBilecik: program partnerski, źródła publiczne) jest w [open-event-sources.md](open-event-sources.md).
+
 ## Decyzje dla właściciela
 
 1. Którą drogą iść: rekomenduję **1 + 2** (oficjalny dostęp, tam gdzie jest, plus sygnały), bez 3 i 4 do czasu odpowiedzi portali.

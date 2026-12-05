@@ -47,7 +47,7 @@ export default function SavedEventCard({ event }: { event: EventItem }) {
   return (
     <article className="accountSavedCard">
       <Link href={eventPath(event)} className="accountSavedCardLink">
-        <EventVisual event={event} />
+        <EventVisual event={event} slot="thumb" />
         <div className="accountSavedCardBody">
           <span className="accountSavedCategory" style={{ color: event.categoryColor }}>
             {event.category}

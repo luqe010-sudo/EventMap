@@ -14,6 +14,7 @@ import { formatMoreOccurrences } from "@/lib/event-occurrences";
 import { getEventCoverPhoto } from "@/lib/event-cover-media";
 import { getMapSpiderLayout } from "@/lib/map-spider-layout";
 import { mapPinColor } from "@/lib/map-category-palette";
+import { objectPosition, parseEventImages, pickSlotImage, sizedImageUrl } from "@/lib/event-image";
 import * as LucideIcons from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { createRoot } from "react-dom/client";
@@ -1563,7 +1564,11 @@ function renderEventPopup(properties: EventFeatureProperties) {
   const url = escapeHtml(properties.url ?? "#");
   const title = escapeHtml(properties.title);
   const address = escapeHtml(properties.address);
-  const imageUrl = properties.imageUrl ? escapeHtml(properties.imageUrl) : "";
+  // The card slot of lib/event-image.ts: the landscape picture cropped, else the whole picture on its blur.
+  const picked = pickSlotImage(parseEventImages(properties.imageUrl), "card");
+  const imageUrl = picked ? escapeHtml(sizedImageUrl(picked.variant.src, 640)) : "";
+  const imageStyle = picked?.fit === "cover" ? ` style="object-fit:cover;object-position:${objectPosition(picked.variant.focus)}"` : "";
+  const blur = picked?.fit === "contain" ? `<img class="mapEventPopupImageBlur" src="${escapeHtml(sizedImageUrl(picked.variant.src, 160))}" alt="" loading="lazy" />` : "";
   const description = properties.description ? truncateText(properties.description, 130) : "";
   const date = properties.startDate ? formatPolishDate(properties.startDate, { day: "numeric", month: "short" }) : "";
   const photo = getEventCoverPhoto(properties);
@@ -1576,7 +1581,7 @@ function renderEventPopup(properties: EventFeatureProperties) {
           <small>${escapeHtml(properties.category)}</small><strong>${title}</strong>
           <span>${escapeHtml([date, properties.city].filter(Boolean).join(" · "))}</span>
         </div>
-        ${imageUrl ? `<img class="mapEventPopupImage" src="${imageUrl}" alt="" loading="lazy" />` : ""}
+        ${imageUrl ? `${blur}<img class="mapEventPopupImage" src="${imageUrl}" alt="" loading="lazy"${imageStyle} />` : ""}
       </a>
       <div class="mapEventPopupBody">
         <a class="mapEventPopupTitle" href="${url}">${title}</a>
@@ -1599,7 +1604,7 @@ function bindPopupImageFallback(popup: maplibregl.Popup) {
     if (background.complete && background.naturalWidth === 0) removeBackground();
   }
   if (!image || !cover) return;
-  const showCover = () => { image.remove(); cover.hidden = false; };
+  const showCover = () => { image.remove(); element?.querySelector(".mapEventPopupImageBlur")?.remove(); cover.hidden = false; };
   image.addEventListener("error", showCover, { once: true });
   if (image.complete && image.naturalWidth === 0) showCover();
 }

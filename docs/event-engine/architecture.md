@@ -15,7 +15,8 @@ Autonomiczne, całodobowe pozyskiwanie legalnych, aktualnych wydarzeń z całej 
  internet ◄────► │ worker   — Supervisor + agenci pobierający niezaufane treści           │
  (strony,        │            (brak klucza serwisowego)                                    │
   Wikidata,      │ publisher — zapis do Supabase (klucz serwisowy), nie pobiera stron     │──► Supabase (events,
-  Nominatim)     │ control  — API sterujące (token), bez klucza serwisowego               │    locations, event_sources)
+  Nominatim)     │ control  — API sterujące (token), bez klucza serwisowego               │    locations, event_sources,
+                 │                                                                        │    event_tags — tylko dodawanie)
                  │ caddy    — TLS, wystawia tylko /api/* i /healthz                         │
                  │ wolumen engine-data: engine.sqlite (WAL)   wolumen engine-backups      │
                  └───────────────────────────────▲─────────────────────────────────────────┘
@@ -39,8 +40,8 @@ Konsola na żywo: każdy proces dopisuje do tabeli SQLite `console` start/koniec
 | Extraction | worker | `extract.raw` | fakty → `candidates` (+ `provenance`), wykrywanie zmian, zachowanie 5 ostatnich surowych odpowiedzi jako fiksturek diagnostycznych |
 | Geolocation | worker | `geo.resolve` | dopasowanie do `cities` (bez tworzenia), weryfikacja/geokodowanie (Nominatim ≤1 req/s, cache), odrzucenie pinezek >35 km od miasta; domyślny obiekt dla źródeł jednego miejsca |
 | Quality | worker | `quality.check` | walidacja, scoring 0–1, kategorie regułami, deduplikacja między źródłami, odwołania |
-| Content | worker | `content.write` | własne opisy z faktów (szablony PL) |
-| Publisher | publisher | `publish.sweep`, `publish.candidate`, `publish.cancel`, `publish.retract_source` | deduplikacja z Supabase, zapis `pending_review` → (opcjonalnie) publikacja, aktualizacje z warunkiem `updated_at`, odwołania, wycofanie źródła |
+| Content | worker | `content.enrich`, `content.write`, `content.image_backfill` | odczyt strony wydarzenia, grafika z wolną licencją (`media.ts`; na końcu zdjęcie miejsca lub tematu z Openverse sprawdzone w Commons, `openverse.ts`), własne opisy z faktów (szablony PL) |
+| Publisher | publisher | `publish.sweep`, `publish.candidate`, `publish.cancel`, `publish.retract_source`, `publish.image_update` | deduplikacja z Supabase, zapis `pending_review` → (opcjonalnie) publikacja, aktualizacje z warunkiem `updated_at`, odwołania, wycofanie źródła, zdjęcie z Openverse tylko do pustego `main_image_url` |
 | Maintenance | worker | `maintenance.scan`, `maintenance.backup` | diagnoza awarii, naprawy deterministyczne (ponowne sondowanie, pauza), regresje parserów → zgłoszenie naprawy kodu, kopie `VACUUM INTO` co 6 h (28 sztuk) |
 | Growth | worker | `growth.analyze` | pokrycie województw/kategorii (60 dni), luki → priorytety odkrywania, brakujące miasta → decyzja |
 | Financial Controller | worker | `finance.rollup` | koszty, koszt/wydarzenie, rentowność źródeł, alert 80% budżetu |

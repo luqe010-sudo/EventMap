@@ -6,10 +6,12 @@ import { confirmFromEventPage, ENRICH_EVERY_MS, ownEventPage, readEventPage, res
 import { mergeDetails } from "../extract/details.ts";
 import { chooseImage, type EventImage, imageUrlWithCredit } from "../media.ts";
 import { FetchRefused } from "../net/fetcher.ts";
+import { chooseOpenverseImage, dropImagePick, isOpenverseImage, MISS_RETRY_MS, openverseBlocked, type OpenversePick, recordImagePick } from "../openverse.ts";
 import { eventGoesLive, sourcesReadyForAutopublish } from "../autopublish.ts";
 import { factsForWriter, SOURCE_NOTE, writeDescriptions } from "../content.ts";
 import { type Db, json, nowIso } from "../db.ts";
 import { classifyEventForDiscovery } from "../event-classification.ts";
+import { ENGINE_TAG_RULES_VERSION, suggestTags } from "../event-tags.ts";
 import { type EventFacts, normalizeText, sha256 } from "../facts.ts";
 import { assignableCategorySlugs, resolveAssignableCategory } from "../category-taxonomy.ts";
 import { assessQuality, classifyCategory, type EventRef, fallbackCategory, fallbackStrength, inPoland, isCollapsedStart, isSameEvent, type QualityIssue } from "../quality.ts";
@@ -25,15 +27,36 @@ import type { EngineConfig } from "../config.ts";
 import type { DefaultVenue } from "./discovery.ts";
 import { audit, bumpMetric, metricsForDay, recall, remember, warsawDay } from "../store.ts";
 import { CITY_DAILY_CAP, CITY_MIN_WAITING_EVENTS, citySlug, pickCity, plausibleCityName, type VerifiedCity } from "../cities.ts";
-import { archiveOwnedEvent, insertCity, insertEvent, matchCity, promoteOwnedEvent, sameDayEvents, updateOwnedEvent } from "../supabase.ts";
-import { type AgentDefinition, DAY, DeferError, HOUR, type JobHandler, PermanentError } from "./types.ts";
+import { addEventTags, addTagsToOwnedEvents, archiveOwnedEvent, insertCity, insertEvent, matchCity, promoteOwnedEvent, sameDayEvents, setOwnedEventImage, updateOwnedEvent } from "../supabase.ts";
+import { type AgentContext, type AgentDefinition, DAY, DeferError, HOUR, type JobHandler, PermanentError } from "./types.ts";
 
 type CandidateRow = {
   id: number; source_id: number; external_id: string; fingerprint: string; facts: string; status: string; quality_score: number | null;
   category_slug: string | null; city_id: string | null; city_name: string | null; voivodeship: string | null; short_description: string | null;
   description: string | null; supabase_event_id: string | null; supabase_updated_at: string | null; last_seen_at: string;
-  image: string | null; enriched_at: string | null; quality_issues: string | null; tier: string | null;
+  image: string | null; enriched_at: string | null; quality_issues: string | null; tier: string | null; tags?: string | null;
 };
+
+/**
+ * Openverse step for one candidate (openverse.ts): the pick or the miss is stored in image_picks;
+ * applied only in mode "on". Errors are logged, never thrown: a photo never blocks an event.
+ */
+async function pickOpenverseImage(ctx: AgentContext, row: CandidateRow, facts: EventFacts): Promise<OpenversePick> {
+  try {
+    const pick = await chooseOpenverseImage(ctx, {
+      candidateId: row.id, facts, city: row.city_name, cityId: row.city_id, categorySlug: row.category_slug, tags: json<string[] | null>(row.tags ?? null, null)
+    });
+    // Refusals of the moment (cooldown, daily cap, error) are not remembered as a miss.
+    if (pick.image || ["venue", "theme", "no_theme", "no_results", "no_free_photo"].includes(pick.reason)) {
+      recordImagePick(ctx.db, { candidateId: row.id, pick, cityId: row.city_id, startAt: facts.startAt, applied: Boolean(pick.image) && ctx.config.openverse.mode === "on", now: ctx.now() });
+    }
+    if (pick.image) bumpMetric(ctx.db, `openverse_${ctx.config.openverse.mode === "on" ? "applied" : "preview"}_${pick.reason}`);
+    return pick;
+  } catch (error) {
+    if (!(error instanceof FetchRefused)) ctx.log("warn", `Openverse: dobór zdjęcia nieudany (${facts.title}): ${error instanceof Error ? error.message : String(error)}`);
+    return { image: null, reason: "error", query: null };
+  }
+}
 
 /**
  * True when this event's exact start is shared by most of the source's current titles — the reader
@@ -65,6 +88,17 @@ function setCandidate(db: Db, id: number, patch: Record<string, string | number 
   const keys = Object.keys(patch);
   db.prepare(`UPDATE candidates SET ${keys.map(key => `${key} = ?`).join(", ")}, updated_at = ? WHERE id = ?`).run(...keys.map(key => patch[key]), nowIso(), id);
 }
+
+/** Engine hashtags for a candidate (event-tags.ts): slugs present in the tags table and their ids. */
+export function candidateTags(facts: EventFacts, categorySlug: string | null, catalog: Catalog | null): { slugs: string[]; ids: string[] } {
+  const tags = catalog?.tags ?? new Map<string, string>();
+  const slugs = suggestTags({ title: facts.title, keywords: facts.keywords, startAt: facts.startAt, details: facts.details, categorySlug }, new Set(tags.keys()));
+  return { slugs, ids: slugs.map(slug => tags.get(slug)).filter((id): id is string => Boolean(id)) };
+}
+
+/** Candidates whose Supabase record needs the current engine tags (written or backfilled). */
+const TAG_BACKFILL_BATCH = 100;
+const TAG_BACKFILL_PER_RUN = 500;
 
 function localTime(iso: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
@@ -169,13 +203,15 @@ export const geoAgent: AgentDefinition = {
       const sourcePlace = source ? sourceContext(source, venue ? { name: venue.name, city: venue.city } : null).city : null;
       const usable = (name: string | null | undefined) => name && !/\d{2}-\d{3}|^\d|\b(powiat|województwo|gmina)\b/i.test(name) ? name.replace(/\s*\(.*\)\s*$/, "").trim() : null;
       const cityName = usable(facts.city) ?? usable(source?.city) ?? sourcePlace;
-      let city = matchCity(catalog, cityName, source?.voivodeship);
+      // A national register names the voivodeship per event; a local source's own voivodeship otherwise.
+      const region = facts.voivodeship ?? source?.voivodeship ?? null;
+      let city = matchCity(catalog, cityName, region);
       if (!city && cityName) {
         // A city added by the publisher after this process loaded its catalog.
         const added = recall<string | null>(ctx.db, "cities_added", normalizeText(cityName), null);
         if (added && Date.parse(added) > catalog.loadedAt) {
           catalog = await ctx.services.catalog({ fresh: true }) ?? catalog;
-          city = matchCity(catalog, cityName, source?.voivodeship);
+          city = matchCity(catalog, cityName, region);
         }
       }
       if (!city) {
@@ -183,14 +219,14 @@ export const geoAgent: AgentDefinition = {
         if (cityName) {
           const missing = recall<Record<string, { name: string; voivodeship: string | null; count: number }>>(ctx.db, "geo", "missing_cities", {});
           const key = cityName.toLowerCase();
-          missing[key] = { name: cityName, voivodeship: source?.voivodeship ?? null, count: (missing[key]?.count ?? 0) + 1 };
+          missing[key] = { name: cityName, voivodeship: region, count: (missing[key]?.count ?? 0) + 1 };
           remember(ctx.db, "geo", "missing_cities", missing);
         }
         bumpMetric(ctx.db, "needs_city");
         if (plausibleCityName(cityName)) {
           const waiting = (ctx.db.prepare("SELECT COUNT(*) AS n FROM candidates WHERE status = 'needs_city' AND city_name = ?").get(cityName) as { n: number }).n;
           if (waiting >= CITY_MIN_WAITING_EVENTS) {
-            ctx.enqueue("geo.verify_city", { name: cityName, voivodeship: source?.voivodeship ?? null }, { dedupeKey: `city:${normalizeText(cityName)}`, priority: 46 });
+            ctx.enqueue("geo.verify_city", { name: cityName, voivodeship: region }, { dedupeKey: `city:${normalizeText(cityName)}`, priority: 46 });
           }
         }
         return { needsCity: cityName };
@@ -420,8 +456,9 @@ export const qualityAgent: AgentDefinition = {
       const tier = tierCandidate(ctx.db, ctx.config, row.id);
       ctx.db.prepare("UPDATE sources SET events_valid_total = events_valid_total + ? WHERE id = ?").run(row.supabase_event_id ? 0 : 1, row.source_id);
       ctx.enqueue("content.enrich", { candidateId: row.id }, { dedupeKey: `enrich:${row.id}`, priority: tier?.tier === "A" ? 35 : 43 });
-      const classification = classifyEventForDiscovery({ title: facts.title, categorySlug: categoryFromFallback ? null : categorySlug, keywords: facts.keywords });
-      return { score, category: categorySlug, tier: tier?.tier ?? null, discovery: {
+      const tags = candidateTags(facts, categorySlug, catalog).slugs;
+      const classification = classifyEventForDiscovery({ title: facts.title, categorySlug: categoryFromFallback ? null : categorySlug, keywords: facts.keywords, tags });
+      return { score, category: categorySlug, tier: tier?.tier ?? null, tags, discovery: {
         audiences: [...classification.audiences], moods: [...classification.moods], features: [...classification.features]
       } };
     }
@@ -431,9 +468,9 @@ export const qualityAgent: AgentDefinition = {
 export const contentAgent: AgentDefinition = {
   name: "content",
   title: "Content Agent",
-  description: "Czyta stronę wydarzenia u organizatora (wykonawcy, wiek, czas trwania, opis organizatora), dobiera grafikę z wolną licencją (licencja na stronie organizatora albo Wikimedia Commons z atrybucją) i pisze własne opisy z faktów; z tekstu organizatora — tylko przez zadanie AI „rewrite” z kontrolą kopiowania.",
+  description: "Czyta stronę wydarzenia u organizatora (wykonawcy, wiek, czas trwania, opis organizatora), dobiera grafikę z wolną licencją (licencja na stronie organizatora, Wikimedia Commons z atrybucją, a na końcu zdjęcie miejsca lub tematu znalezione przez Openverse i sprawdzone w Commons) i pisze własne opisy z faktów; z tekstu organizatora — tylko przez zadanie AI „rewrite” z kontrolą kopiowania.",
   role: "worker",
-  schedules: [{ jobType: "content.enrich_sweep", everyMs: HOUR }],
+  schedules: [{ jobType: "content.enrich_sweep", everyMs: HOUR }, { jobType: "content.image_backfill", everyMs: HOUR }],
   handlers: {
     /** Reads the event's own page for details and picks an image with a reusable licence. */
     async "content.enrich"(job, ctx) {
@@ -464,13 +501,23 @@ export const contentAgent: AgentDefinition = {
         }
       }
       let image = json<EventImage | null>(row.image, null);
-      if (!image) {
+      // A photo found through Openverse gives way to the organiser's licensed image or a Wikidata photo found later.
+      if (!image || isOpenverseImage(image)) {
         try {
-          image = await chooseImage(ctx, { facts, city: row.city_name, categorySlug: row.category_slug, source: source ? { kind: source.kind, name: source.name, wikidata_id: source.wikidata_id } : null });
+          const better = await chooseImage(ctx, { facts, city: row.city_name, categorySlug: row.category_slug, source: source ? { kind: source.kind, name: source.name, wikidata_id: source.wikidata_id } : null });
+          if (better) {
+            if (image) dropImagePick(ctx.db, row.id);
+            image = better;
+          }
         } catch (error) {
-          image = null;
           if (!(error instanceof FetchRefused)) ctx.log("warn", `Dobór grafiki nieudany (${facts.title}): ${error instanceof Error ? error.message : String(error)}`);
         }
+      }
+      let openverse: string | null = null;
+      if (!image && ctx.config.openverse.mode !== "off") {
+        const pick = await pickOpenverseImage(ctx, row, facts);
+        openverse = pick.reason;
+        if (pick.image && ctx.config.openverse.mode === "on") image = pick.image;
       }
       const patch: Record<string, string | number | null> = { facts: JSON.stringify(facts), image: image ? JSON.stringify(image) : null, enriched_at: now.toISOString() };
       let rescored: { from: number | null; to: number } | null = null;
@@ -489,7 +536,7 @@ export const contentAgent: AgentDefinition = {
       if (read === "page") bumpMetric(ctx.db, "events_enriched");
       if (image) bumpMetric(ctx.db, `images_${image.origin}`);
       ctx.enqueue("content.write", { candidateId: row.id, ...(refresh ? { refresh: true } : {}) }, { dedupeKey: `content:${row.id}`, priority: row.tier === "A" ? 35 : 43 });
-      return { read, confirmed, rescored, image: image?.origin ?? null, details: Object.keys(facts.details ?? {}).filter(key => key !== "sourceText" && key !== "images") };
+      return { read, confirmed, rescored, image: image?.origin ?? null, ...(openverse ? { openverse } : {}), details: Object.keys(facts.details ?? {}).filter(key => key !== "sourceText" && key !== "images") };
     },
 
     /** Upcoming events already in Supabase, written before enrichment: read their pages and rewrite their texts. */
@@ -499,6 +546,46 @@ export const contentAgent: AgentDefinition = {
       let queued = 0;
       for (const row of rows) if (ctx.enqueue("content.enrich", { candidateId: row.id, refresh: true }, { dedupeKey: `enrich:${row.id}`, priority: 70 })) queued += 1;
       return { queued };
+    },
+
+    /**
+     * Openverse photos for upcoming records already in Supabase without an image (owner 2026-12-05).
+     * dry_run: picks are only stored in image_picks for review. on: the pick becomes the candidate's
+     * image and publish.image_update writes it, only where Supabase still has no image.
+     * A miss is retried after a week; a cooldown or the daily cap ends the batch.
+     */
+    async "content.image_backfill"(job, ctx) {
+      const mode = ctx.config.openverse.mode;
+      if (mode === "off") return { mode };
+      const now = ctx.now();
+      const blocked = openverseBlocked(ctx);
+      if (blocked) return { blocked };
+      const batch = ctx.config.openverse.backfillBatch;
+      const rows = ctx.db.prepare(`SELECT c.* FROM candidates c
+        WHERE c.supabase_event_id IS NOT NULL AND c.status IN ('published','pending_review') AND c.image IS NULL AND c.enriched_at IS NOT NULL
+          AND json_extract(c.facts, '$.startAt') > ?
+          AND NOT EXISTS (SELECT 1 FROM image_picks p WHERE p.candidate_id = c.id
+            AND ((p.origin = 'none' AND p.at > ?) OR (p.origin != 'none' AND (p.applied = 1 OR ? = 'dry_run'))))
+        ORDER BY c.tier = 'A' DESC, COALESCE(c.opportunity_score, 50) DESC, c.id ASC LIMIT ?`)
+        .all(new Date(now.getTime() + 2 * HOUR).toISOString(), new Date(now.getTime() - MISS_RETRY_MS).toISOString(), mode, batch + 1) as unknown as CandidateRow[];
+      const more = rows.length > batch;
+      const outcome: Record<string, number> = {};
+      let stopped: string | null = null;
+      for (const row of rows.slice(0, batch)) {
+        const facts = json<EventFacts | null>(row.facts, null);
+        if (!facts) continue;
+        const pick = await pickOpenverseImage(ctx, row, facts);
+        outcome[pick.reason] = (outcome[pick.reason] ?? 0) + 1;
+        if (pick.reason === "cooldown" || pick.reason === "daily_limit") { stopped = pick.reason; break; }
+        if (pick.image && mode === "on") {
+          setCandidate(ctx.db, row.id, { image: JSON.stringify(pick.image) });
+          bumpMetric(ctx.db, `images_${pick.image.origin}`);
+          ctx.enqueue("publish.image_update", { candidateId: row.id }, { dedupeKey: `image_update:${row.id}`, priority: 52 });
+        }
+      }
+      // The running job still holds its dedupe key: the next chunk takes the other one (as publish.tag_backfill).
+      if (more && !stopped) ctx.enqueue("content.image_backfill", {}, { dedupeKey: job.dedupe_key === "image_backfill:more:a" ? "image_backfill:more:b" : "image_backfill:more:a", priority: 72, runAfter: new Date(now.getTime() + 60_000) });
+      return { mode, candidates: Math.min(rows.length, batch), outcome, stopped, more };
     },
 
     async "content.write"(job, ctx) {
@@ -565,7 +652,7 @@ export const publisherAgent: AgentDefinition = {
   title: "Publisher",
   description: "Zapisuje gotowe wydarzenia do Supabase (pending_review lub publikacja wg trybu i progu jakości), aktualizuje zmiany, odwołania i wycofuje rekordy źródła.",
   role: "publisher",
-  schedules: [{ jobType: "publish.sweep", everyMs: 15 * 60_000 }, { jobType: "publish.promote", everyMs: 15 * 60_000 }, { jobType: "publish.enable_autopublish", everyMs: 30 * 60_000 }, { jobType: "publish.sync_indexed_pages", everyMs: 12 * HOUR }],
+  schedules: [{ jobType: "publish.sweep", everyMs: 15 * 60_000 }, { jobType: "publish.promote", everyMs: 15 * 60_000 }, { jobType: "publish.enable_autopublish", everyMs: 30 * 60_000 }, { jobType: "publish.sync_indexed_pages", everyMs: 12 * HOUR }, { jobType: "publish.tag_backfill", everyMs: 6 * HOUR }],
   handlers: {
     /**
      * Pages Google already shows (Search Console impressions, last 28 days) for the lead-time rule.
@@ -641,7 +728,20 @@ export const publisherAgent: AgentDefinition = {
         const supabaseStatus = (ctx.db.prepare("SELECT published_at FROM candidates WHERE id = ?").get(row.id) as { published_at: string | null }).published_at ? "published" : "pending_review";
         setCandidate(ctx.db, row.id, { status: result.applied ? supabaseStatus : "update_conflict", supabase_updated_at: result.updatedAt ?? row.supabase_updated_at });
         bumpMetric(ctx.db, result.applied ? "events_updated" : "update_conflicts");
-        return { updated: result.applied };
+        // Tags only on an untouched record (manual edits win); added, never removed.
+        let tagsWritten = 0;
+        if (result.applied) {
+          const tags = candidateTags(facts, row.category_slug, catalog);
+          try {
+            tagsWritten = await addEventTags(client, row.supabase_event_id, tags.ids);
+            setCandidate(ctx.db, row.id, { tags: JSON.stringify(tags.slugs), tags_version: ENGINE_TAG_RULES_VERSION });
+            if (tagsWritten) bumpMetric(ctx.db, "tags_written", tagsWritten);
+          } catch (error) {
+            bumpMetric(ctx.db, "tag_errors");
+            ctx.log("warn", `Tagi wydarzenia ${row.supabase_event_id}: ${error instanceof Error ? error.message : String(error)}`);
+          }
+        }
+        return { updated: result.applied, tagsWritten };
       }
 
       // Cap check, duplicate check and insert run one at a time, so parallel jobs can
@@ -669,19 +769,87 @@ export const publisherAgent: AgentDefinition = {
         bumpMetric(ctx.db, "dry_run_ready");
         return { dryRun: true, autopublish, tier };
       }
+      const tags = candidateTags(facts, row.category_slug, catalog);
       const result = await insertEvent(client, {
         sourceId: source.id, sourceName: source.name ?? source.domain, facts, cityId: row.city_id, cityName: row.city_name, categoryId,
         shortDescription: row.short_description ?? "", description: row.description ?? "", publish: autopublish,
-        checkedAt: row.last_seen_at, confidenceScore: row.quality_score, mainImageUrl: image ? imageUrlWithCredit(image) : null
+        checkedAt: row.last_seen_at, confidenceScore: row.quality_score, mainImageUrl: image ? imageUrlWithCredit(image) : null, tagIds: tags.ids
       });
-      setCandidate(ctx.db, row.id, { status: result.status, supabase_event_id: result.eventId, supabase_updated_at: result.updatedAt, published_at: result.status === "published" ? nowIso() : null });
+      setCandidate(ctx.db, row.id, { status: result.status, supabase_event_id: result.eventId, supabase_updated_at: result.updatedAt, published_at: result.status === "published" ? nowIso() : null,
+        // A failed tag write leaves tags_version empty, so the backfill retries it.
+        ...(result.tagError ? {} : { tags: JSON.stringify(tags.slugs), tags_version: ENGINE_TAG_RULES_VERSION }) });
+      if (result.tagsWritten) bumpMetric(ctx.db, "tags_written", result.tagsWritten);
+      if (result.tagError) {
+        bumpMetric(ctx.db, "tag_errors");
+        ctx.log("warn", `Tagi nowego wydarzenia ${result.eventId}: ${result.tagError}`);
+      }
       if (result.status === "published") {
         ctx.db.prepare("UPDATE sources SET events_published_total = events_published_total + 1 WHERE id = ?").run(source.id);
         bumpMetric(ctx.db, "events_published");
       } else bumpMetric(ctx.db, "events_pending_review");
       if (tier) bumpMetric(ctx.db, `tier_${tier.toLowerCase()}_${result.status === "published" ? "published" : "pending"}`);
-      return { eventId: result.eventId, status: result.status, tier };
+      return { eventId: result.eventId, status: result.status, tier, tags: tags.slugs };
       });
+    },
+
+    /**
+     * Hashtags for records the engine wrote before tagging existed, or under older rules
+     * (ENGINE_TAG_RULES_VERSION). Upcoming events only; additive; only our own published or
+     * pending records (addTagsToOwnedEvents). Runs in chunks and re-queues itself until done.
+     */
+    /** Writes an Openverse photo chosen by content.image_backfill, only where the record still has no image. */
+    async "publish.image_update"(job, ctx) {
+      const mode = ctx.config.publishMode;
+      if (mode === "off" || mode === "dry_run") return { mode };
+      if (ctx.config.openverse.mode !== "on") return { openverse: ctx.config.openverse.mode };
+      const { row } = loadCandidate(ctx.db, Number(job.payload.candidateId));
+      const image = json<EventImage | null>(row.image, null);
+      if (!row.supabase_event_id || !image) return { skipped: "no_image" };
+      if (!["published", "pending_review"].includes(row.status)) return { skipped: row.status };
+      const client = ctx.services.serviceDb;
+      if (!client) throw new DeferError("Brak klucza serwisowego Supabase w kontenerze publisher.", 6 * HOUR);
+      const result = await setOwnedEventImage(client, row.supabase_event_id, row.supabase_updated_at, imageUrlWithCredit(image));
+      if (result.applied) setCandidate(ctx.db, row.id, { supabase_updated_at: result.updatedAt ?? row.supabase_updated_at });
+      bumpMetric(ctx.db, result.applied ? "images_backfilled" : "image_update_skipped");
+      return { applied: result.applied, origin: image.origin };
+    },
+
+    async "publish.tag_backfill"(job, ctx) {
+      const mode = ctx.config.publishMode;
+      if (mode === "off" || mode === "dry_run") return { mode };
+      const client = ctx.services.serviceDb;
+      if (!client) throw new DeferError("Brak klucza serwisowego.", 6 * HOUR);
+      const catalog = await ctx.services.catalog();
+      if (!catalog?.tags?.size) return { skipped: "no_tags" };
+      const nowMs = ctx.now().getTime();
+      const rows = ctx.db.prepare(`SELECT id, facts, category_slug, supabase_event_id FROM candidates
+        WHERE supabase_event_id IS NOT NULL AND status NOT IN ('retracted','cancelled') AND COALESCE(tags_version, 0) < ?
+          AND COALESCE(json_extract(facts, '$.endAt'), json_extract(facts, '$.startAt')) >= ?
+        ORDER BY id ASC LIMIT ?`).all(ENGINE_TAG_RULES_VERSION, new Date(nowMs).toISOString(), TAG_BACKFILL_PER_RUN + 1) as Array<{ id: number; facts: string; category_slug: string | null; supabase_event_id: string }>;
+      const more = rows.length > TAG_BACKFILL_PER_RUN;
+      let written = 0;
+      let tagged = 0;
+      let skipped = 0;
+      for (let from = 0; from < Math.min(rows.length, TAG_BACKFILL_PER_RUN); from += TAG_BACKFILL_BATCH) {
+        const chunk = rows.slice(from, Math.min(from + TAG_BACKFILL_BATCH, TAG_BACKFILL_PER_RUN)).map(row => {
+          const facts = json<EventFacts | null>(row.facts, null);
+          return { row, tags: facts ? candidateTags(facts, row.category_slug, catalog) : { slugs: [], ids: [] } };
+        });
+        const result = await addTagsToOwnedEvents(client, chunk.map(({ row, tags }) => ({ eventId: row.supabase_event_id, tagIds: tags.ids })));
+        written += result.written;
+        for (const { row, tags } of chunk) {
+          // Not ours any more (rejected, archived, organiser) or nothing to add: remembered as done for this version.
+          const done = !tags.ids.length || result.eligible.has(row.supabase_event_id);
+          if (tags.ids.length && done) tagged += 1;
+          if (tags.ids.length && !done) skipped += 1;
+          setCandidate(ctx.db, row.id, { tags: done ? JSON.stringify(tags.slugs) : JSON.stringify([]), tags_version: ENGINE_TAG_RULES_VERSION });
+        }
+      }
+      if (written) bumpMetric(ctx.db, "tags_written", written);
+      // The running job still holds its dedupe key (jobs_dedupe_active covers 'running'): the next chunk takes the other key.
+      if (more) ctx.enqueue("publish.tag_backfill", {}, { dedupeKey: job.dedupe_key === "tag_backfill:more:a" ? "tag_backfill:more:b" : "tag_backfill:more:a", priority: 55, runAfter: new Date(nowMs + 60_000) });
+      if (written) ctx.log("info", `Hasztagi: dopisano ${written} tagów do ${tagged} wydarzeń (uzupełnienie).`);
+      return { candidates: Math.min(rows.length, TAG_BACKFILL_PER_RUN), tagged, written, skipped, more };
     },
 
     /**

@@ -1,6 +1,6 @@
 # Nowe kategorie i hasztagi — plan wdrożenia
 
-Status 2026-12-04: **etap 0 na produkcji (PR #20, merge `c0af2e0`); etap 1 wykonany przez właściciela 2026-12-04 w Supabase SQL Editor; etap 2 zastosowany 2026-12-04 (1654 zmiany, raport `category-taxonomy-runs/2026-12-04-applied.json`); etap 3 — część publiczna na produkcji (PR #22), panele na gałęzi `claude/tag-panels-1b1b07` (SQL [`category-taxonomy-tag-write-policies.sql`](category-taxonomy-tag-write-policies.sql) wykonany przez właściciela 2026-12-04); etap 4 przed nami.** Decyzje z sekcji „Do potwierdzenia” zatwierdzone 2026-12-04 (punkty 1–3), czeka wynik inwentaryzacji. Właściciel zatwierdził model 2026-12-04:
+Status 2026-12-04: **etap 0 na produkcji (PR #20, merge `c0af2e0`); etap 1 wykonany przez właściciela 2026-12-04 w Supabase SQL Editor; etap 2 zastosowany 2026-12-04 (1654 zmiany, raport `category-taxonomy-runs/2026-12-04-applied.json`); etap 3 — część publiczna na produkcji (PR #22), panele na produkcji (PR #24, merge `60da628`) (SQL [`category-taxonomy-tag-write-policies.sql`](category-taxonomy-tag-write-policies.sql) wykonany przez właściciela 2026-12-04); etap 4 przed nami.** Decyzje z sekcji „Do potwierdzenia” zatwierdzone 2026-12-04 (punkty 1–3), czeka wynik inwentaryzacji. Właściciel zatwierdził model 2026-12-04:
 
 - **kategoria** mówi, jakiego rodzaju jest wydarzenie, i każde wydarzenie ma dokładnie jedną (`events.category_id`);
 - **odbiorcy, cel, sezon, miejsce i gatunek** są tagami (`tags`, `event_tags`) pokazywanymi na stronie jak hasztagi (`#DlaDzieci`).
@@ -272,7 +272,7 @@ Opis z planu:
 
    Przed tym trzeba potwierdzić w Supabase RLS dla `event_tags` (zapis organizatora tylko dla własnych wydarzeń). Jeśli wymaga to nowych polityk, będzie osobna propozycja SQL.
 
-   Silnik nie zapisuje dziś `event_tags` (niezmiennik 6 w `docs/event-engine/AGENTS.md`: zapis tylko do `events`, `locations`, `event_sources`). Po etapie 1 wydarzenie dla dzieci bez formatu w tytule trafi do `inne`, a sygnał „dla dzieci” zostanie tylko w regułach tytułu `classifyEventForDiscovery`. Nadawanie tagów przez silnik wymaga zgody właściciela na zapis do `event_tags`.
+   **Silnik taguje od 2026-12-04** (zgoda właściciela: „przystosuj Event Engine do tagowania wydarzeń”; niezmiennik 6 w `docs/event-engine/AGENTS.md`): reguły w `engine/src/event-tags.ts`, tylko dodawanie, tylko tagi z `tags`, maks. 5. Szczegóły i pomiar: `docs/event-engine/STATE.md`.
 8. **Przyciski kategorii**:
    - ukrywanie kategorii bez nadchodzących wydarzeń w wybranym mieście i terminie;
    - kolejność według popularności (`lib/category-popularity.ts` już to liczy).

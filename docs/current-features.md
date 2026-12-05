@@ -1,5 +1,19 @@
 # Current Features
 
+## Kreator wydarzeń i dwa formaty obrazów — 2026-12-05
+
+- Formularz wydarzenia (admin i organizator) jest kreatorem krokowym: Podstawy → Termin → Miejsce → Szczegóły → Grafika, a u admina także Publikacja. Kroki można otwierać w dowolnej kolejności. „Dalej” najpierw sprawdza wymagane pola kroku. Zapis z niewypełnionym polem albo błąd serwera otwiera krok z tym polem. Wszystkie pola zostają w jednym formularzu, więc zapis, walidacja serwera i obsługa częściowego zapisu działają jak wcześniej.
+- Na desktopie obok formularza jest podgląd karty wydarzenia (na żywo: tytuł, termin, miejsce, cena, grafika) i lista gotowości. Klik w pozycję otwiera odpowiedni krok. Przycisk zapisu jest stale pod podglądem.
+- Wstęp wybiera się przyciskami (Bezpłatne, Płatne, Dobrowolna opłata, Nie wiem). Pola ceny pojawiają się tylko przy płatnym i dobrowolnym wstępie. Slug jest zwinięty w „Adres strony”. Całodniowość i promowanie mają przełączniki.
+- Hasztagi zajmują 3–4 wiersze zamiast całej sekcji: wybrane tagi jako pigułki do usunięcia, wyszukiwarka (Enter dodaje pierwszy wynik, Backspace usuwa ostatni) i jedna grupa podpowiedzi naraz w zakładkach z licznikami. Limit 5 tagów organizatora i zapis `tag_ids` bez zmian.
+- Krok „Grafika” ma dwa pola: poziome 16:9 i pionowe 4:5. Obraz o innej proporcji trafia do bliższego formatu. Kadr ustawia się przeciągnięciem, a „Cały obraz” wyłącza kadrowanie. Podgląd pokazuje, jak obraz wygląda w różnych miejscach portalu.
+- Wyświetlanie obrazów jest wspólne dla kart, karuzel, strony wydarzenia, zapisanych i mapy. Każde miejsce bierze swój format. Obraz innego formatu pokazujemy w całości na rozmytej kopii zamiast czarnych pasów lub ucinania tekstu plakatu. Stare obrazy bez rozmiaru są kadrowane tylko wtedy, gdy kadr zachowuje co najmniej 90% obrazu. Szczegóły i zapis w `main_image_url` bez nowej kolumny: [event-images.md](event-images.md).
+- Każda ramka obrazu na stronie głównej i podstronach ma proporcje 16:9 albo 4:5 (`app/image-frames.css`):
+  - 16:9: karuzele („W ten weekend” itd.), podobne wydarzenia, zdjęcie na stronie wydarzenia i w arkuszu wydarzenia na telefonie, dymek mapy;
+  - 4:5: karty „Polecane wydarzenia” (plakaty z tekstem na dolnej części; na desktopie 3 w rzędzie zamiast dużego kafla i dwóch małych), miniatury w wierszach list (strona główna, listingi, sezonowe, tematyczne, „Co dziś robimy?”), zapisane wydarzenia, lista przy mapie.
+  - Miniatura w liście ma 104 px szerokości. Na telefonie kategoria na miniaturze jest ikoną, a jej nazwa zostaje dla czytników ekranu.
+- Testy: `tests/event-image.test.ts`, `tests/event-editor-form.test.ts`, `tests/event-visual.test.ts`, `tests/event-editor-server.test.ts`.
+
 ## Więcej hasztagów — 2026-12-04
 
 - Słownik hasztagów ma 80 tagów zamiast 24, w grupach: Dla kogo, Okazje i cel, Forma, Muzyka, Zainteresowania, Aktywność, Charakter, Dostępność. Nowe to m.in. `#DlaMaluchów`, `#DlaStudentów`, `#DlaDorosłych`, `#DlaSingli`, `#FerieZimowe`, `#Walentynki`, `#Wielkanoc`, `#NocMuzeów`, `#DzieńDziecka`, `#Wakacje`, `#Halloween`, `#Andrzejki`, `#BożeNarodzenie`, `#ŚwiętoNiepodległości`, `#Blues`, `#Szanty`, `#MuzykaFilmowa`, `#Rękodzieło`, `#Historia`, `#Książki`, `#Taniec`, `#Nauka`, `#Gaming`, `#Fantastyka`, `#Anime`, `#Aktywnie`, `#NaWodzie`, `#Zwiedzanie`, `#GryTerenowe`, `#Kameralne`, `#Cykliczne`, `#WymaganeZapisy`, `#BezBarier`. `#Plener` nazywa się teraz `#Plenerowe` (adres `/tag/plener` bez zmian).
@@ -138,6 +152,7 @@ Według makiet 1920 px (Home-wide, Mapa-wide, Wydarzenie-wide, Lista-wide, Kreat
 - Panel admina ma nową sekcję **Event Engine** (`/admin/engine`): status 13 agentów z pauzą, liczby nowych/aktualizowanych wydarzeń, mapa pokrycia województw, rejestr źródeł z podstawą prawną (wstrzymanie, ponowna weryfikacja, autopublikacja, wycofanie rekordów), kolejka decyzji właściciela, incydenty, historia działań, koszty i twarde limity budżetu, raport dzienny oraz globalny wyłącznik awaryjny. Bez skonfigurowanego silnika strona pokazuje instrukcję podłączenia. Szczegóły: [docs/event-engine](event-engine/AGENTS.md).
 - (Usunięte 2026-11-30.) Publiczna strona **/bot** opisywała automat MapaImprezBot.
 - Wydarzenia z silnika trafiają do istniejącej moderacji (`pending_review`) z markerem `EventMap engine v1` w notatce i z linkiem do strony organizatora. Od 2026-12-01 opis zawiera fakty szczegółowe ze strony wydarzenia (wykonawcy, wiek, czas trwania, otwarcie drzwi, zapisy) albo opis przeredagowany własnymi słowami przez AI; zdjęcie tylko z wolną licencją (licencja zadeklarowana przez organizatora albo Wikimedia Commons), w przeciwnym razie okładka EventVisual.
+- Od 2026-12-05 silnik może dobrać zdjęcie z Wikimedia Commons znalezione przez Openverse, gdy wydarzenie nie ma własnego. Domyślnie wyłączone (`ENGINE_OPENVERSE`). Zdjęcie samego obiektu ma zwykły podpis. Zdjęcie tematu (np. koncert jazzowy, scena teatralna) ma na kartach plakietkę „Zdjęcie ilustracyjne”, a na stronie wydarzenia podpis „Zdjęcie ilustracyjne · Fot. autor, licencja · Wikimedia Commons” (parametr `ilu=1` we fragmencie `main_image_url`, `lib/image-credit.ts`, `components/EventVisual.tsx`).
 - Zdjęcie z wolną licencją ma na stronie wydarzenia podpis „Fot. autor, licencja · Wikimedia Commons” z linkiem do strony pliku (dane atrybucji we fragmencie `main_image_url`, `lib/image-credit.ts`); na kartach podpis jest w podpowiedzi (`title`).
 
 ## Spójność podstron i stopki — 2026-11-26

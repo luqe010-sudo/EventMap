@@ -33,7 +33,7 @@
 .eventCarousel--discover .eventCarouselCardLink:focus-visible { border-radius: inherit; outline: 3px solid var(--brand); outline-offset: -3px; }
 .eventCarousel--discover .eventCarouselImageWrap { position: relative; flex-shrink: 0; overflow: visible; aspect-ratio: auto; background: #172639; }
 .eventCarousel--discover .eventCarouselImageWrap > .eventVisual { height: 100%; }
-.eventCarousel--discover .eventCarouselImageWrap :is(.eventVisualImage, .eventVisualBackdrop) { object-fit: cover; object-position: 50% 38%; }
+.eventCarousel--discover .eventCarouselImageWrap .eventVisualBackdrop { object-fit: cover; object-position: 50% 38%; }
 .eventCarousel--discover .eventCarouselImageWrap::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(180deg, transparent 43%, #0b1722 100%); }
 .eventCarouselCoverCategory {
   position: absolute; z-index: 2; top: 9px; left: 9px; display: inline-flex; align-items: center; gap: 6px;
@@ -61,7 +61,7 @@
 .eventCarousel--discover .eventCarouselSave::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
 .eventCarousel--discover .eventCarouselSave:hover { border-color: #a3b7d58c; background: #112536; }
 .eventCarousel--discover .eventCarouselSave.eventCardHFavActive { color: #ff8441; }
-.eventCarousel--featured .eventCarouselCard { flex: 0 0 calc((100% - 28px) / 3); min-height: 255px; }
+.eventCarousel--featured .eventCarouselCard { flex: 0 0 calc((100% - 28px) / 3); }
 .eventCarousel--featured .eventCarouselCardLink { justify-content: flex-end; }
 .eventCarousel--featured .eventCarouselImageWrap { position: absolute; inset: 0; }
 .eventCarousel--featured .eventCarouselImageWrap::after { background: linear-gradient(180deg, #07121c12 0%, transparent 30%, #07121c24 43%, #091421c7 65%, #0b1722fa 100%); }
@@ -70,8 +70,7 @@
 .eventCarousel--featured :is(.eventCarouselDate, .eventCarouselLocation) svg { width: 15px; height: 15px; }
 .eventCarousel--featured .eventCarouselCardFooter { padding-top: 2px; }
 .eventCarousel--compact .eventCarouselTrack { gap: 13px; }
-.eventCarousel--compact .eventCarouselCard { flex: 0 0 calc((100% - 39px) / 4); min-height: 186px; border-radius: 13px; }
-.eventCarousel--compact .eventCarouselImageWrap { height: 87px; }
+.eventCarousel--compact .eventCarouselCard { flex: 0 0 calc((100% - 39px) / 4); border-radius: 13px; }
 .eventCarousel--compact .eventCarouselBody { gap: 4px; margin-top: 0; padding: 2px 16px 9px; }
 .eventCarousel--compact .eventCarouselBody h3 { min-height: 36px; font-size: .8125rem; line-height: 18px; }
 .eventCarousel--compact .eventCarouselDate { gap: 8px; font-size: .75rem; color: #d3dae3; }
@@ -105,7 +104,7 @@
   .eventCarouselLinkMobile { display: inline; }
   .eventCarousel--featured .eventCarouselTrack { margin-right: -14px; padding-right: 14px; }
   .eventCarousel--featured .eventCarouselTrack { max-width: none; gap: 10px; }
-  .eventCarousel--featured .eventCarouselCard { flex-basis: calc(100% - 16px); min-height: clamp(212px, 55vw, 278px); border-radius: 17px; }
+  .eventCarousel--featured .eventCarouselCard { flex-basis: min(72%, 290px); border-radius: 17px; }
   .eventCarousel--featured .eventCarouselBody { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 8px; padding: 62px 13px 13px; }
   .eventCarousel--featured .eventCarouselBody h3 { grid-column: 1 / -1; margin-bottom: 1px; font-size: clamp(1.2rem, 5.4vw, 1.6rem); line-height: 1.16; letter-spacing: -.01em; }
   .eventCarousel--featured .eventCarouselDate { grid-column: 1 / -1; }
@@ -124,8 +123,7 @@
   .eventCarousel--featured .eventCarouselCoverCategory { min-height: 27px; top: 12px; left: 12px; padding: 5px 10px; font-size: .72rem; }
   .eventCarousel--featured .eventCarouselCoverCategory svg { width: 17px; height: 17px; }
   .eventCarousel--featured .eventVisualIllustrationNote { top: 45px; left: 12px; }
-  .eventCarousel--compact .eventCarouselCard { flex-basis: min(61%, 225px); min-height: 190px; }
-  .eventCarousel--compact .eventCarouselImageWrap { height: 108px; }
+  .eventCarousel--compact .eventCarouselCard { flex-basis: min(61%, 225px); }
   .eventCarousel--compact .eventCarouselBody h3 { font-size: .87rem; }
   .eventCarousel--compact .eventCarouselDate { font-size: .75rem; }
   .eventCarousel--compact .eventCarouselTicketPrice { font-size: .74rem; }

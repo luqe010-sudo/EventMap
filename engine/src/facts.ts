@@ -16,6 +16,8 @@ export type EventFacts = {
   venueName: string | null;
   address: string | null;
   city: string | null;
+  /** Voivodeship named by the source itself (national registers); narrows an ambiguous city name. */
+  voivodeship?: string | null;
   postalCode: string | null;
   latitude: number | null;
   longitude: number | null;
